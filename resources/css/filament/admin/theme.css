@@ -47,13 +47,12 @@
 
 .fi-logo .brand-mark__text {
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .fi-logo .brand-mark__image {
     display: block;
-    max-width: 11rem;
+    max-width: 14rem;
     height: 2rem;
     width: auto;
     object-fit: contain;
