@@ -7,6 +7,8 @@ use App\Jobs\ImportMovieJob;
 use App\Jobs\ImportSeriesJob;
 use App\Jobs\SyncMoviesJob;
 use App\Jobs\SyncSeriesJob;
+use App\Models\Movie;
+use App\Models\Series;
 use App\Services\Scraper\ImportTracker;
 use App\Services\Scraper\MejortorrentImporter;
 use App\Services\SettingsService;
@@ -86,6 +88,15 @@ class MejortorrentApiController extends Controller
             return response()->json(['success' => false, 'message' => 'La URL proporcionada no es válida.'], 422);
         }
 
+        if (! $request->boolean('force') && ($existing = $this->findExistingByUrl($url, 'movie'))) {
+            return response()->json([
+                'success' => false,
+                'already_imported' => true,
+                'existing_title' => $existing->title,
+                'message' => "La película «{$existing->title}» ya fue importada en tu catálogo.",
+            ], 409);
+        }
+
         $trackingId = (string) Str::uuid();
         $tracker->queue($trackingId, 'movie', $url);
 
@@ -114,6 +125,15 @@ class MejortorrentApiController extends Controller
         $url = trim((string) $request->input('url'));
         if (empty($url) || ! filter_var($url, FILTER_VALIDATE_URL)) {
             return response()->json(['success' => false, 'message' => 'La URL proporcionada no es válida.'], 422);
+        }
+
+        if (! $request->boolean('force') && ($existing = $this->findExistingByUrl($url, 'series'))) {
+            return response()->json([
+                'success' => false,
+                'already_imported' => true,
+                'existing_title' => $existing->title,
+                'message' => "La serie «{$existing->title}» ya fue importada en tu catálogo.",
+            ], 409);
         }
 
         $trackingId = (string) Str::uuid();
@@ -287,5 +307,33 @@ class MejortorrentApiController extends Controller
             'success' => true,
             'message' => 'Ajustes del scraper y piloto automático guardados correctamente.',
         ]);
+    }
+
+    /**
+     * Comprueba si la URL de DonTorrent / MejorTorrent corresponde a un título ya importado.
+     */
+    protected function findExistingByUrl(string $url, string $type): Movie|Series|null
+    {
+        $path = trim((string) parse_url($url, PHP_URL_PATH), '/');
+        if ($path === '') {
+            return null;
+        }
+
+        $segments = explode('/', $path);
+        $rawSegment = urldecode((string) end($segments));
+        $slug = Str::slug($rawSegment);
+
+        if ($slug === '') {
+            return null;
+        }
+
+        $titleGuess = trim(str_replace('-', ' ', $rawSegment));
+        $modelClass = $type === 'series' ? Series::class : Movie::class;
+
+        return $modelClass::query()
+            ->where('slug', $slug)
+            ->orWhere('slug', 'like', $slug.'-%')
+            ->orWhere('title', $titleGuess)
+            ->first(['id', 'title', 'slug']);
     }
 }

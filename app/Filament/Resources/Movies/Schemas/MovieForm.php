@@ -629,51 +629,6 @@ class MovieForm
                                 ])
                                 ->columnSpanFull(),
                         ]),
-
-                    Section::make('Archivos Multimedia')
-                        ->description('Rutas locales de las imágenes descargadas en storage.')
-                        ->icon(Heroicon::OutlinedPhoto)
-                        ->compact()
-                        ->collapsible()
-                        ->collapsed()
-                        ->extraAttributes(['class' => 'movie-form-section'])
-                        ->schema([
-                            Grid::make(['default' => 1, 'md' => 2])
-                                ->schema([
-                                    TextInput::make('poster_path')
-                                        ->label('Ruta del póster')
-                                        ->prefixIcon(Heroicon::OutlinedPhoto)
-                                        ->placeholder('movies/poster.webp')
-                                        ->maxLength(255)
-                                        ->live(onBlur: true),
-
-                                    TextInput::make('backdrop_path')
-                                        ->label('Ruta del fondo (backdrop)')
-                                        ->prefixIcon(Heroicon::OutlinedPhoto)
-                                        ->placeholder('movies/backdrop.webp')
-                                        ->maxLength(255)
-                                        ->live(onBlur: true),
-                                ]),
-
-                            Placeholder::make('backdrop_preview')
-                                ->hiddenLabel()
-                                ->content(function (Get $get): ?HtmlString {
-                                    $backdrop = $get('backdrop_path');
-                                    if (! $backdrop) {
-                                        return null;
-                                    }
-
-                                    $url = asset('storage/'.ltrim($backdrop, '/'));
-
-                                    return new HtmlString('
-                                        <div class="mt-2 overflow-hidden rounded-xl border border-gray-200/80 dark:border-gray-800 bg-gray-950/60 shadow-sm max-w-lg">
-                                            <p class="px-3 py-1.5 text-[11px] font-medium text-gray-500 dark:text-gray-400 border-b border-gray-200/50 dark:border-gray-800">Vista previa del fondo</p>
-                                            <img src="'.e($url).'" alt="Backdrop" class="w-full aspect-[16/9] object-cover" />
-                                        </div>
-                                    ');
-                                })
-                                ->columnSpanFull(),
-                        ]),
                 ])->columnSpan(['default' => 1, 'lg' => 2]),
 
                 // Columna lateral (1/3 del ancho en pantallas grandes)
@@ -712,6 +667,31 @@ class MovieForm
                                 ->numeric()
                                 ->default(0)
                                 ->minValue(0),
+                        ]),
+
+                    Section::make('Imágenes y Carátulas')
+                        ->description('Sube el póster o fondo manualmente si no se importó desde TMDb.')
+                        ->icon(Heroicon::OutlinedPhoto)
+                        ->compact()
+                        ->extraAttributes(['class' => 'movie-form-section'])
+                        ->schema([
+                            FileUpload::make('poster_path')
+                                ->label('Póster vertical (2:3)')
+                                ->disk('public')
+                                ->directory('movies')
+                                ->image()
+                                ->imageEditor()
+                                ->maxSize(5120)
+                                ->live(),
+
+                            FileUpload::make('backdrop_path')
+                                ->label('Fondo horizontal (Backdrop)')
+                                ->disk('public')
+                                ->directory('movies')
+                                ->image()
+                                ->imageEditor()
+                                ->maxSize(5120)
+                                ->live(),
                         ]),
 
                     Section::make('Ficha y Vista Previa')

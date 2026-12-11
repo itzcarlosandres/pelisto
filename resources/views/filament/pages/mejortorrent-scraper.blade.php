@@ -722,7 +722,12 @@
 
                 // Métodos de Cola de Importación
                 enqueueCard(item) {
-                    if (item.is_imported || this.isItemInQueue(item.url)) return;
+                    if (item.is_imported) {
+                        const label = this.contentType === 'series' ? 'La serie' : 'La película';
+                        this.singleFeedback = { message: `${label} «${item.title}» ya fue importada en tu catálogo.`, success: false };
+                        return;
+                    }
+                    if (this.isItemInQueue(item.url)) return;
 
                     const isSeries = this.contentType === 'series' || item.url.includes('/serie/');
                     this.importQueue.push({
@@ -893,6 +898,11 @@
                         } else {
                             nextItem.status = 'error';
                             nextItem.error = data.message || 'Error al procesar';
+                            if (data.already_imported) {
+                                this.singleFeedback = { message: nextItem.error, success: false };
+                                const visibleCard = this.items.find(i => i.url === nextItem.url);
+                                if (visibleCard) visibleCard.is_imported = true;
+                            }
                         }
                     } catch (e) {
                         nextItem.status = 'error';

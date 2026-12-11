@@ -115,16 +115,7 @@ class MejortorrentParser
         }
 
         // 5. Póster / Carátula
-        $posterUrl = null;
-        if (preg_match('/<meta\s+property="og:image"\s+content="([^"]+)"/i', $html, $im)) {
-            $posterUrl = $this->normalizeImageUrl($im[1], $url);
-        } elseif (preg_match('/<img\s+class="img-thumbnail[^"]*"[^>]*>/i', $html, $im2)) {
-            $posterUrl = $this->extractImageUrl($im2[0], $url);
-        }
-
-        if ($posterUrl && str_contains($posterUrl, 'w=120&h=165')) {
-            $posterUrl = str_replace('w=120&h=165', 'w=600&h=900', $posterUrl);
-        }
+        $posterUrl = $this->extractPosterFromDetail($html, $url);
 
         // 6. Sinopsis
         $synopsis = '';
@@ -231,12 +222,7 @@ class MejortorrentParser
         }
 
         // Póster
-        $posterUrl = null;
-        if (preg_match('/<meta\s+property="og:image"\s+content="([^"]+)"/i', $html, $m)) {
-            $posterUrl = $this->normalizeImageUrl($m[1], $url);
-        } elseif (preg_match('/<img[^>]*class="[^"]*img-thumbnail[^"]*"[^>]*>/i', $html, $m)) {
-            $posterUrl = $this->extractImageUrl($m[0], $url);
-        }
+        $posterUrl = $this->extractPosterFromDetail($html, $url);
 
         // Parsear filas de episodios
         $episodes = [];
@@ -379,6 +365,33 @@ class MejortorrentParser
         }
 
         return null;
+    }
+
+    /**
+     * Extrae la URL del póster desde la página de detalle (og:image en cualquier orden o img-thumbnail).
+     */
+    protected function extractPosterFromDetail(string $html, string $baseUrl): ?string
+    {
+        $posterUrl = null;
+
+        if (preg_match('/<meta\b[^>]*property=["\']og:image["\'][^>]*content=["\']([^"\']+)["\'][^>]*>/i', $html, $m)
+            || preg_match('/<meta\b[^>]*content=["\']([^"\']+)["\'][^>]*property=["\']og:image["\'][^>]*>/i', $html, $m)) {
+            $posterUrl = $this->normalizeImageUrl($m[1], $baseUrl);
+        }
+
+        if (! $posterUrl && preg_match('/<img\b[^>]*class=["\'][^"\']*img-thumbnail[^"\']*["\'][^>]*>/i', $html, $im)) {
+            $posterUrl = $this->extractImageUrl($im[0], $baseUrl);
+        }
+
+        if (! $posterUrl && preg_match('/<img\b[^>]*(?:src|data-src)=["\']([^"\']*(?:pic|poster|caratula|uploads|thumbs)[^"\']*)["\'][^>]*>/i', $html, $im2)) {
+            $posterUrl = $this->normalizeImageUrl($im2[1], $baseUrl);
+        }
+
+        if ($posterUrl && str_contains($posterUrl, 'w=120&h=165')) {
+            $posterUrl = str_replace('w=120&h=165', 'w=600&h=900', $posterUrl);
+        }
+
+        return $posterUrl;
     }
 
     /**

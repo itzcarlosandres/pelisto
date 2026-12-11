@@ -119,12 +119,14 @@ class MejortorrentImporter
             $movie->synopsis = $this->translator->toSpanish($data['synopsis']);
             $movie->status = 'published';
             $movie->slug = $targetSlug;
+        }
 
-            if ($downloadImages && ! empty($data['poster_url'])) {
-                try {
-                    $movie->poster_path = $this->images->downloadAsWebp($data['poster_url'], 'movies');
-                } catch (\Throwable) {
-                }
+        // Si no tiene portada (porque TMDb no devolvió imagen o falló), usar la portada del scraper
+        if ($downloadImages && empty($movie->poster_path) && ! empty($data['poster_url'])) {
+            try {
+                $movie->poster_path = $this->images->downloadAsWebp($data['poster_url'], 'movies');
+            } catch (\Throwable $imgEx) {
+                Log::warning("MejortorrentImporter: No se pudo descargar portada de MejorTorrent para {$movie->title}: {$imgEx->getMessage()}");
             }
         }
 
@@ -222,12 +224,14 @@ class MejortorrentImporter
             $series->synopsis = $this->translator->toSpanish($data['synopsis']);
             $series->status = 'published';
             $series->slug = $targetSlug;
+        }
 
-            if ($downloadImages && ! empty($data['poster_url'])) {
-                try {
-                    $series->poster_path = $this->images->downloadAsWebp($data['poster_url'], 'series');
-                } catch (\Throwable) {
-                }
+        // Si no tiene portada (porque TMDb no devolvió imagen o falló), usar la portada del scraper
+        if ($downloadImages && empty($series->poster_path) && ! empty($data['poster_url'])) {
+            try {
+                $series->poster_path = $this->images->downloadAsWebp($data['poster_url'], 'series');
+            } catch (\Throwable $imgEx) {
+                Log::warning("MejortorrentImporter: No se pudo descargar portada de MejorTorrent para serie {$series->title}: {$imgEx->getMessage()}");
             }
         }
 
