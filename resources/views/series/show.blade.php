@@ -100,25 +100,47 @@
                 <div class="series-empty"><x-heroicon-o-rectangle-stack class="size-8" /><h3>Próximamente</h3><p>Las temporadas de esta serie todavía no están disponibles.</p></div>
             @endforelse
         </section>
-        <aside class="series-about" aria-labelledby="about-heading">
-            <div class="series-about__poster"><img src="{{ $series->poster_url }}" alt="Póster de {{ $series->title }}" loading="lazy"></div>
-            <h2 id="about-heading">Sobre la serie</h2>
-            <dl class="series-about__details">
-                @if($series->original_title)<div><dt>Título original</dt><dd>{{ $series->original_title }}</dd></div>@endif
-                @if($series->creators->isNotEmpty())<div><dt>Creación</dt><dd>{{ $series->creators->pluck('name')->join(', ') }}</dd></div>@endif
-                <div><dt>Temporadas</dt><dd>{{ $series->number_of_seasons }}</dd></div>
-                @if($series->number_of_episodes)<div><dt>Capítulos</dt><dd>{{ $series->number_of_episodes }}</dd></div>@endif
-            </dl>
-            @if($series->genres->isNotEmpty())<div class="series-genres">@foreach($series->genres as $genre)<a href="{{ route('series.index', ['genre' => $genre->slug]) }}">{{ $genre->name }}</a>@endforeach</div>@endif
-            @if($series->actors->isNotEmpty())
-                <h2>Reparto principal</h2>
-                <div class="series-cast">
-                    @foreach($series->actors as $actor)
-                        <div class="series-cast__person">
-                            @if($actor->profile_path)<img src="{{ asset('storage/'.$actor->profile_path) }}" alt="" loading="lazy">@else<span class="series-cast__initials" aria-hidden="true">{{ Str::upper(Str::substr($actor->name, 0, 1)) }}</span>@endif
-                            <div><strong>{{ $actor->name }}</strong>@if($actor->pivot->character_name)<span>{{ $actor->pivot->character_name }}</span>@endif</div>
+        <aside class="series-about" aria-labelledby="about-heading" x-data="{ aboutOpen: true, castOpen: false }">
+            <div class="series-about__card" :class="{ 'is-open': aboutOpen }">
+                <button type="button" class="series-about__accordion-btn" @click="aboutOpen = !aboutOpen" :aria-expanded="aboutOpen" aria-controls="series-about-panel">
+                    <span>Sobre la serie</span>
+                    <x-heroicon-o-chevron-down class="size-4 series-about__chevron" />
+                </button>
+                <div id="series-about-panel" class="series-about__panel">
+                    <div class="series-about__panel-inner">
+                        <div class="series-about__grid">
+                            <div class="series-about__poster"><img src="{{ $series->poster_url }}" alt="Póster de {{ $series->title }}" loading="lazy"></div>
+                            <h2 id="about-heading">Sobre la serie</h2>
+                            <dl class="series-about__details">
+                                @if($series->original_title)<div><dt>Título original</dt><dd>{{ $series->original_title }}</dd></div>@endif
+                                @if($series->creators->isNotEmpty())<div><dt>Creación</dt><dd>{{ $series->creators->pluck('name')->join(', ') }}</dd></div>@endif
+                                <div><dt>Temporadas</dt><dd>{{ $series->number_of_seasons }}</dd></div>
+                                @if($series->number_of_episodes)<div><dt>Capítulos</dt><dd>{{ $series->number_of_episodes }}</dd></div>@endif
+                            </dl>
+                            @if($series->genres->isNotEmpty())<div class="series-genres">@foreach($series->genres as $genre)<a href="{{ route('series.index', ['genre' => $genre->slug]) }}">{{ $genre->name }}</a>@endforeach</div>@endif
                         </div>
-                    @endforeach
+                    </div>
+                </div>
+            </div>
+            @if($series->actors->isNotEmpty())
+                <div class="series-about__card" :class="{ 'is-open': castOpen }">
+                    <button type="button" class="series-about__accordion-btn" @click="castOpen = !castOpen" :aria-expanded="castOpen" aria-controls="series-cast-panel">
+                        <span>Reparto principal <small class="series-about__count">{{ $series->actors->count() }}</small></span>
+                        <x-heroicon-o-chevron-down class="size-4 series-about__chevron" />
+                    </button>
+                    <div id="series-cast-panel" class="series-about__panel">
+                        <div class="series-about__panel-inner">
+                            <h2>Reparto principal</h2>
+                            <div class="series-cast">
+                                @foreach($series->actors as $actor)
+                                    <div class="series-cast__person">
+                                        @if($actor->profile_path)<img src="{{ asset('storage/'.$actor->profile_path) }}" alt="" loading="lazy">@else<span class="series-cast__initials" aria-hidden="true">{{ Str::upper(Str::substr($actor->name, 0, 1)) }}</span>@endif
+                                        <div><strong>{{ $actor->name }}</strong>@if($actor->pivot->character_name)<span>{{ $actor->pivot->character_name }}</span>@endif</div>
+                                    </div>
+                                @endforeach
+                            </div>
+                        </div>
+                    </div>
                 </div>
             @endif
         </aside>
