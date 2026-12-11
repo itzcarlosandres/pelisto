@@ -1,0 +1,6 @@
+<dialog x-ref="reportDialog" class="report-dialog" aria-labelledby="report-title" @click="if ($event.target === $el && !sending) $el.close()" @cancel="if (sending) $event.preventDefault()">
+    <form @submit.prevent="submitReport()" novalidate>
+        <div class="search-dialog__header"><h2 id="report-title">Reportar enlace</h2><button class="icon-button" type="button" @click="$refs.reportDialog.close()" :disabled="sending" aria-label="Cerrar reporte"><x-heroicon-o-x-mark class="size-5" /></button></div>
+        <div class="report-dialog__body"><p>Indica qué ocurre con el enlace para que podamos revisarlo.</p><label for="report-reason">Motivo</label><select id="report-reason" x-model="reason"><option value="dead_link">El enlace no funciona</option><option value="fake">Contenido falso</option><option value="bad_audio">Problema de audio</option><option value="wrong_movie">Título incorrecto</option></select><label for="report-comment">Comentario <span>(opcional)</span></label><textarea id="report-comment" x-model="comment" rows="4" maxlength="500"></textarea><p class="form-error" role="alert" x-show="error" x-text="error"></p><button class="series-button series-button--primary" type="submit" :disabled="sending" :aria-busy="sending"><span x-show="!sending">Enviar reporte</span><span x-show="sending">Enviando…</span></button></div>
+    </form>
+</dialog>

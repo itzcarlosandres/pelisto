@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="{{ $site['theme_bg_color'] ?? '#080b11' }}">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <title>{{ $seo['title'] }}</title>
+    <meta name="description" content="{{ $seo['description'] }}">
+    <meta name="robots" content="{{ $seo['indexable'] ? 'index, follow' : 'noindex, follow' }}">
+    <link rel="canonical" href="{{ $seo['canonical'] }}">
+    <meta property="og:site_name" content="{{ $site['name'] }}">
+    <meta property="og:type" content="{{ isset($movie) ? 'video.movie' : (isset($series) ? 'video.tv_show' : 'website') }}">
+    <meta property="og:title" content="{{ $seo['title'] }}">
+    <meta property="og:description" content="{{ $seo['description'] }}">
+    <meta property="og:url" content="{{ $seo['canonical'] }}">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="{{ $seo['title'] }}">
+    <meta name="twitter:description" content="{{ $seo['description'] }}">
+    @if($seo['image'])<meta property="og:image" content="{{ $seo['image'] }}"><meta name="twitter:image" content="{{ $seo['image'] }}">@endif
+    @if($site['favicon'])<link rel="icon" type="image/png" href="{{ asset('storage/'.$site['favicon']) }}">@endif
+    @if($seo['schema'])<script type="application/ld+json">{!! json_encode($seo['schema'], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}</script>@endif
+    <link rel="preconnect" href="https://fonts.bunny.net" crossorigin>
+    <link href="https://fonts.bunny.net/css?family=plus-jakarta-sans:400,500,600,700,800&display=swap" rel="stylesheet">
+    @vite(['resources/css/app.css', 'resources/js/app.js'])
+    <style id="cinema-theme-vars">
+        :root {
+            @if(!empty($site['theme_accent_color'])) --cinema-accent: {{ $site['theme_accent_color'] }}; @endif
+            @if(!empty($site['theme_primary_color'])) --cinema-primary: {{ $site['theme_primary_color'] }}; @endif
+            @if(!empty($site['theme_bg_color'])) --cinema-bg: {{ $site['theme_bg_color'] }}; @endif
+            @if(!empty($site['theme_surface_color'])) --cinema-surface: {{ $site['theme_surface_color'] }}; @endif
+        }
+    </style>
+    @stack('head')
+</head>
+<body class="cinema-app" x-data="catalogSearch" @keydown.window.ctrl.k.prevent="openSearch()" @keydown.window.meta.k.prevent="openSearch()" @open-catalog-search.window="openSearch()">
+    <a href="#contenido" class="skip-link">Saltar al contenido</a>
+    @unless(\Illuminate\Support\Facades\View::hasSection('hide_header'))
+        @include('partials.site-header')
+    @endunless
+    <main id="contenido">@yield('content')</main>
+    @unless(\Illuminate\Support\Facades\View::hasSection('hide_footer'))
+    <footer class="site-footer">
+        <div class="site-footer__glow" aria-hidden="true"></div>
+        <div class="site-shell">
+            <div class="site-footer__grid">
+                <div class="site-footer__identity">
+                    <a class="site-brand" href="{{ route('home') }}">@include('partials.site-brand')</a>
+                    <p class="site-footer__tagline">{{ $site['tagline'] }}</p>
+                    <button type="button" class="site-footer__search-btn" @click="$dispatch('open-catalog-search')">
+                        <x-heroicon-o-magnifying-glass class="size-4" />
+                        <span>Buscar en el catálogo</span>
+                        <kbd>Ctrl K</kbd>
+                    </button>
+                </div>
+
+                <nav class="site-footer__columns" aria-label="Navegación del pie de página">
+                    <div class="site-footer__col">
+                        <h2>Catálogo</h2>
+                        <ul>
+                            <li><a href="{{ route('home') }}">Descubrir</a></li>
+                            <li><a href="{{ route('movies.index') }}">Películas</a></li>
+                            <li><a href="{{ route('series.index') }}">Series</a></li>
+                            <li><a href="{{ route('movies.index', ['quality' => '2160p 4K']) }}">Cine en 4K</a></li>
+                        </ul>
+                    </div>
+                    <div class="site-footer__col">
+                        <h2>Tu cuenta</h2>
+                        <ul>
+                            <li><a href="{{ route('account.list') }}">Mi lista</a></li>
+                            <li><a href="{{ route('account.recommendations') }}">Para ti</a></li>
+                            <li><a href="{{ route('account.requests.create') }}">Solicitar título</a></li>
+                        </ul>
+                    </div>
+                    <div class="site-footer__col">
+                        <h2>Plataforma</h2>
+                        <ul>
+                            <li><a href="{{ url('/admin') }}">Administración</a></li>
+                            <li><a href="{{ route('membership.index') }}">Membresía</a></li>
+                            <li><a href="{{ route('seo.sitemap') }}" target="_blank" rel="noopener">Mapa del sitio</a></li>
+                        </ul>
+                    </div>
+                </nav>
+            </div>
+
+            <div class="site-footer__bottom">
+                <div class="site-footer__legal">
+                    <span>© {{ now()->year }} {{ $site['name'] ?? 'PelículasTorrent' }}</span>
+                    <span class="site-footer__dot" aria-hidden="true">·</span>
+                    <span>{{ $site['footer'] }}</span>
+                </div>
+                <a href="#contenido" class="site-footer__top-btn" aria-label="Volver arriba">
+                    <span>Subir</span>
+                    <x-heroicon-o-arrow-up class="size-3.5" />
+                </a>
+            </div>
+        </div>
+    </footer>
+    @endunless
+    <dialog class="search-dialog" x-ref="searchDialog" aria-labelledby="search-dialog-title" @click="if ($event.target === $el) $el.close()" @keydown.escape.prevent.stop="$el.close()" @close="cancelSearch()">
+        <div class="search-dialog__header"><h2 id="search-dialog-title">Encuentra tu próxima historia</h2><button class="icon-button" type="button" @click="$refs.searchDialog.close()" aria-label="Cerrar búsqueda"><x-heroicon-o-x-mark class="size-5" /></button></div>
+        <form class="search-dialog__input" @submit.prevent="runSearch()"><x-heroicon-o-magnifying-glass class="size-5" /><label class="sr-only" for="global-search">Título de película o serie</label><input id="global-search" x-ref="searchInput" x-model="query" @input.debounce.300ms="runSearch()" type="search" placeholder="Películas, series…" autocomplete="off"><button class="icon-button" type="button" x-show="query.length" @click="clearSearch()" aria-label="Limpiar búsqueda"><x-heroicon-o-x-mark class="size-4" /></button></form>
+        <div class="search-dialog__results" aria-live="polite" :aria-busy="loading">
+            <div class="search-skeleton" x-show="loading" x-cloak aria-label="Buscando en el catálogo" aria-busy="true">
+                <span class="sr-only">Buscando en el catálogo…</span>
+                <div><i></i><span><b></b><em></em></span></div>
+                <div><i></i><span><b></b><em></em></span></div>
+                <div><i></i><span><b></b><em></em></span></div>
+            </div>
+            <p class="search-state" x-show="error" x-text="error"></p>
+            <p class="search-state" x-show="!loading && !error && query.trim().length < 2">Escribe al menos 2 caracteres. Busca películas y series por su título.</p>
+            <p class="search-state" x-show="!loading && !error && query.trim().length >= 2 && !results.length">No encontramos coincidencias. Prueba con otro título.</p>
+            <template x-for="result in results" :key="result.type + result.url"><a class="search-result" :href="result.url"><img :src="result.poster" alt=""><span><strong x-text="result.title"></strong><small><span x-text="result.type_label"></span> · <span x-text="result.year || 'Año no disponible'"></span></small></span><x-heroicon-o-arrow-up-right class="size-4" /></a></template>
+        </div>
+    </dialog>
+</body>
+</html>

@@ -1,0 +1,87 @@
+<?php
+
+namespace App\Filament\Pages;
+
+use App\Models\Movie;
+use App\Models\Series;
+use App\Models\Torrent;
+use App\Services\SettingsService;
+use BackedEnum;
+use Filament\Pages\Page;
+use Filament\Support\Enums\Width;
+use Filament\Support\Icons\Heroicon;
+
+class MejortorrentScraper extends Page
+{
+    protected string $view = 'filament.pages.mejortorrent-scraper';
+
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedArrowDownTray;
+
+    protected static ?string $navigationLabel = 'Scraper MejorTorrent';
+
+    protected static string|\UnitEnum|null $navigationGroup = 'Herramientas';
+
+    protected static ?int $navigationSort = 4;
+
+    protected static ?string $title = 'Scraper MejorTorrent / DonTorrent';
+
+    protected Width|string|null $maxContentWidth = Width::Full;
+
+    public int $totalMovies = 0;
+
+    public int $totalSeries = 0;
+
+    public int $totalTorrents = 0;
+
+    public string $baseUrl = '';
+
+    public string $flareUrl = '';
+
+    public string $cfClearance = '';
+
+    public bool $cronEnabled = false;
+
+    public string $cronFrequency = 'everyTwoHours';
+
+    public string $cronType = 'all';
+
+    public int $cronMoviesLimit = 3;
+
+    public int $cronSeriesLimit = 3;
+
+    public string $cronQuality = 'all';
+
+    /** @var array<string, mixed>|null */
+    public ?array $cronLastRun = null;
+
+    public static function canAccess(): bool
+    {
+        return (bool) auth()->user()?->is_admin;
+    }
+
+    public function mount(SettingsService $settings): void
+    {
+        abort_unless(static::canAccess(), 403);
+
+        $this->totalMovies = Movie::count();
+        $this->totalSeries = Series::count();
+        $this->totalTorrents = Torrent::count();
+
+        $this->baseUrl = $settings->get('mejortorrent_base_url', 'https://dontorrent.tips');
+        $this->flareUrl = $settings->get('flaresolverr_url', '');
+        $this->cfClearance = $settings->get('mejortorrent_cf_clearance', '');
+        $this->cronEnabled = (bool) $settings->get('mejortorrent_cron_enabled', false);
+        $this->cronFrequency = (string) $settings->get('mejortorrent_cron_frequency', 'everyTwoHours');
+        $this->cronType = (string) $settings->get('mejortorrent_cron_type', 'all');
+        $this->cronMoviesLimit = max(0, min(50, (int) $settings->get('mejortorrent_cron_movies_limit', '3')));
+        $this->cronSeriesLimit = max(0, min(50, (int) $settings->get('mejortorrent_cron_series_limit', '3')));
+        $this->cronQuality = (string) $settings->get('mejortorrent_cron_quality', 'all');
+        $lastRun = json_decode((string) $settings->get('mejortorrent_cron_last_run', ''), true);
+        $this->cronLastRun = is_array($lastRun) ? $lastRun : null;
+    }
+
+    public function getSubheading(): ?string
+    {
+        return 'Explora el catálogo en vivo de DonTorrent / MejorTorrent, resuelve automáticamente el PoW y descarga torrents con la marca PeliculasTorrent a 1-clic.';
+    }
+}

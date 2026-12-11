@@ -1,0 +1,13 @@
+@import 'tailwindcss';
+@import './series-detail.css';
+@import './frontend.css';
+@import './account.css';
+@import './membership.css';
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+@source '../**/*.blade.php';
+
+@theme {
+    --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+}

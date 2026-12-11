@@ -1,0 +1,132 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Episode;
+use App\Models\Movie;
+use App\Models\Season;
+use App\Models\Series;
+use App\Services\SettingsService;
+use Illuminate\Http\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
+class SeoController extends Controller
+{
+    /** @var list<string> */
+    private const SITEMAP_SECTIONS = ['pages', 'movies', 'series', 'seasons', 'episodes'];
+
+    public function robots(SettingsService $settings): Response
+    {
+        $text = $settings->indexable()
+            ? "User-agent: *\nDisallow: /admin\nDisallow: /buscar\nDisallow: /torrents/\nDisallow: /serie/torrent/\nSitemap: ".route('seo.sitemap')."\n"
+            : "User-agent: *\nDisallow: /\n";
+
+        return response($text, 200, ['Content-Type' => 'text/plain; charset=UTF-8']);
+    }
+
+    public function sitemap(SettingsService $settings): StreamedResponse
+    {
+        return response()->stream(function () use ($settings): void {
+            echo '<?xml version="1.0" encoding="UTF-8"?><sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">';
+
+            if ($this->sitemapEnabled($settings)) {
+                foreach (self::SITEMAP_SECTIONS as $section) {
+                    echo '<sitemap><loc>'.htmlspecialchars(route('seo.sitemap.content', ['section' => $section]), ENT_XML1 | ENT_QUOTES, 'UTF-8').'</loc></sitemap>';
+                }
+            }
+            echo '</sitemapindex>';
+        }, 200, ['Content-Type' => 'application/xml; charset=UTF-8']);
+    }
+
+    public function contentSitemap(SettingsService $settings, string $section): StreamedResponse
+    {
+        abort_unless(in_array($section, self::SITEMAP_SECTIONS, true), 404);
+
+        return response()->stream(function () use ($settings, $section): void {
+            echo '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">';
+
+            if ($this->sitemapEnabled($settings)) {
+                $emit = function (string $url, ?string $lastModified = null): void {
+                    echo '<url><loc>'.htmlspecialchars($url, ENT_XML1 | ENT_QUOTES, 'UTF-8').'</loc>';
+
+                    if ($lastModified !== null) {
+                        echo '<lastmod>'.htmlspecialchars($lastModified, ENT_XML1 | ENT_QUOTES, 'UTF-8').'</lastmod>';
+                    }
+
+                    echo '</url>';
+                };
+
+                match ($section) {
+                    'pages' => $this->emitBasePages($emit),
+                    'movies' => $this->emitMovies($emit),
+                    'series' => $this->emitSeries($emit),
+                    'seasons' => $this->emitSeasons($emit),
+                    'episodes' => $this->emitEpisodes($emit),
+                };
+            }
+
+            echo '</urlset>';
+        }, 200, ['Content-Type' => 'application/xml; charset=UTF-8']);
+    }
+
+    /**
+     * En producción manda el ajuste de indexación; fuera de producción el
+     * sitemap se genera igualmente para poder revisarlo antes de publicar.
+     */
+    private function sitemapEnabled(SettingsService $settings): bool
+    {
+        return ! app()->isProduction() || $settings->indexable();
+    }
+
+    /** @param callable(string, ?string): void $emit */
+    private function emitBasePages(callable $emit): void
+    {
+        foreach (['home', 'movies.index', 'series.index', 'membership.index'] as $name) {
+            $emit(route($name));
+        }
+    }
+
+    /** @param callable(string, ?string): void $emit */
+    private function emitMovies(callable $emit): void
+    {
+        foreach (Movie::published()->select(['id', 'slug', 'updated_at'])->lazyById(500) as $movie) {
+            $emit(route('movie.show', $movie->slug), $movie->updated_at?->toAtomString());
+        }
+    }
+
+    /** @param callable(string, ?string): void $emit */
+    private function emitSeries(callable $emit): void
+    {
+        foreach (Series::published()->select(['id', 'slug', 'updated_at'])->lazyById(500) as $series) {
+            $emit(route('series.show', $series->slug), $series->updated_at?->toAtomString());
+        }
+    }
+
+    /** @param callable(string, ?string): void $emit */
+    private function emitSeasons(callable $emit): void
+    {
+        foreach (Season::query()
+            ->join('series', 'series.id', '=', 'seasons.series_id')
+            ->whereNull('series.deleted_at')
+            ->whereIn('series.status', ['published', 'returning', 'ended'])
+            ->select(['seasons.id', 'seasons.season_number', 'seasons.updated_at', 'series.slug as series_slug'])
+            ->lazyById(500, 'seasons.id') as $season) {
+            $emit(route('series.seasons.show', ['series' => $season->series_slug, 'season' => $season->season_number]), $season->updated_at?->toAtomString());
+        }
+    }
+
+    /** @param callable(string, ?string): void $emit */
+    private function emitEpisodes(callable $emit): void
+    {
+        foreach (Episode::query()
+            ->join('seasons', 'seasons.id', '=', 'episodes.season_id')
+            ->join('series', 'series.id', '=', 'episodes.series_id')
+            ->whereNull('seasons.deleted_at')
+            ->whereNull('series.deleted_at')
+            ->whereIn('series.status', ['published', 'returning', 'ended'])
+            ->select(['episodes.id', 'episodes.episode_number', 'episodes.updated_at', 'seasons.season_number', 'series.slug as series_slug'])
+            ->lazyById(500, 'episodes.id') as $episode) {
+            $emit(route('series.episodes.show', ['series' => $episode->series_slug, 'season' => $episode->season_number, 'episode' => $episode->episode_number]), $episode->updated_at?->toAtomString());
+        }
+    }
+}

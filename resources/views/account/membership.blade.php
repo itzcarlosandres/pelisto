@@ -1,0 +1,172 @@
+@extends('account.shell')
+@section('account-content')
+@php
+    $user = auth()->user();
+    $badge = $user->membershipBadge();
+    $tier = config('membership.tiers.'.$badge['tier'], []);
+    $isDefaultTier = $badge['tier'] === config('membership.default_tier');
+@endphp
+
+@if($celebration)
+    @php
+        $celebrationTier = config('membership.tiers.'.$celebration->tier, []);
+        $celebrationLabel = $celebrationTier['label'] ?? ucfirst($celebration->tier);
+    @endphp
+    <div class="membership-celebration" x-data="membershipConfetti" role="status">
+        <div class="membership-confetti" aria-hidden="true">
+            <template x-for="piece in pieces" :key="piece.id">
+                <i :style="`left:${piece.left}%;width:${piece.width}px;height:${piece.height}px;background:${piece.color};border-radius:${piece.radius};animation-delay:${piece.delay}s;animation-duration:${piece.duration}s;--spin:${piece.spin}deg`"></i>
+            </template>
+        </div>
+        <div class="membership-celebration__copy">
+            <span class="membership-celebration__icon"><x-heroicon-s-sparkles class="size-6" /></span>
+            <div>
+                <h2>¡Bienvenido a {{ $celebrationLabel }}!</h2>
+                <p>
+                    Tu membresía ya está activa.
+                    @if($celebration->ends_at)
+                        Vence el {{ $celebration->ends_at->translatedFormat('d \d\e F \d\e Y') }}.
+                    @endif
+                    Disfruta de las descargas y la reproducción online.
+                </p>
+            </div>
+        </div>
+    </div>
+@endif
+
+<div class="account-heading">
+    <div>
+        <h1 id="account-title">Membresía</h1>
+        <p>Tu nivel actual y los beneficios activos en esta cuenta.</p>
+    </div>
+    <a class="series-button series-button--secondary" href="{{ route('membership.index') }}">Ver niveles</a>
+</div>
+
+<section class="membership-status" aria-labelledby="membership-status-title">
+    <div class="membership-status__head">
+        <h2 id="membership-status-title">{{ $tier['label'] ?? ucfirst($badge['tier']) }}</h2>
+        <span class="membership-badge membership-badge--{{ $badge['color'] }}">{{ $badge['label'] }}</span>
+    </div>
+    <p class="membership-status__meta">
+        @if($isDefaultTier)
+            Plan gratuito. Canjea un código para desbloquear extras.
+        @elseif($user->membership_expires_at)
+            Vence el {{ $user->membership_expires_at->translatedFormat('d \d\e F \d\e Y') }}.
+        @else
+            Membresía permanente, sin fecha de vencimiento.
+        @endif
+    </p>
+    @if(! empty($tier['benefits']))
+        <ul>
+            @foreach($tier['benefits'] as $benefit)
+                <li><x-heroicon-o-check class="size-4" />{{ config('membership.benefits.'.$benefit, $benefit) }}</li>
+            @endforeach
+        </ul>
+    @endif
+</section>
+
+<section class="membership-purchase" aria-labelledby="membership-purchase-title">
+    <h2 id="membership-purchase-title">Adquirir membresía</h2>
+    <p>Elige un plan y un método de pago. El pago se hace por fuera y el equipo confirma tu solicitud antes de activarla.</p>
+    <form class="account-form" method="POST" action="{{ route('account.membership.payment.store') }}" enctype="multipart/form-data" x-data="{ method: @js(old('method', array_key_first(config('membership.payment_methods')))) }">
+        @csrf
+        <div class="account-form__pair">
+            <div>
+                <label for="membership-plan">Plan</label>
+                <select id="membership-plan" name="plan" required>
+                    @foreach(config('membership.plans', []) as $key => $plan)
+                        <option value="{{ $key }}" @selected(old('plan') === $key)>{{ $plan['label'] }} · {{ config('membership.currency_symbol', '$') }}{{ number_format($plan['price'], 2) }}</option>
+                    @endforeach
+                </select>
+                @include('account.error', ['field' => 'plan'])
+            </div>
+            <div>
+                <label for="membership-method">Método de pago</label>
+                <select id="membership-method" name="method" x-model="method" required>
+                    @foreach(config('membership.payment_methods', []) as $key => $method)
+                        <option value="{{ $key }}">{{ $method['label'] }}</option>
+                    @endforeach
+                </select>
+                @include('account.error', ['field' => 'method'])
+            </div>
+        </div>
+        @foreach(config('membership.payment_methods', []) as $key => $method)
+            <p class="account-hint" x-show="method === '{{ $key }}'" @if(! $loop->first) x-cloak @endif>{{ $method['instructions'] }}</p>
+        @endforeach
+
+        <label for="membership-reference">Referencia del pago <span class="account-hint">(opcional)</span></label>
+        <input id="membership-reference" name="reference" value="{{ old('reference') }}" maxlength="120" placeholder="ID de transacción, número de comprobante…">
+        @include('account.error', ['field' => 'reference'])
+
+        <label for="membership-proof">Comprobante <span class="account-hint">(opcional, JPG/PNG/WebP/PDF, máx. 5 MB)</span></label>
+        <input id="membership-proof" name="proof" type="file" accept=".jpg,.jpeg,.png,.webp,.pdf">
+        @include('account.error', ['field' => 'proof'])
+
+        <label for="membership-note">Nota para el equipo <span class="account-hint">(opcional)</span></label>
+        <textarea id="membership-note" name="note" rows="3" maxlength="500">{{ old('note') }}</textarea>
+        @include('account.error', ['field' => 'note'])
+
+        <div><button class="series-button series-button--primary" type="submit">Enviar solicitud de pago</button></div>
+    </form>
+</section>
+
+@if($payments->isNotEmpty())
+<section aria-labelledby="membership-payments-title">
+    <div class="section-heading"><h2 id="membership-payments-title">Mis solicitudes de pago</h2></div>
+    <div class="membership-history">
+        @foreach($payments as $payment)
+            <div class="membership-history__row">
+                <div>
+                    <strong>{{ $payment->planLabel() }}</strong>
+                    <span class="membership-history__meta">· {{ $payment->formattedAmount() }} · {{ $payment->methodLabel() }}</span>
+                </div>
+                <div class="membership-history__meta">
+                    <span class="membership-payment-status membership-payment-status--{{ $payment->status }}">{{ match ($payment->status) { 'approved' => 'Aprobada', 'rejected' => 'Rechazada', default => 'Pendiente' } }}</span>
+                    {{ $payment->created_at->translatedFormat('d M Y') }}
+                </div>
+            </div>
+            @if($payment->admin_note)<p class="account-hint">{{ $payment->admin_note }}</p>@endif
+        @endforeach
+    </div>
+</section>
+@endif
+
+<section class="membership-redeem" aria-labelledby="membership-redeem-title">
+    <h2 id="membership-redeem-title">Canjear código</h2>
+    <p>Introduce el código que te haya dado el equipo o un miembro. Los códigos no distinguen mayúsculas.</p>
+    <form class="account-form" method="POST" action="{{ route('account.membership.redeem') }}">
+        @csrf
+        <div class="membership-redeem__row">
+            <div style="flex:1;min-width:200px">
+                <label for="membership-code">Código</label>
+                <input id="membership-code" name="code" value="{{ old('code') }}" maxlength="64" required autocomplete="off" placeholder="SUPPORTER-2026" @error('code') aria-invalid="true" aria-describedby="membership-code-error" @enderror>
+                @include('account.error', ['field' => 'code'])
+            </div>
+            <button class="series-button series-button--primary" type="submit">Canjear</button>
+        </div>
+    </form>
+</section>
+
+<section aria-labelledby="membership-history-title">
+    <div class="section-heading"><h2 id="membership-history-title">Historial</h2></div>
+    @if($grants->isEmpty())
+        <p class="account-hint">Todavía no hay membresías registradas en esta cuenta.</p>
+    @else
+        <div class="membership-history">
+            @foreach($grants as $grant)
+                <div class="membership-history__row">
+                    <div>
+                        <strong>{{ config('membership.tiers.'.$grant->tier.'.label', $grant->tier) }}</strong>
+                        <span class="membership-history__meta">· {{ match ($grant->source) { 'code' => 'Código', 'payment' => 'Pago', default => 'Equipo' } }}</span>
+                    </div>
+                    <div class="membership-history__meta">
+                        {{ $grant->starts_at->translatedFormat('d M Y') }} →
+                        {{ $grant->ends_at?->translatedFormat('d M Y') ?? 'sin vencimiento' }}
+                    </div>
+                </div>
+            @endforeach
+        </div>
+        {{ $grants->links() }}
+    @endif
+</section>
+@endsection

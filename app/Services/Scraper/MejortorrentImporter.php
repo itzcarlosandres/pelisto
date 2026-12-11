@@ -1,0 +1,520 @@
+<?php
+
+namespace App\Services\Scraper;
+
+use App\Models\Episode;
+use App\Models\Movie;
+use App\Models\Quality;
+use App\Models\Season;
+use App\Models\Series;
+use App\Models\Torrent;
+use App\Services\ImageService;
+use App\Services\MediaNormalizer;
+use App\Services\MovieMetadataService;
+use App\Services\SeriesMetadataService;
+use App\Services\Storage\TorrentStorageService;
+use App\Services\TranslationService;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
+
+class MejortorrentImporter
+{
+    public function __construct(
+        protected MejortorrentClient $client,
+        protected MejortorrentParser $parser,
+        protected TorrentStorageService $torrentStorage,
+        protected MovieMetadataService $movieMetadata,
+        protected SeriesMetadataService $seriesMetadata,
+        protected ImageService $images,
+        protected TranslationService $translator,
+        protected MediaNormalizer $normalizer,
+    ) {}
+
+    /**
+     * Importa una película completa desde su URL en DonTorrent / MejorTorrent.
+     */
+    public function importMovieByUrl(string $url, bool $downloadImages = true): ?Movie
+    {
+        $html = $this->client->fetchHtml($url, false);
+        if (! $html) {
+            Log::error("MejortorrentImporter: No se pudo obtener el HTML de {$url}");
+
+            return null;
+        }
+
+        $data = $this->parser->parseMovieDetail($html, $url);
+        if (! $data) {
+            Log::warning("MejortorrentImporter: No se pudieron parsear los datos de {$url}");
+
+            return null;
+        }
+
+        // 1. Resolver el PoW y descargar el archivo .torrent
+        $torrentInfo = null;
+        $quality = $this->normalizer->normalizeQuality($data['quality']);
+        $this->ensureQuality($quality);
+        try {
+            $challenge = $this->client->requestPowChallenge($data['content_id'], $data['tabla']);
+            if ($challenge) {
+                $nonce = $this->client->solvePoW($challenge, 3);
+                $downloadUrl = $this->client->validatePow($challenge, $nonce, $data['content_id']);
+
+                if ($downloadUrl) {
+                    $torrentBinary = $this->client->downloadBinary($downloadUrl, $url);
+                    if ($torrentBinary && strlen($torrentBinary) > 100) {
+                        $torrentInfo = $this->torrentStorage->storeTorrent(
+                            $torrentBinary,
+                            $data['title'],
+                            $quality,
+                            $downloadUrl
+                        );
+                    }
+                }
+            }
+        } catch (\Throwable $e) {
+            Log::error("MejortorrentImporter: Error al resolver PoW o guardar torrent para {$url}: {$e->getMessage()}");
+        }
+
+        // 2. Buscar si ya existe la película en el catálogo local
+        $targetSlug = Str::slug($data['title'].($data['year'] ? "-{$data['year']}" : ''));
+        $existing = Movie::where('slug', $targetSlug)
+            ->orWhere('title', $data['title'])
+            ->orWhere('title', $data['clean_title'])
+            ->first();
+
+        $movie = $existing ?: new Movie;
+
+        // 3. Enriquecer con TMDb / IMDb si es posible
+        $enriched = false;
+        try {
+            $candidates = $this->movieMetadata->search($data['title']);
+            $candidate = null;
+
+            if ($data['year']) {
+                $candidate = $candidates->first(fn ($c) => ($c['year'] ?? null) === $data['year'])
+                    ?? $candidates->first();
+            } else {
+                $candidate = $candidates->first();
+            }
+
+            if ($candidate) {
+                $payload = $this->movieMetadata->prepare($candidate['source'], $candidate['id']);
+                $movie = $this->movieMetadata->applyTo($movie, $payload);
+                $enriched = true;
+            }
+        } catch (\Throwable $metaEx) {
+            Log::warning("MejortorrentImporter: Enriquecimiento TMDb/IMDb falló para {$data['title']}: {$metaEx->getMessage()}");
+        }
+
+        // 4. Si no se pudo enriquecer, aplicar datos directos de MejorTorrent
+        if (! $enriched && ! $existing) {
+            $movie->title = $data['title'];
+            $movie->release_year = $data['year'];
+            $movie->synopsis = $this->translator->toSpanish($data['synopsis']);
+            $movie->status = 'published';
+            $movie->slug = $targetSlug;
+
+            if ($downloadImages && ! empty($data['poster_url'])) {
+                try {
+                    $movie->poster_path = $this->images->downloadAsWebp($data['poster_url'], 'movies');
+                } catch (\Throwable) {
+                }
+            }
+        }
+
+        $movie->status = 'published';
+        $movie->save();
+
+        // 5. Vincular el registro de Torrent a la película
+        if ($torrentInfo) {
+            Torrent::updateOrCreate(
+                [
+                    'movie_id' => $movie->id,
+                    'quality' => $quality,
+                ],
+                [
+                    'torrent_file_path' => $torrentInfo['path'],
+                    'magnet_link' => $torrentInfo['magnet_link'],
+                    'info_hash' => $torrentInfo['info_hash'],
+                    'file_size' => $torrentInfo['file_size'],
+                    'file_size_bytes' => $torrentInfo['file_size_bytes'],
+                    'audio_languages' => $this->normalizer->normalizeAudioLanguages(['Castellano']),
+                    'is_verified' => true,
+                ]
+            );
+        }
+
+        return $movie;
+    }
+
+    /**
+     * Importa una serie completa con todos sus capítulos y torrents.
+     */
+    public function importSeriesByUrl(string $url, bool $downloadImages = true): ?Series
+    {
+        $html = $this->client->fetchHtml($url, false);
+        if (! $html) {
+            Log::error("MejortorrentImporter: No se pudo obtener el HTML de la serie {$url}");
+
+            return null;
+        }
+
+        $data = $this->parser->parseSeriesDetail($html, $url);
+        if (! $data) {
+            Log::warning("MejortorrentImporter: No se pudieron parsear los datos de la serie {$url}");
+
+            return null;
+        }
+
+        // 1. Buscar si la serie ya existe en la base de datos local
+        $targetSlug = Str::slug($data['title']);
+        $existing = Series::where('slug', $targetSlug)
+            ->orWhere('title', $data['title'])
+            ->first();
+
+        $series = $existing ?: new Series;
+
+        // 2. Enriquecer metadatos de la serie mediante TMDb / IMDb
+        $enriched = false;
+        try {
+            $candidates = $this->seriesMetadata->search($data['title']);
+            $candidate = $candidates->first();
+
+            if ($candidate) {
+                $payload = $this->seriesMetadata->prepare($candidate['source'], $candidate['id']);
+                $series = $this->seriesMetadata->applyTo($series, $payload);
+                $enriched = true;
+            }
+        } catch (\Throwable $metaEx) {
+            Log::warning("MejortorrentImporter: Enriquecimiento TMDb/IMDb falló para serie {$data['title']}: {$metaEx->getMessage()}");
+        }
+
+        // 3. Fallback a metadatos de MejorTorrent si no hubo enriquecimiento
+        if (! $enriched && ! $existing) {
+            $series->title = $data['title'];
+            $series->synopsis = $this->translator->toSpanish($data['synopsis']);
+            $series->status = 'published';
+            $series->slug = $targetSlug;
+
+            if ($downloadImages && ! empty($data['poster_url'])) {
+                try {
+                    $series->poster_path = $this->images->downloadAsWebp($data['poster_url'], 'series');
+                } catch (\Throwable) {
+                }
+            }
+        }
+
+        $series->status = 'published';
+        $series->save();
+
+        // 3b. Completar temporadas y capítulos con TMDb/IMDb (pósteres e imágenes de episodio)
+        if ($enriched && $downloadImages) {
+            try {
+                $this->seriesMetadata->syncSeasonsAndEpisodes($series);
+            } catch (\Throwable $syncEx) {
+                Log::warning("MejortorrentImporter: No se pudieron sincronizar temporadas de {$series->title}: {$syncEx->getMessage()}");
+            }
+        }
+
+        // 4. Procesar y descargar el torrent de cada episodio
+        $episodesScraped = $data['episodes'] ?? [];
+        $seasonsFound = [];
+
+        foreach ($episodesScraped as $ep) {
+            $seasonNum = $ep['season_number'];
+            $epNum = $ep['episode_number'];
+            $seasonsFound[$seasonNum] = true;
+
+            $season = Season::firstOrCreate(
+                [
+                    'series_id' => $series->id,
+                    'season_number' => $seasonNum,
+                ],
+                [
+                    'name' => "Temporada {$seasonNum}",
+                ]
+            );
+
+            $episode = Episode::firstOrCreate(
+                [
+                    'season_id' => $season->id,
+                    'episode_number' => $epNum,
+                ],
+                [
+                    'series_id' => $series->id,
+                    'name' => "Capítulo {$ep['code']}",
+                    'air_date' => $ep['date'],
+                ]
+            );
+
+            $quality = $this->normalizer->normalizeQuality($ep['quality']);
+            $this->ensureQuality($quality);
+
+            // Resolver PoW y descargar el .torrent del episodio
+            try {
+                $challenge = $this->client->requestPowChallenge($ep['content_id'], $ep['tabla']);
+                if ($challenge) {
+                    $nonce = $this->client->solvePoW($challenge, 3);
+                    $downloadUrl = $this->client->validatePow($challenge, $nonce, $ep['content_id']);
+
+                    if ($downloadUrl) {
+                        $torrentBinary = $this->client->downloadBinary($downloadUrl, $url);
+                        if ($torrentBinary && strlen($torrentBinary) > 100) {
+                            $epTitle = "{$series->title} - {$ep['code']}";
+                            $torrentInfo = $this->torrentStorage->storeTorrent(
+                                $torrentBinary,
+                                $epTitle,
+                                $quality,
+                                $downloadUrl
+                            );
+
+                            if ($torrentInfo) {
+                                Torrent::updateOrCreate(
+                                    [
+                                        'episode_id' => $episode->id,
+                                        'quality' => $quality,
+                                    ],
+                                    [
+                                        'series_id' => $series->id,
+                                        'season_id' => $season->id,
+                                        'torrent_file_path' => $torrentInfo['path'],
+                                        'magnet_link' => $torrentInfo['magnet_link'],
+                                        'info_hash' => $torrentInfo['info_hash'],
+                                        'file_size' => $torrentInfo['file_size'],
+                                        'file_size_bytes' => $torrentInfo['file_size_bytes'],
+                                        'audio_languages' => $this->normalizer->normalizeAudioLanguages(['Castellano']),
+                                        'is_verified' => true,
+                                    ]
+                                );
+                            }
+                        }
+                    }
+                }
+            } catch (\Throwable $epEx) {
+                Log::warning("MejortorrentImporter: Error descargando episodio {$ep['code']} para {$series->title}: {$epEx->getMessage()}");
+            }
+        }
+
+        // Actualizar contadores en Serie
+        $series->number_of_seasons = count($seasonsFound) ?: 1;
+        $series->number_of_episodes = Episode::where('series_id', $series->id)->count();
+        $series->save();
+
+        return $series;
+    }
+
+    /**
+     * Garantiza que la calidad exista en el catálogo antes de guardar el torrent.
+     */
+    protected function ensureQuality(string $quality): void
+    {
+        Quality::firstOrCreate(['name' => $quality], MediaNormalizer::qualityAttributes($quality));
+    }
+
+    /**
+     * Obtiene el catálogo en vivo de películas anotado con el estado de la BD local.
+     *
+     * @return array{items: array<int, array>, pagination: array, quality: string}
+     */
+    public function getMoviesCatalog(int $page = 1, bool $annotate = true, string $quality = 'all'): array
+    {
+        $html = $this->client->getMoviesCatalogHtml($page, $quality);
+        if (! $html) {
+            return [
+                'items' => [],
+                'pagination' => ['current_page' => $page, 'has_next' => false, 'has_prev' => false, 'pages' => [1]],
+                'quality' => $quality,
+            ];
+        }
+
+        $cards = $this->parser->parseMovieCards($html, $this->client->getBaseUrl());
+        $pagination = $this->parser->parsePagination($html, $page);
+
+        // Si la página tiene 30 películas y hay siguiente página, agregar 6 más para completar 36 (4 filas de 9 columnas)
+        if (count($cards) < 36 && ! empty($pagination['has_next'])) {
+            $needed = 36 - count($cards);
+            $nextHtml = $this->client->getMoviesCatalogHtml($page + 1, $quality);
+            if ($nextHtml) {
+                $nextCards = $this->parser->parseMovieCards($nextHtml, $this->client->getBaseUrl());
+                $existingIds = array_column($cards, 'id');
+                $uniqueNextCards = array_filter($nextCards, fn ($c) => ! in_array($c['id'], $existingIds, true));
+                $cards = array_merge($cards, array_slice($uniqueNextCards, 0, $needed));
+            }
+        }
+
+        $items = $annotate ? $this->annotateMovieCards($cards) : $cards;
+
+        return [
+            'items' => $items,
+            'pagination' => $pagination,
+            'quality' => $quality,
+        ];
+    }
+
+    /**
+     * Anota las tarjetas de películas con información de la base de datos local.
+     */
+    protected function annotateMovieCards(array $cards): array
+    {
+        if (empty($cards)) {
+            return [];
+        }
+
+        $slugs = array_values(array_filter(array_column($cards, 'slug')));
+        $titles = array_values(array_filter(array_column($cards, 'title')));
+
+        $existingBySlug = Movie::whereIn('slug', $slugs)
+            ->get(['id', 'slug', 'title'])
+            ->keyBy('slug');
+
+        $existingByTitle = Movie::whereIn('title', $titles)
+            ->get(['id', 'slug', 'title'])
+            ->keyBy('title');
+
+        $results = [];
+        foreach ($cards as $card) {
+            $existing = $existingBySlug->get($card['slug'])
+                ?? $existingByTitle->get($card['title']);
+
+            $card['is_imported'] = (bool) $existing;
+            $card['existing_id'] = $existing?->id;
+            $results[] = $card;
+        }
+
+        return $results;
+    }
+
+    /**
+     * Obtiene el catálogo en vivo de series anotado con el estado de la BD local.
+     *
+     * @return array{items: array<int, array>, pagination: array, quality: string}
+     */
+    public function getSeriesCatalog(int $page = 1, bool $annotate = true, string $quality = 'all'): array
+    {
+        $html = $this->client->getSeriesCatalogHtml($page, $quality);
+        if (! $html) {
+            return [
+                'items' => [],
+                'pagination' => ['current_page' => $page, 'has_next' => false, 'has_prev' => false],
+                'quality' => $quality,
+            ];
+        }
+
+        $cards = $this->parser->parseSeriesCards($html, $this->client->getBaseUrl());
+        $pagination = $this->parser->parsePagination($html, $page);
+
+        // Si la página tiene menos de 36 series y hay siguiente página, completar hasta 36
+        if (count($cards) < 36 && ! empty($pagination['has_next'])) {
+            $needed = 36 - count($cards);
+            $nextHtml = $this->client->getSeriesCatalogHtml($page + 1, $quality);
+            if ($nextHtml) {
+                $nextCards = $this->parser->parseSeriesCards($nextHtml, $this->client->getBaseUrl());
+                $existingUrls = array_column($cards, 'url');
+                $uniqueNextCards = array_filter($nextCards, fn ($c) => ! in_array($c['url'], $existingUrls, true));
+                $cards = array_merge($cards, array_slice($uniqueNextCards, 0, $needed));
+            }
+        }
+
+        $items = $annotate ? $this->annotateSeriesCards($cards) : $cards;
+
+        return [
+            'items' => $items,
+            'pagination' => $pagination,
+            'quality' => $quality,
+        ];
+    }
+
+    /**
+     * Anota las tarjetas de series con información de la base de datos local.
+     */
+    protected function annotateSeriesCards(array $cards): array
+    {
+        if (empty($cards)) {
+            return [];
+        }
+
+        $titles = array_values(array_filter(array_column($cards, 'title')));
+
+        $existingSeries = Series::withCount('episodes')
+            ->where(function ($q) use ($titles) {
+                foreach ($titles as $t) {
+                    $q->orWhere('title', 'LIKE', '%'.$t.'%');
+                }
+            })
+            ->get(['id', 'slug', 'title']);
+
+        $results = [];
+        foreach ($cards as $card) {
+            $existing = $existingSeries->first(function ($s) use ($card) {
+                return str_contains(strtolower($s->title), strtolower(substr($card['title'], 0, 15)));
+            });
+
+            $results[] = array_merge($card, [
+                'is_imported' => (bool) $existing,
+                'existing_id' => $existing?->id,
+                'existing_slug' => $existing?->slug,
+                'episodes_count' => $existing?->episodes_count ?? 0,
+            ]);
+        }
+
+        return $results;
+    }
+
+    /**
+     * Sincroniza automáticamente las últimas películas nuevas hasta un límite.
+     *
+     * @return array{imported: int}
+     */
+    public function syncLatestMovies(int $limit = 6, string $quality = 'all'): array
+    {
+        $catalog = $this->getMoviesCatalog(1, true, $quality);
+        $items = $catalog['items'] ?? [];
+        $imported = 0;
+
+        foreach ($items as $card) {
+            if ($imported >= $limit) {
+                break;
+            }
+
+            if (! empty($card['is_imported'])) {
+                continue;
+            }
+
+            $movie = $this->importMovieByUrl($card['url'], true);
+            if ($movie) {
+                $imported++;
+            }
+        }
+
+        return ['imported' => $imported];
+    }
+
+    /**
+     * Sincroniza automáticamente las últimas series nuevas hasta un límite.
+     *
+     * @return array{imported: int}
+     */
+    public function syncLatestSeries(int $limit = 4, string $quality = 'all'): array
+    {
+        $catalog = $this->getSeriesCatalog(1, true, $quality);
+        $items = $catalog['items'] ?? [];
+        $imported = 0;
+
+        foreach ($items as $card) {
+            if ($imported >= $limit) {
+                break;
+            }
+
+            if (! empty($card['is_imported'])) {
+                continue;
+            }
+
+            $series = $this->importSeriesByUrl($card['url'], true);
+            if ($series) {
+                $imported++;
+            }
+        }
+
+        return ['imported' => $imported];
+    }
+}

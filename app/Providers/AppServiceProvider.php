@@ -1,0 +1,98 @@
+<?php
+
+namespace App\Providers;
+
+use App\Models\Comment;
+use App\Models\Episode;
+use App\Models\Genre;
+use App\Models\Language;
+use App\Models\Movie;
+use App\Models\Quality;
+use App\Models\Season;
+use App\Models\Series;
+use App\Models\User;
+use App\Services\MembershipSettingsService;
+use App\Services\SeoService;
+use App\Services\SettingsService;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\View;
+use Illuminate\Support\ServiceProvider;
+
+class AppServiceProvider extends ServiceProvider
+{
+    /**
+     * Register any application services.
+     */
+    public function register(): void
+    {
+        //
+    }
+
+    /**
+     * Bootstrap any application services.
+     */
+    public function boot(): void
+    {
+        app(MembershipSettingsService::class)->applyToConfig();
+        Relation::morphMap(['movie' => Movie::class, 'series' => Series::class]);
+        Gate::define('direct_downloads', fn (User $user): bool => $user->hasMembershipBenefit('direct_downloads'));
+        Gate::define('torrent_downloads', fn (User $user): bool => $user->hasMembershipBenefit('torrent_downloads'));
+        Gate::define('online_videos', fn (User $user): bool => $user->hasMembershipBenefit('online_videos'));
+        foreach (['account-login' => 5, 'account-register' => 3, 'account-reset' => 3, 'account-search' => 30, 'public-search' => 60, 'account-save' => 60, 'account-comment' => 5, 'account-rating' => 20, 'account-request' => 5, 'account-membership' => 5, 'torrent-track' => 30, 'torrent-report' => 5, 'admin-scraper' => 60, 'installer' => 10] as $name => $attempts) {
+            RateLimiter::for($name, fn (Request $request) => Limit::perMinute($attempts)->by(($request->user()?->id ?? $request->ip()).'|'.$name));
+        }
+
+        Genre::saved(fn () => Cache::forget('catalog.nav_genres'));
+        Genre::deleted(fn () => Cache::forget('catalog.nav_genres'));
+        Quality::saved(function (): void {
+            Cache::forget('catalog.nav_qualities');
+            Cache::forget('catalog.quality_priorities');
+        });
+        Quality::deleted(function (): void {
+            Cache::forget('catalog.nav_qualities');
+            Cache::forget('catalog.quality_priorities');
+        });
+        Language::saved(fn () => Cache::forget('catalog.languages'));
+        Language::deleted(fn () => Cache::forget('catalog.languages'));
+        $this->app->scoped('account.saved-keys', fn () => auth()->check() ? auth()->user()->savedTitles()->get(['media_type', 'media_id'])->map(fn ($entry) => $entry->media_type.':'.$entry->media_id)->all() : []);
+        View::composer('partials.comments', function ($view): void {
+            $data = $view->getData();
+            $view->with('publicComments', Comment::query()->where('media_type', $data['type'])->where('media_id', $data['item']->id)->where('status', 'approved')->with('user:id,name')->latest()->paginate(10, ['*'], 'comments_page'));
+        });
+        View::composer(['home', 'welcome', 'layouts.app', 'movies.*', 'series.*', 'downloads.*', 'account.*', 'partials.catalog'], function ($view): void {
+            $view->with('site', app(SettingsService::class)->site());
+        });
+        View::composer(['home', 'movies.*', 'series.*', 'account.list', 'account.recommendations'], function ($view): void {
+            $languages = Language::orderBy('sort_order')->orderBy('name')->get();
+            $priorities = Cache::remember('catalog.quality_priorities', 300, fn (): array => Quality::orderBy('sort_order')->orderBy('id')->pluck('sort_order', 'name')->map(fn (int $priority): int => $priority)->all());
+
+            $view->with([
+                'cardLanguages' => $languages->keyBy('code'),
+                'catalogLanguages' => $languages->where('is_active', true)->values(),
+                'cardQualityPriorities' => $priorities,
+            ]);
+        });
+        View::composer('layouts.app', function ($view): void {
+            $data = $view->getData();
+            $item = request()->routeIs('downloads.*') ? ($data['item'] ?? null) : null;
+            $resource = $data['movie'] ?? $data['episode'] ?? $data['season'] ?? $data['series'] ?? $item;
+            $resource = $resource instanceof Movie || $resource instanceof Series || $resource instanceof Season || $resource instanceof Episode ? $resource : null;
+
+            $view->with('seo', app(SeoService::class)->metadata($resource));
+        });
+        View::composer(['layouts.app', 'home', 'welcome'], function ($view) {
+            $navGenres = Cache::remember('catalog.nav_genres', 300, fn (): array => Genre::orderBy('name')->get(['name', 'slug'])->map(fn (Genre $genre): array => ['name' => $genre->name, 'slug' => $genre->slug])->all());
+            $navQualities = Cache::remember('catalog.nav_qualities', 300, fn (): array => Quality::where('is_active', true)->orderBy('sort_order')->get(['name', 'resolution'])->map(fn (Quality $quality): array => ['name' => $quality->name, 'resolution' => $quality->resolution])->all());
+
+            $view->with([
+                'navGenres' => collect($navGenres)->map(fn (array $genre): object => (object) $genre),
+                'navQualities' => collect($navQualities)->map(fn (array $quality): object => (object) $quality),
+            ]);
+        });
+    }
+}

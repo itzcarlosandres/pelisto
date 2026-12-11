@@ -1,0 +1,3 @@
+<dialog class="account-leave-dialog" x-ref="leaveDialog" aria-labelledby="leave-title" @cancel.prevent="$refs.leaveDialog.close()" @click="if ($event.target === $el) $refs.leaveDialog.close()">
+    <div><h2 id="leave-title">¿Salir sin enviar?</h2><p>El texto que has escrito no se guardará. Puedes seguir aquí o descartarlo.</p><div class="account-leave-dialog__actions"><button class="series-button series-button--primary" type="button" @click="$refs.leaveDialog.close()" autofocus>Seguir escribiendo</button><button class="series-button series-button--secondary" type="button" @click="dirty = false; window.location.assign(destination)">Descartar y salir</button></div></div>
+</dialog>

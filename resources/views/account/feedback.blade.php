@@ -1,0 +1,2 @@
+@if(session('status'))<div class="account-notice" role="status">{{ session('status') }}</div>@endif
+@if($errors->any())<div class="account-notice account-notice--error" role="alert" tabindex="-1" x-data x-init="$nextTick(() => (document.querySelector('[aria-invalid=true]') || $el).focus())"><strong>Revisa los campos antes de continuar.</strong><ul>@foreach($errors->all() as $message)<li>{{ $message }}</li>@endforeach</ul></div>@endif

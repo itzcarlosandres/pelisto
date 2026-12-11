@@ -1,0 +1,6 @@
+@extends('account.shell')
+@section('account-content')
+<div class="account-heading"><div><h1 id="account-title">Mis comentarios</h1><p>Consulta lo que has compartido y su estado de moderación.</p></div></div>
+@forelse($comments as $comment)<article class="account-row"><div class="account-row__meta"><span class="account-status account-status--{{ $comment->status }}">{{ \App\Models\Comment::STATUSES[$comment->status] }}</span><time datetime="{{ $comment->created_at->toAtomString() }}">{{ $comment->created_at->format('d/m/Y') }}</time></div><h2>@if(\App\Services\MediaCatalog::isPublic($comment->media))<a href="{{ \App\Services\MediaCatalog::url($comment->media) }}#comentarios">{{ $comment->media->title }}</a>@else Título no disponible @endif</h2><p class="account-plaintext">{{ $comment->body }}</p></article>@empty<div class="account-empty"><x-heroicon-o-chat-bubble-left class="size-8" /><h2>La conversación empieza contigo</h2><p>Puedes dejar un comentario en la ficha de cualquier película o serie. Se publicará después de su revisión.</p><a class="series-button series-button--secondary" href="{{ route('home') }}">Encontrar una historia</a></div>@endforelse
+{{ $comments->links() }}
+@endsection

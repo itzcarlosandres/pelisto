@@ -1,0 +1,291 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Jobs\ImportMovieJob;
+use App\Jobs\ImportSeriesJob;
+use App\Jobs\SyncMoviesJob;
+use App\Jobs\SyncSeriesJob;
+use App\Services\Scraper\ImportTracker;
+use App\Services\Scraper\MejortorrentImporter;
+use App\Services\SettingsService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
+
+class MejortorrentApiController extends Controller
+{
+    public function __construct(
+        protected MejortorrentImporter $importer,
+        protected SettingsService $settings
+    ) {}
+
+    /**
+     * Retorna el catálogo paginado de películas en vivo.
+     */
+    public function getMovies(Request $request): JsonResponse
+    {
+        $page = max(1, (int) $request->input('page', 1));
+        $quality = (string) $request->input('quality', 'all');
+
+        try {
+            $data = $this->importer->getMoviesCatalog($page, true, $quality);
+
+            return response()->json([
+                'success' => true,
+                'items' => $data['items'],
+                'pagination' => $data['pagination'],
+                'quality' => $data['quality'],
+            ]);
+        } catch (\Throwable $e) {
+            Log::error("MejortorrentApiController getMovies error: {$e->getMessage()}");
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Error al obtener películas del catálogo en vivo: '.$e->getMessage(),
+            ], 500);
+        }
+    }
+
+    /**
+     * Retorna el catálogo paginado de series en vivo.
+     */
+    public function getSeries(Request $request): JsonResponse
+    {
+        $page = max(1, (int) $request->input('page', 1));
+        $quality = (string) $request->input('quality', 'all');
+
+        try {
+            $data = $this->importer->getSeriesCatalog($page, true, $quality);
+
+            return response()->json([
+                'success' => true,
+                'items' => $data['items'],
+                'pagination' => $data['pagination'],
+                'quality' => $data['quality'],
+            ]);
+        } catch (\Throwable $e) {
+            Log::error("MejortorrentApiController getSeries error: {$e->getMessage()}");
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Error al obtener series del catálogo en vivo: '.$e->getMessage(),
+            ], 500);
+        }
+    }
+
+    /**
+     * Encola la importación de una película individual por su URL.
+     */
+    public function importMovie(Request $request, ImportTracker $tracker): JsonResponse
+    {
+        $url = trim((string) $request->input('url'));
+        if (empty($url) || ! filter_var($url, FILTER_VALIDATE_URL)) {
+            return response()->json(['success' => false, 'message' => 'La URL proporcionada no es válida.'], 422);
+        }
+
+        $trackingId = (string) Str::uuid();
+        $tracker->queue($trackingId, 'movie', $url);
+
+        try {
+            ImportMovieJob::dispatch($url, $trackingId);
+        } catch (\Throwable $e) {
+            $tracker->failed($trackingId, 'No se pudo encolar la importación: '.$e->getMessage());
+            Log::error("MejortorrentApiController importMovie dispatch error: {$e->getMessage()}");
+
+            return response()->json(['success' => false, 'message' => 'No se pudo encolar la importación.'], 500);
+        }
+
+        return response()->json([
+            'success' => true,
+            'queued' => true,
+            'tracking_id' => $trackingId,
+            'message' => 'Película en cola de importación.',
+        ]);
+    }
+
+    /**
+     * Encola la importación de una serie individual por su URL con sus temporadas y episodios.
+     */
+    public function importSeries(Request $request, ImportTracker $tracker): JsonResponse
+    {
+        $url = trim((string) $request->input('url'));
+        if (empty($url) || ! filter_var($url, FILTER_VALIDATE_URL)) {
+            return response()->json(['success' => false, 'message' => 'La URL proporcionada no es válida.'], 422);
+        }
+
+        $trackingId = (string) Str::uuid();
+        $tracker->queue($trackingId, 'series', $url);
+
+        try {
+            ImportSeriesJob::dispatch($url, $trackingId);
+        } catch (\Throwable $e) {
+            $tracker->failed($trackingId, 'No se pudo encolar la importación: '.$e->getMessage());
+            Log::error("MejortorrentApiController importSeries dispatch error: {$e->getMessage()}");
+
+            return response()->json(['success' => false, 'message' => 'No se pudo encolar la importación.'], 500);
+        }
+
+        return response()->json([
+            'success' => true,
+            'queued' => true,
+            'tracking_id' => $trackingId,
+            'message' => 'Serie en cola de importación.',
+        ]);
+    }
+
+    /**
+     * Consulta el estado de una importación o sincronización encolada.
+     */
+    public function importStatus(string $id, ImportTracker $tracker): JsonResponse
+    {
+        $status = $tracker->status($id);
+
+        if ($status === null) {
+            return response()->json(['success' => false, 'message' => 'Estado no encontrado o caducado.'], 404);
+        }
+
+        return response()->json(['success' => true, 'status' => $status]);
+    }
+
+    /**
+     * Encola la sincronización de un lote de últimas películas.
+     */
+    public function syncMovies(Request $request, ImportTracker $tracker): JsonResponse
+    {
+        $limit = max(1, min(20, (int) $request->input('limit', 6)));
+        $quality = (string) $request->input('quality', 'all');
+
+        $trackingId = (string) Str::uuid();
+        $tracker->queue($trackingId, 'sync-movies', "Lote de {$limit} películas");
+
+        try {
+            SyncMoviesJob::dispatch($limit, $quality, $trackingId);
+        } catch (\Throwable $e) {
+            $tracker->failed($trackingId, 'No se pudo encolar la sincronización: '.$e->getMessage());
+            Log::error("MejortorrentApiController syncMovies dispatch error: {$e->getMessage()}");
+
+            return response()->json(['success' => false, 'message' => 'No se pudo encolar la sincronización.'], 500);
+        }
+
+        return response()->json([
+            'success' => true,
+            'queued' => true,
+            'tracking_id' => $trackingId,
+            'message' => 'Sincronización de películas en cola.',
+        ]);
+    }
+
+    /**
+     * Encola la sincronización de un lote de últimas series.
+     */
+    public function syncSeries(Request $request, ImportTracker $tracker): JsonResponse
+    {
+        $limit = max(1, min(10, (int) $request->input('limit', 4)));
+        $quality = (string) $request->input('quality', 'all');
+
+        $trackingId = (string) Str::uuid();
+        $tracker->queue($trackingId, 'sync-series', "Lote de {$limit} series");
+
+        try {
+            SyncSeriesJob::dispatch($limit, $quality, $trackingId);
+        } catch (\Throwable $e) {
+            $tracker->failed($trackingId, 'No se pudo encolar la sincronización: '.$e->getMessage());
+            Log::error("MejortorrentApiController syncSeries dispatch error: {$e->getMessage()}");
+
+            return response()->json(['success' => false, 'message' => 'No se pudo encolar la sincronización.'], 500);
+        }
+
+        return response()->json([
+            'success' => true,
+            'queued' => true,
+            'tracking_id' => $trackingId,
+            'message' => 'Sincronización de series en cola.',
+        ]);
+    }
+
+    /**
+     * Obtiene los ajustes actuales del scraper.
+     */
+    public function getSettings(): JsonResponse
+    {
+        $lastRun = json_decode((string) $this->settings->get('mejortorrent_cron_last_run', ''), true);
+
+        return response()->json([
+            'success' => true,
+            'settings' => [
+                'mejortorrent_base_url' => $this->settings->get('mejortorrent_base_url', 'https://dontorrent.tips'),
+                'flaresolverr_url' => $this->settings->get('flaresolverr_url', ''),
+                'mejortorrent_cf_clearance' => $this->settings->get('mejortorrent_cf_clearance', ''),
+                'mejortorrent_cron_enabled' => (bool) $this->settings->get('mejortorrent_cron_enabled', false),
+                'mejortorrent_cron_frequency' => $this->settings->get('mejortorrent_cron_frequency', 'everyTwoHours'),
+                'mejortorrent_cron_type' => $this->settings->get('mejortorrent_cron_type', 'all'),
+                'mejortorrent_cron_movies_limit' => (int) $this->settings->get('mejortorrent_cron_movies_limit', '3'),
+                'mejortorrent_cron_series_limit' => (int) $this->settings->get('mejortorrent_cron_series_limit', '3'),
+                'mejortorrent_cron_quality' => $this->settings->get('mejortorrent_cron_quality', 'all'),
+                'mejortorrent_cron_last_run' => is_array($lastRun) ? $lastRun : null,
+            ],
+        ]);
+    }
+
+    /**
+     * Guarda los ajustes del scraper.
+     */
+    public function saveSettings(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'mejortorrent_base_url' => ['nullable', 'string', 'max:255'],
+            'flaresolverr_url' => ['nullable', 'string', 'max:255'],
+            'mejortorrent_cf_clearance' => ['nullable', 'string', 'max:2048'],
+            'mejortorrent_cron_enabled' => ['nullable', 'boolean'],
+            'mejortorrent_cron_frequency' => ['nullable', 'in:hourly,everyTwoHours,everyFourHours,everySixHours,everyTwelveHours,daily'],
+            'mejortorrent_cron_type' => ['nullable', 'in:all,movies,series'],
+            'mejortorrent_cron_movies_limit' => ['nullable', 'integer', 'min:0', 'max:50'],
+            'mejortorrent_cron_series_limit' => ['nullable', 'integer', 'min:0', 'max:50'],
+            'mejortorrent_cron_quality' => ['nullable', 'in:all,hd,4k'],
+        ]);
+
+        if ($request->has('mejortorrent_base_url')) {
+            $this->settings->set('mejortorrent_base_url', trim((string) ($validated['mejortorrent_base_url'] ?? '')));
+        }
+
+        if ($request->has('flaresolverr_url')) {
+            $this->settings->set('flaresolverr_url', trim((string) ($validated['flaresolverr_url'] ?? '')));
+        }
+
+        if ($request->has('mejortorrent_cf_clearance')) {
+            $this->settings->set('mejortorrent_cf_clearance', trim((string) ($validated['mejortorrent_cf_clearance'] ?? '')));
+        }
+
+        if ($request->has('mejortorrent_cron_enabled')) {
+            $this->settings->set('mejortorrent_cron_enabled', $request->boolean('mejortorrent_cron_enabled') ? '1' : '0');
+        }
+
+        if ($request->has('mejortorrent_cron_frequency')) {
+            $this->settings->set('mejortorrent_cron_frequency', (string) $validated['mejortorrent_cron_frequency']);
+        }
+
+        if ($request->has('mejortorrent_cron_type')) {
+            $this->settings->set('mejortorrent_cron_type', (string) $validated['mejortorrent_cron_type']);
+        }
+
+        if ($request->has('mejortorrent_cron_movies_limit')) {
+            $this->settings->set('mejortorrent_cron_movies_limit', (string) $validated['mejortorrent_cron_movies_limit']);
+        }
+
+        if ($request->has('mejortorrent_cron_series_limit')) {
+            $this->settings->set('mejortorrent_cron_series_limit', (string) $validated['mejortorrent_cron_series_limit']);
+        }
+
+        if ($request->has('mejortorrent_cron_quality')) {
+            $this->settings->set('mejortorrent_cron_quality', (string) $validated['mejortorrent_cron_quality']);
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Ajustes del scraper y piloto automático guardados correctamente.',
+        ]);
+    }
+}
