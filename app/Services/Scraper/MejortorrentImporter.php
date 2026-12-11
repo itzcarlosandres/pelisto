@@ -127,21 +127,36 @@ class MejortorrentImporter
 
         // 5. Vincular el registro de Torrent a la película
         if ($torrentInfo) {
-            Torrent::updateOrCreate(
-                [
-                    'movie_id' => $movie->id,
-                    'quality' => $quality,
-                ],
-                [
+            $existingByHash = ! empty($torrentInfo['info_hash'])
+                ? Torrent::where('info_hash', $torrentInfo['info_hash'])->first()
+                : null;
+
+            if ($existingByHash) {
+                $existingByHash->update([
                     'torrent_file_path' => $torrentInfo['path'],
                     'magnet_link' => $torrentInfo['magnet_link'],
-                    'info_hash' => $torrentInfo['info_hash'],
                     'file_size' => $torrentInfo['file_size'],
                     'file_size_bytes' => $torrentInfo['file_size_bytes'],
                     'audio_languages' => $this->normalizer->normalizeAudioLanguages(['Castellano']),
                     'is_verified' => true,
-                ]
-            );
+                ]);
+            } else {
+                Torrent::updateOrCreate(
+                    [
+                        'movie_id' => $movie->id,
+                        'quality' => $quality,
+                    ],
+                    [
+                        'torrent_file_path' => $torrentInfo['path'],
+                        'magnet_link' => $torrentInfo['magnet_link'],
+                        'info_hash' => $torrentInfo['info_hash'],
+                        'file_size' => $torrentInfo['file_size'],
+                        'file_size_bytes' => $torrentInfo['file_size_bytes'],
+                        'audio_languages' => $this->normalizer->normalizeAudioLanguages(['Castellano']),
+                        'is_verified' => true,
+                    ]
+                );
+            }
         }
 
         return $movie;
@@ -269,23 +284,38 @@ class MejortorrentImporter
                             );
 
                             if ($torrentInfo) {
-                                Torrent::updateOrCreate(
-                                    [
-                                        'episode_id' => $episode->id,
-                                        'quality' => $quality,
-                                    ],
-                                    [
-                                        'series_id' => $series->id,
-                                        'season_id' => $season->id,
+                                $existingByHash = ! empty($torrentInfo['info_hash'])
+                                    ? Torrent::where('info_hash', $torrentInfo['info_hash'])->first()
+                                    : null;
+
+                                if ($existingByHash) {
+                                    $existingByHash->update([
                                         'torrent_file_path' => $torrentInfo['path'],
                                         'magnet_link' => $torrentInfo['magnet_link'],
-                                        'info_hash' => $torrentInfo['info_hash'],
                                         'file_size' => $torrentInfo['file_size'],
                                         'file_size_bytes' => $torrentInfo['file_size_bytes'],
                                         'audio_languages' => $this->normalizer->normalizeAudioLanguages(['Castellano']),
                                         'is_verified' => true,
-                                    ]
-                                );
+                                    ]);
+                                } else {
+                                    Torrent::updateOrCreate(
+                                        [
+                                            'episode_id' => $episode->id,
+                                            'quality' => $quality,
+                                        ],
+                                        [
+                                            'series_id' => $series->id,
+                                            'season_id' => $season->id,
+                                            'torrent_file_path' => $torrentInfo['path'],
+                                            'magnet_link' => $torrentInfo['magnet_link'],
+                                            'info_hash' => $torrentInfo['info_hash'],
+                                            'file_size' => $torrentInfo['file_size'],
+                                            'file_size_bytes' => $torrentInfo['file_size_bytes'],
+                                            'audio_languages' => $this->normalizer->normalizeAudioLanguages(['Castellano']),
+                                            'is_verified' => true,
+                                        ]
+                                    );
+                                }
                             }
                         }
                     }
