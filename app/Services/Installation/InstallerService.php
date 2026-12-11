@@ -286,9 +286,12 @@ class InstallerService
                 'DB_PASSWORD' => (string) ($data['db_password'] ?? ''),
             ];
 
+        $isProductionHttps = $data['environment'] === 'production' && str_starts_with(strtolower((string) $data['app_url']), 'https://');
+
         $values += [
             'SESSION_DRIVER' => 'database',
             'SESSION_LIFETIME' => '120',
+            'SESSION_SECURE_COOKIE' => $isProductionHttps ? 'true' : 'false',
             'QUEUE_CONNECTION' => 'database',
             'DB_QUEUE_RETRY_AFTER' => '1900',
             'CACHE_STORE' => 'database',

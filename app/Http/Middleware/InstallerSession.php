@@ -29,10 +29,16 @@ class InstallerSession
 
         if (config('session.driver') === 'database') {
             config(['session.driver' => 'file']);
+            if (app()->bound('session')) {
+                app('session')->setDefaultDriver('file');
+            }
         }
 
         if (config('cache.default') === 'database') {
             config(['cache.default' => 'file']);
+            if (app()->bound('cache')) {
+                app('cache')->setDefaultDriver('file');
+            }
         }
 
         return $next($request);
