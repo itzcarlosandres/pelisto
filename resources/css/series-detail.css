@@ -21,9 +21,9 @@
 .movie-hero__details { display: grid; gap: 16px; }
 .movie-hero__details dt { margin-bottom: 5px; color: #bac4d3; font-size: 11px; font-weight: 600; }
 .movie-hero__details dd { color: #f3f5f8; font-size: 14px; line-height: 1.55; }
-.movie-hero__genres { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 22px; }
-.movie-hero__genres a { border: 1px solid #ffffff3d; border-radius: 6px; color: #edf1f7; font-size: 11px; padding: 6px 9px; }
-.movie-hero__genres a:hover { border-color: #ffffff66; color: white; }
+.movie-hero__genres { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 20px; }
+.movie-hero__genres a { border: 1px solid rgba(255, 255, 255, 0.16); background: rgba(255, 255, 255, 0.04); border-radius: 7px; color: #e8ecf5; font-size: 11.5px; font-weight: 500; padding: 6px 11px; transition: border-color .18s ease, background-color .18s ease, color .18s ease; }
+.movie-hero__genres a:hover { border-color: rgba(200, 194, 255, 0.48); background: rgba(200, 194, 255, 0.12); color: #ffffff; }
 .series-hero h1 { font-size: clamp(42px, 5.5vw, 76px); line-height: 1.05; font-weight: 700; letter-spacing: -.035em; text-wrap: balance; }
 .series-facts { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; margin-top: 24px; font-size: 13px; color: #d0d6e0; }
 .series-rating { display: inline-flex; align-items: center; gap: 6px; color: #f4d08a; font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -166,9 +166,11 @@
     .series-hero__copy { padding-top: 160px; }
     .movie-hero__layout { display: flex; flex-direction: column; align-items: stretch; gap: 32px; }
     .movie-hero__layout .series-hero__copy { padding-top: 160px; }
-    .movie-hero__about { border-top: 1px solid var(--series-line); padding: 28px 0 0; }
-    .movie-hero__poster { float: right; width: 116px; margin: 0 0 20px 24px; }
-    .movie-hero__details { max-width: 220px; }
+    .movie-hero__about { display: grid; grid-template-columns: minmax(0, 1fr) 124px; grid-template-rows: auto auto 1fr; align-items: start; column-gap: 20px; row-gap: 14px; width: 100%; align-self: stretch; border-top: 1px solid var(--series-line); padding: 24px 0 0; }
+    .movie-hero__poster { grid-column: 2; grid-row: 1 / span 3; float: none; width: 100%; margin: 0; border: 1px solid rgba(255, 255, 255, 0.1); }
+    .movie-hero__about h2 { grid-column: 1; grid-row: 1; margin-bottom: 0; font-size: 16px; }
+    .movie-hero__details { grid-column: 1; grid-row: 2; max-width: none; gap: 12px; }
+    .movie-hero__genres { grid-column: 1; grid-row: 3; margin-top: 2px; align-self: start; }
     .series-hero__image { height: 370px; object-position: 65% top; }
     .series-hero__shade { background: linear-gradient(180deg, #080b11b3, transparent 24%), linear-gradient(0deg, #080b11 30%, #080b1110 100%); }
     .series-hero h1 { font-size: clamp(38px, 10vw, 54px); }
