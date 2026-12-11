@@ -14,6 +14,7 @@ use App\Services\MovieMetadataService;
 use App\Services\SeriesMetadataService;
 use App\Services\Storage\TorrentStorageService;
 use App\Services\TranslationService;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
@@ -99,6 +100,11 @@ class MejortorrentImporter
 
             if ($candidate) {
                 $payload = $this->movieMetadata->prepare($candidate['source'], $candidate['id']);
+
+                if (! $existing && ! empty($payload['tmdb_id'])) {
+                    $movie = Movie::where('tmdb_id', $payload['tmdb_id'])->first() ?? $movie;
+                }
+
                 $movie = $this->movieMetadata->applyTo($movie, $payload);
                 $enriched = true;
             }
@@ -123,6 +129,7 @@ class MejortorrentImporter
         }
 
         $movie->status = 'published';
+        $this->guardUniqueIdentifiers($movie, Movie::class);
         $movie->save();
 
         // 5. Vincular el registro de Torrent a la película
@@ -197,6 +204,11 @@ class MejortorrentImporter
 
             if ($candidate) {
                 $payload = $this->seriesMetadata->prepare($candidate['source'], $candidate['id']);
+
+                if (! $existing && ! empty($payload['tmdb_id'])) {
+                    $series = Series::where('tmdb_id', $payload['tmdb_id'])->first() ?? $series;
+                }
+
                 $series = $this->seriesMetadata->applyTo($series, $payload);
                 $enriched = true;
             }
@@ -220,6 +232,7 @@ class MejortorrentImporter
         }
 
         $series->status = 'published';
+        $this->guardUniqueIdentifiers($series, Series::class);
         $series->save();
 
         // 3b. Completar temporadas y capítulos con TMDb/IMDb (pósteres e imágenes de episodio)
@@ -546,5 +559,42 @@ class MejortorrentImporter
         }
 
         return ['imported' => $imported];
+    }
+
+    /**
+     * Evita colisiones de clave única (tmdb_id, imdb_id, slug) con otros registros o eliminados.
+     *
+     * @param  class-string<Model>  $modelClass
+     */
+    private function guardUniqueIdentifiers(Model $model, string $modelClass): void
+    {
+        $excludeId = $model->id;
+
+        foreach (['tmdb_id', 'imdb_id'] as $column) {
+            if (empty($model->{$column})) {
+                continue;
+            }
+
+            $taken = $modelClass::withTrashed()
+                ->where($column, $model->{$column})
+                ->when($excludeId, fn ($q) => $q->where('id', '!=', $excludeId))
+                ->exists();
+
+            if ($taken) {
+                Log::warning("MejortorrentImporter: {$column} ({$model->{$column}}) ya pertenece a otro registro; se omite para evitar duplicado.");
+                $model->{$column} = null;
+            }
+        }
+
+        if (! empty($model->slug)) {
+            $slugTaken = $modelClass::withTrashed()
+                ->where('slug', $model->slug)
+                ->when($excludeId, fn ($q) => $q->where('id', '!=', $excludeId))
+                ->exists();
+
+            if ($slugTaken) {
+                $model->slug .= '-'.Str::lower(Str::random(4));
+            }
+        }
     }
 }
