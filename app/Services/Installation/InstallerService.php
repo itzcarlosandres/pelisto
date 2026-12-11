@@ -168,6 +168,14 @@ class InstallerService
             }
         }
 
+        if (config('installation.publish_filament_assets', true)) {
+            try {
+                Artisan::call('filament:assets');
+            } catch (Throwable) {
+                // Se puede ejecutar luego con php artisan filament:assets.
+            }
+        }
+
         File::ensureDirectoryExists(dirname($this->lockPath()));
         file_put_contents($this->lockPath(), now()->toIso8601String());
 
