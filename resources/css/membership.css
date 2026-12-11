@@ -14,11 +14,11 @@
 .membership-tier li{display:flex;align-items:flex-start;gap:9px}
 .membership-tier li svg{flex:none;margin-top:2px;color:#97d8bb}
 .membership-notes{display:grid;gap:12px;border-top:1px solid var(--cinema-line);padding-top:28px;color:var(--cinema-muted);font-size:13px;line-height:1.8}
-.membership-badge{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;border:1px solid currentColor;font-size:10px;font-weight:750;letter-spacing:.06em;text-transform:uppercase;line-height:1.4;vertical-align:middle}
-.membership-badge--success{color:#97d8bb;background:#97d8bb14}
-.membership-badge--warning{color:#e6cf9c;background:#e6cf9c14}
-.membership-badge--gray{color:var(--cinema-muted);background:#ffffff08}
-.membership-badge--info{color:#b6caff;background:#b6caff14}
+.membership-badge{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;border:1px solid currentColor;font-size:10px;font-weight:750;letter-spacing:.06em;text-transform:uppercase;line-height:1.4;vertical-align:middle;white-space:nowrap}
+.membership-badge--success{color:#97d8bb;background:#97d8bb18;border-color:#97d8bb66}
+.membership-badge--warning{color:#fde68a;background:linear-gradient(135deg,rgba(251,191,36,.18),rgba(245,158,11,.08));border-color:rgba(253,230,138,.55)}
+.membership-badge--gray{color:var(--cinema-muted);background:#ffffff08;border-color:#ffffff24}
+.membership-badge--info{color:#c7d2fe;background:linear-gradient(135deg,rgba(129,140,248,.22),rgba(199,210,254,.1));border-color:rgba(199,210,254,.55)}
 .membership-status{border:1px solid var(--cinema-line);border-radius:14px;padding:24px;background:var(--cinema-surface);margin-bottom:28px}
 .membership-status__head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
 .membership-status h2{font-size:20px;font-weight:700;letter-spacing:-.02em}

@@ -62,7 +62,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->scoped('account.saved-keys', fn () => auth()->check() ? auth()->user()->savedTitles()->get(['media_type', 'media_id'])->map(fn ($entry) => $entry->media_type.':'.$entry->media_id)->all() : []);
         View::composer('partials.comments', function ($view): void {
             $data = $view->getData();
-            $view->with('publicComments', Comment::query()->where('media_type', $data['type'])->where('media_id', $data['item']->id)->where('status', 'approved')->with('user:id,name')->latest()->paginate(10, ['*'], 'comments_page'));
+            $view->with('publicComments', Comment::query()->where('media_type', $data['type'])->where('media_id', $data['item']->id)->where('status', 'approved')->with('user:id,name,membership_tier,membership_expires_at')->latest()->paginate(10, ['*'], 'comments_page'));
         });
         View::composer(['home', 'welcome', 'layouts.app', 'movies.*', 'series.*', 'downloads.*', 'account.*', 'partials.catalog'], function ($view): void {
             $view->with('site', app(SettingsService::class)->site());

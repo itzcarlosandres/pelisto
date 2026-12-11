@@ -17,14 +17,25 @@
     @include('account.feedback')
 
     @auth
+        @php
+            $composerUser = auth()->user();
+            $composerIsMember = $composerUser->isMember();
+            $composerBadge = $composerIsMember ? $composerUser->membershipBadge() : null;
+        @endphp
         <div class="comments-composer">
             <div class="comments-composer__user">
-                <span class="comments-composer__avatar" aria-hidden="true">
-                    {{ Str::upper(Str::substr(auth()->user()->name, 0, 1)) }}
+                <span @class(['comments-composer__avatar', 'comments-avatar--member' => $composerIsMember]) aria-hidden="true">
+                    {{ Str::upper(Str::substr($composerUser->name, 0, 1)) }}
                 </span>
                 <span class="comments-composer__name">
-                    Escribiendo como <strong>{{ auth()->user()->name }}</strong>
+                    Escribiendo como <strong>{{ $composerUser->name }}</strong>
                 </span>
+                @if($composerIsMember && $composerBadge)
+                    <span class="membership-badge membership-badge--{{ $composerBadge['color'] }}">
+                        <x-heroicon-s-star class="size-2.5" />
+                        {{ $composerBadge['label'] }}
+                    </span>
+                @endif
                 <span class="comments-composer__tag">
                     <x-heroicon-o-shield-check class="size-3.5" /> Moderación activa
                 </span>
@@ -69,13 +80,23 @@
 
     <div class="comments-feed">
         @forelse($publicComments as $comment)
+            @php
+                $authorIsMember = $comment->user?->isMember() ?? false;
+                $authorBadge = $authorIsMember ? $comment->user->membershipBadge() : null;
+            @endphp
             <article class="comment-card account-row">
                 <div class="comment-card__header account-row__meta">
                     <div class="comment-card__author">
-                        <span class="comment-card__avatar" aria-hidden="true">
+                        <span @class(['comment-card__avatar', 'comments-avatar--member' => $authorIsMember]) aria-hidden="true">
                             {{ Str::upper(Str::substr($comment->user->name, 0, 1)) }}
                         </span>
                         <strong>{{ $comment->user->name }}</strong>
+                        @if($authorIsMember && $authorBadge)
+                            <span class="membership-badge membership-badge--{{ $authorBadge['color'] }}">
+                                <x-heroicon-s-star class="size-2.5" />
+                                {{ $authorBadge['label'] }}
+                            </span>
+                        @endif
                     </div>
                     <time datetime="{{ $comment->created_at->toAtomString() }}" class="comment-card__time">
                         <x-heroicon-o-clock class="size-3.5" />
