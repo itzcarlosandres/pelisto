@@ -10,7 +10,7 @@
 @section('content')
 <article class="series-detail" x-data="movieActions">
     <section class="series-hero" aria-labelledby="movie-title">
-        <img class="series-hero__image" src="{{ $movie->backdrop_url }}" alt="" fetchpriority="high"><div class="series-hero__shade"></div>
+        <img @class(['series-hero__image', 'series-hero__image--fallback' => !$movie->backdrop_path && $movie->poster_path]) src="{{ $movie->backdrop_url }}" alt="" fetchpriority="high" onerror="this.src='{{ $movie->poster_url }}'; this.classList.add('series-hero__image--fallback');"><div class="series-hero__shade"></div>
         <div class="series-shell series-hero__inner">
             <nav class="series-breadcrumb" aria-label="Ruta de navegación"><a href="{{ route('home') }}">Inicio</a><span aria-hidden="true">/</span><a href="{{ route('movies.index') }}">Películas</a><span aria-hidden="true">/</span><span>{{ $movie->title }}</span></nav>
             <div class="movie-hero__layout">

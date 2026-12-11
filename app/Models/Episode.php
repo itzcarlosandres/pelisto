@@ -78,6 +78,14 @@ class Episode extends Model
             return asset('storage/'.$this->still_path);
         }
 
-        return $this->series?->backdrop_url ?? asset('images/no-backdrop.svg');
+        if ($this->series?->backdrop_path) {
+            return asset('storage/'.$this->series->backdrop_path);
+        }
+
+        if ($this->series?->poster_path) {
+            return asset('storage/'.$this->series->poster_path);
+        }
+
+        return asset('images/no-backdrop.svg');
     }
 }

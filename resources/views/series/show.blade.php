@@ -5,7 +5,7 @@
 @section('content')
 <article class="series-detail">
     <section class="series-hero" aria-labelledby="series-title">
-        <img class="series-hero__image" src="{{ $series->backdrop_url }}" alt="" fetchpriority="high">
+        <img @class(['series-hero__image', 'series-hero__image--fallback' => !$series->backdrop_path && $series->poster_path]) src="{{ $series->backdrop_url }}" alt="" fetchpriority="high" onerror="this.src='{{ $series->poster_url }}'; this.classList.add('series-hero__image--fallback');">
         <div class="series-hero__shade"></div>
         <div class="series-shell series-hero__inner">
             <nav class="series-breadcrumb" aria-label="Ruta de navegación">

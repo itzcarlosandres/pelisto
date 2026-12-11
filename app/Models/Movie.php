@@ -126,9 +126,15 @@ class Movie extends Model
 
     public function getBackdropUrlAttribute(): string
     {
-        return $this->backdrop_path
-            ? asset('storage/'.$this->backdrop_path)
-            : asset('images/no-backdrop.svg');
+        if ($this->backdrop_path) {
+            return asset('storage/'.$this->backdrop_path);
+        }
+
+        if ($this->poster_path) {
+            return asset('storage/'.$this->poster_path);
+        }
+
+        return asset('images/no-backdrop.svg');
     }
 
     public function getRouteKeyName(): string
