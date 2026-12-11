@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Support\CertificateAuthority;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 
@@ -54,6 +55,23 @@ class TmdbService
         return $this->apiKey;
     }
 
+    /**
+     * Ejecuta una petición GET autenticada a TMDB (soporta API Key v3 y Token Bearer v4).
+     *
+     * @param  array<string, mixed>  $query
+     */
+    protected function tmdbGet(string $path, array $query = [], ?string $key = null, int $timeout = 15): Response
+    {
+        $token = trim((string) ($key ?? $this->apiKey));
+        $request = Http::withOptions(CertificateAuthority::options())->timeout($timeout);
+
+        if (str_starts_with($token, 'eyJ')) {
+            return $request->withToken($token)->get($this->baseUrl.$path, $query);
+        }
+
+        return $request->get($this->baseUrl.$path, ['api_key' => $token, ...$query]);
+    }
+
     public function searchMovies(string $query, int $page = 1): array
     {
         if (! $this->hasApiKey()) {
@@ -63,15 +81,12 @@ class TmdbService
         $cacheKey = 'tmdb.search.'.md5($this->apiKey.'|'.$query.'|'.$page);
 
         return Cache::remember($cacheKey, now()->addHours(12), function () use ($query, $page) {
-            $response = Http::withOptions(CertificateAuthority::options())
-                ->timeout(15)
-                ->get($this->baseUrl.'/search/movie', [
-                    'api_key' => $this->apiKey,
-                    'language' => $this->language,
-                    'query' => $query,
-                    'include_adult' => 'false',
-                    'page' => $page,
-                ]);
+            $response = $this->tmdbGet('/search/movie', [
+                'language' => $this->language,
+                'query' => $query,
+                'include_adult' => 'false',
+                'page' => $page,
+            ]);
 
             if (! $response->successful()) {
                 return [];
@@ -90,15 +105,12 @@ class TmdbService
         $cacheKey = 'tmdb.search.tv.'.md5($this->apiKey.'|'.$query.'|'.$page);
 
         return Cache::remember($cacheKey, now()->addHours(12), function () use ($query, $page) {
-            $response = Http::withOptions(CertificateAuthority::options())
-                ->timeout(15)
-                ->get($this->baseUrl.'/search/tv', [
-                    'api_key' => $this->apiKey,
-                    'language' => $this->language,
-                    'query' => $query,
-                    'include_adult' => 'false',
-                    'page' => $page,
-                ]);
+            $response = $this->tmdbGet('/search/tv', [
+                'language' => $this->language,
+                'query' => $query,
+                'include_adult' => 'false',
+                'page' => $page,
+            ]);
 
             if (! $response->successful()) {
                 return [];
@@ -117,13 +129,10 @@ class TmdbService
         $cacheKey = 'tmdb.tv.'.md5($this->apiKey.'|'.$tmdbId);
 
         return Cache::remember($cacheKey, now()->addDay(), function () use ($tmdbId) {
-            $response = Http::withOptions(CertificateAuthority::options())
-                ->timeout(20)
-                ->get($this->baseUrl.'/tv/'.$tmdbId, [
-                    'api_key' => $this->apiKey,
-                    'language' => $this->language,
-                    'append_to_response' => 'videos,credits,external_ids,images',
-                ]);
+            $response = $this->tmdbGet('/tv/'.$tmdbId, [
+                'language' => $this->language,
+                'append_to_response' => 'videos,credits,external_ids,images',
+            ], timeout: 20);
 
             if (! $response->successful()) {
                 return [];
@@ -142,12 +151,9 @@ class TmdbService
         $cacheKey = 'tmdb.tv.season.'.md5($this->apiKey.'|'.$tmdbId.'|'.$seasonNumber);
 
         return Cache::remember($cacheKey, now()->addDay(), function () use ($tmdbId, $seasonNumber) {
-            $response = Http::withOptions(CertificateAuthority::options())
-                ->timeout(20)
-                ->get($this->baseUrl.'/tv/'.$tmdbId.'/season/'.$seasonNumber, [
-                    'api_key' => $this->apiKey,
-                    'language' => $this->language,
-                ]);
+            $response = $this->tmdbGet('/tv/'.$tmdbId.'/season/'.$seasonNumber, [
+                'language' => $this->language,
+            ], timeout: 20);
 
             if (! $response->successful()) {
                 return [];
@@ -166,13 +172,10 @@ class TmdbService
         $cacheKey = 'tmdb.movie.'.md5($this->apiKey.'|'.$tmdbId);
 
         return Cache::remember($cacheKey, now()->addDay(), function () use ($tmdbId) {
-            $response = Http::withOptions(CertificateAuthority::options())
-                ->timeout(20)
-                ->get($this->baseUrl.'/movie/'.$tmdbId, [
-                    'api_key' => $this->apiKey,
-                    'language' => $this->language,
-                    'append_to_response' => 'videos,credits,external_ids,images',
-                ]);
+            $response = $this->tmdbGet('/movie/'.$tmdbId, [
+                'language' => $this->language,
+                'append_to_response' => 'videos,credits,external_ids,images',
+            ], timeout: 20);
 
             if (! $response->successful()) {
                 return [];
@@ -194,13 +197,10 @@ class TmdbService
         $cacheKey = 'tmdb.find.imdb.'.md5($this->apiKey.'|'.$imdbId);
 
         return Cache::remember($cacheKey, now()->addWeek(), function () use ($imdbId) {
-            $response = Http::withOptions(CertificateAuthority::options())
-                ->timeout(15)
-                ->get($this->baseUrl.'/find/'.$imdbId, [
-                    'api_key' => $this->apiKey,
-                    'language' => $this->language,
-                    'external_source' => 'imdb_id',
-                ]);
+            $response = $this->tmdbGet('/find/'.$imdbId, [
+                'language' => $this->language,
+                'external_source' => 'imdb_id',
+            ]);
 
             if (! $response->successful()) {
                 return null;
@@ -224,13 +224,10 @@ class TmdbService
         $cacheKey = 'tmdb.find.tv.imdb.'.md5($this->apiKey.'|'.$imdbId);
 
         return Cache::remember($cacheKey, now()->addWeek(), function () use ($imdbId) {
-            $response = Http::withOptions(CertificateAuthority::options())
-                ->timeout(15)
-                ->get($this->baseUrl.'/find/'.$imdbId, [
-                    'api_key' => $this->apiKey,
-                    'language' => $this->language,
-                    'external_source' => 'imdb_id',
-                ]);
+            $response = $this->tmdbGet('/find/'.$imdbId, [
+                'language' => $this->language,
+                'external_source' => 'imdb_id',
+            ]);
 
             if (! $response->successful()) {
                 return null;
@@ -254,9 +251,7 @@ class TmdbService
         }
 
         try {
-            $response = Http::withOptions(CertificateAuthority::options())
-                ->timeout(15)
-                ->get($this->baseUrl.'/account', ['api_key' => $apiKey]);
+            $response = $this->tmdbGet('/configuration', [], $apiKey);
         } catch (\Throwable $exception) {
             return ['valid' => false, 'message' => 'No se pudo contactar con TMDB: '.$exception->getMessage(), 'username' => null];
         }
@@ -265,7 +260,7 @@ class TmdbService
             return [
                 'valid' => true,
                 'message' => 'API key válida.',
-                'username' => $response->json('username'),
+                'username' => null,
             ];
         }
 
