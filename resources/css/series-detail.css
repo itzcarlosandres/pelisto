@@ -39,6 +39,9 @@
 .series-button--primary:hover { background: #ffffff; color: #0c0920; transform: translateY(-1px); box-shadow: 0 6px 20px rgba(180, 190, 255, 0.45); }
 .series-button--primary:active { transform: translateY(0); }
 .series-button--secondary { background: rgba(255, 255, 255, 0.08); color: #f1f2f8; border: 1px solid rgba(255, 255, 255, 0.12); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.series-button--telegram { background: rgba(14, 165, 233, 0.14); color: #e0f2fe; border: 1px solid rgba(56, 189, 248, 0.32); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.series-button--telegram:hover { background: rgba(14, 165, 233, 0.24); border-color: rgba(56, 189, 248, 0.6); color: #ffffff; transform: translateY(-1px); }
+.series-button--telegram svg { color: #38bdf8; }
 .series-button--secondary:hover { background: rgba(255, 255, 255, 0.14); border-color: rgba(255, 255, 255, 0.24); color: #ffffff; transform: translateY(-1px); }
 .series-button--secondary:active { transform: translateY(0); }
 .series-body { display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: 64px; padding-top: 24px; }
