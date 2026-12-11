@@ -29,6 +29,7 @@ class Movie extends Model
         'imdb_rating' => 'decimal:1',
         'views_count' => 'integer',
         'is_featured' => 'boolean',
+        'telegram_sent_at' => 'datetime',
     ];
 
     protected static function booted(): void

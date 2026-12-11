@@ -48,6 +48,7 @@ class Series extends Model
         'number_of_episodes' => 'integer',
         'views_count' => 'integer',
         'is_featured' => 'boolean',
+        'telegram_sent_at' => 'datetime',
     ];
 
     protected static function booted(): void

@@ -37,6 +37,7 @@
     </section>
     <div class="series-shell series-body series-body--with-sidebar">
         <section id="episodios" class="series-episodes" aria-labelledby="episodes-heading" x-data="{ activeSeason: {{ $series->seasons->first()?->id ?? 0 }}, expandedEpisode: null }">
+            @include('partials.telegram-cta')
             <div class="series-section-heading">
                 <h2 id="episodes-heading">Temporadas y capítulos</h2>
                 @if($series->seasons->isNotEmpty())

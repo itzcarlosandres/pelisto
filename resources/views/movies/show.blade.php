@@ -61,6 +61,7 @@
     <div @class(['series-shell', 'series-body', 'series-body--with-sidebar' => $movie->actors->isNotEmpty()])>
         <div class="movie-main">
             <section class="movie-overview"><div class="section-heading"><h2>La historia</h2></div><p>{{ $movie->synopsis ?: 'La sinopsis de esta película todavía no está disponible.' }}</p></section>
+            @include('partials.telegram-cta')
 
             @if($movie->activeVideos->isNotEmpty())
                 @can('online_videos')

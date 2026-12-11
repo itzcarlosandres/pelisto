@@ -85,6 +85,9 @@ class SettingsService
         }
 
         $site['home_sections'] = $sections;
+        $site['telegram_channel_url'] = trim((string) $this->get('telegram_channel_url', ''));
+        $site['telegram_button_text'] = trim((string) $this->get('telegram_button_text', ''))
+            ?: TelegramPublisherService::defaultButtonText();
 
         return $site;
     }
