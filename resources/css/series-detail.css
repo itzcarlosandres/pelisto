@@ -179,10 +179,10 @@
     .series-hero__synopsis { font-size: 13px; line-height: 1.9; margin-top: 20px; }
     .series-hero__actions {
         flex-wrap: nowrap;
-        gap: 14px;
-        margin-top: 24px;
+        gap: 18px;
+        margin-top: 28px;
         margin-inline: -20px;
-        padding: 4px 20px;
+        padding: 6px 20px;
         scroll-padding-inline: 20px;
         overflow-x: auto;
         overscroll-behavior-x: contain;
