@@ -74,20 +74,20 @@ class SettingsPageTest extends TestCase
     public function test_it_validates_the_api_key_against_tmdb(): void
     {
         Http::fake([
-            'api.themoviedb.org/3/account*' => Http::response(['username' => 'admin']),
+            'api.themoviedb.org/3/configuration*' => Http::response(['images' => ['base_url' => 'https://image.tmdb.org/t/p/']]),
         ]);
 
         Livewire::test(Settings::class)
             ->set('data.tmdb_api_key', 'clave-valida')
             ->call('testConnection');
 
-        Http::assertSent(fn ($request): bool => str_contains($request->url(), '/3/account'));
+        Http::assertSent(fn ($request): bool => str_contains($request->url(), '/3/configuration'));
     }
 
     public function test_it_reports_an_invalid_api_key(): void
     {
         Http::fake([
-            'api.themoviedb.org/3/account*' => Http::response([
+            'api.themoviedb.org/3/configuration*' => Http::response([
                 'status_code' => 7,
                 'status_message' => 'Invalid API key: You must be granted a valid key.',
             ], 401),
