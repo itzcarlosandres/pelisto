@@ -54,31 +54,49 @@
                     </button>
                 </div>
 
-                <nav class="site-footer__columns" aria-label="Navegación del pie de página">
-                    <div class="site-footer__col">
+                <nav class="site-footer__columns" aria-label="Navegación del pie de página" x-data="{ openSection: 'catalog' }">
+                    <div class="site-footer__col" :class="{ 'is-open': openSection === 'catalog' }">
                         <h2>Catálogo</h2>
-                        <ul>
-                            <li><a href="{{ route('home') }}">Descubrir</a></li>
-                            <li><a href="{{ route('movies.index') }}">Películas</a></li>
-                            <li><a href="{{ route('series.index') }}">Series</a></li>
-                            <li><a href="{{ route('movies.index', ['quality' => '2160p 4K']) }}">Cine en 4K</a></li>
-                        </ul>
+                        <button type="button" class="site-footer__accordion-btn" @click="openSection = openSection === 'catalog' ? null : 'catalog'" :aria-expanded="openSection === 'catalog'" aria-controls="footer-col-catalog">
+                            <span>Catálogo</span>
+                            <x-heroicon-o-chevron-down class="size-4 site-footer__chevron" />
+                        </button>
+                        <div id="footer-col-catalog" class="site-footer__panel">
+                            <ul>
+                                <li><a href="{{ route('home') }}">Descubrir</a></li>
+                                <li><a href="{{ route('movies.index') }}">Películas</a></li>
+                                <li><a href="{{ route('series.index') }}">Series</a></li>
+                                <li><a href="{{ route('movies.index', ['quality' => '2160p 4K']) }}">Cine en 4K</a></li>
+                            </ul>
+                        </div>
                     </div>
-                    <div class="site-footer__col">
+                    <div class="site-footer__col" :class="{ 'is-open': openSection === 'account' }">
                         <h2>Tu cuenta</h2>
-                        <ul>
-                            <li><a href="{{ route('account.list') }}">Mi lista</a></li>
-                            <li><a href="{{ route('account.recommendations') }}">Para ti</a></li>
-                            <li><a href="{{ route('account.requests.create') }}">Solicitar título</a></li>
-                        </ul>
+                        <button type="button" class="site-footer__accordion-btn" @click="openSection = openSection === 'account' ? null : 'account'" :aria-expanded="openSection === 'account'" aria-controls="footer-col-account">
+                            <span>Tu cuenta</span>
+                            <x-heroicon-o-chevron-down class="size-4 site-footer__chevron" />
+                        </button>
+                        <div id="footer-col-account" class="site-footer__panel">
+                            <ul>
+                                <li><a href="{{ route('account.list') }}">Mi lista</a></li>
+                                <li><a href="{{ route('account.recommendations') }}">Para ti</a></li>
+                                <li><a href="{{ route('account.requests.create') }}">Solicitar título</a></li>
+                            </ul>
+                        </div>
                     </div>
-                    <div class="site-footer__col">
+                    <div class="site-footer__col" :class="{ 'is-open': openSection === 'platform' }">
                         <h2>Plataforma</h2>
-                        <ul>
-                            <li><a href="{{ url('/admin') }}">Administración</a></li>
-                            <li><a href="{{ route('membership.index') }}">Membresía</a></li>
-                            <li><a href="{{ route('seo.sitemap') }}" target="_blank" rel="noopener">Mapa del sitio</a></li>
-                        </ul>
+                        <button type="button" class="site-footer__accordion-btn" @click="openSection = openSection === 'platform' ? null : 'platform'" :aria-expanded="openSection === 'platform'" aria-controls="footer-col-platform">
+                            <span>Plataforma</span>
+                            <x-heroicon-o-chevron-down class="size-4 site-footer__chevron" />
+                        </button>
+                        <div id="footer-col-platform" class="site-footer__panel">
+                            <ul>
+                                <li><a href="{{ url('/admin') }}">Administración</a></li>
+                                <li><a href="{{ route('membership.index') }}">Membresía</a></li>
+                                <li><a href="{{ route('seo.sitemap') }}" target="_blank" rel="noopener">Mapa del sitio</a></li>
+                            </ul>
+                        </div>
                     </div>
                 </nav>
             </div>
