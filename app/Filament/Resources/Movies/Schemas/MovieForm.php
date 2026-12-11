@@ -681,8 +681,7 @@ class MovieForm
                                 ->directory('movies')
                                 ->image()
                                 ->imageEditor()
-                                ->maxSize(5120)
-                                ->live(),
+                                ->maxSize(5120),
 
                             FileUpload::make('backdrop_path')
                                 ->label('Fondo horizontal (Backdrop)')
@@ -690,8 +689,7 @@ class MovieForm
                                 ->directory('movies')
                                 ->image()
                                 ->imageEditor()
-                                ->maxSize(5120)
-                                ->live(),
+                                ->maxSize(5120),
                         ]),
 
                     Section::make('Ficha y Vista Previa')
@@ -703,7 +701,20 @@ class MovieForm
                             Placeholder::make('movie_summary_card')
                                 ->hiddenLabel()
                                 ->content(function (Get $get): HtmlString {
-                                    $poster = $get('poster_path');
+                                    $posterValue = $get('poster_path');
+                                    $posterUrl = null;
+                                    if (is_string($posterValue) && $posterValue !== '') {
+                                        $posterUrl = asset('storage/'.ltrim($posterValue, '/'));
+                                    } elseif (is_array($posterValue) && ! empty($posterValue)) {
+                                        $first = reset($posterValue);
+                                        if (is_string($first) && $first !== '') {
+                                            $posterUrl = asset('storage/'.ltrim($first, '/'));
+                                        } elseif ($first instanceof TemporaryUploadedFile && $first->isPreviewable()) {
+                                            $posterUrl = $first->temporaryUrl();
+                                        }
+                                    } elseif ($posterValue instanceof TemporaryUploadedFile && $posterValue->isPreviewable()) {
+                                        $posterUrl = $posterValue->temporaryUrl();
+                                    }
                                     $title = $get('title') ?: 'Sin título';
                                     $year = $get('release_year');
                                     $duration = $get('duration_minutes');
@@ -737,7 +748,7 @@ class MovieForm
                                         : [];
 
                                     // Si no hay datos cargados, mostrar tarjeta vacía minimalista
-                                    if (! $poster && empty($qualities) && empty($sizes) && empty($languages)) {
+                                    if (! $posterUrl && empty($qualities) && empty($sizes) && empty($languages)) {
                                         return new HtmlString('
                                             <div class="relative flex flex-col items-center justify-center p-6 text-center border-2 border-dashed border-gray-200 dark:border-gray-800 rounded-xl bg-gray-50/50 dark:bg-gray-900/40 text-gray-400 dark:text-gray-500">
                                                 <div class="w-10 h-10 mb-2 rounded-full bg-gray-100 dark:bg-gray-800/80 flex items-center justify-center text-gray-400 dark:text-gray-500">
@@ -750,11 +761,10 @@ class MovieForm
                                     }
 
                                     $posterHtml = '';
-                                    if ($poster) {
-                                        $url = asset('storage/'.ltrim($poster, '/'));
+                                    if ($posterUrl) {
                                         $posterHtml = '
                                             <div class="relative overflow-hidden rounded-xl border border-gray-200/80 dark:border-gray-800 bg-gray-950 shadow-sm mb-3">
-                                                <img src="'.e($url).'" alt="'.e($title).'" class="w-full aspect-[2/3] object-cover" />
+                                                <img src="'.e($posterUrl).'" alt="'.e($title).'" class="w-full aspect-[2/3] object-cover" />
                                                 <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-gray-950/95 via-gray-950/60 to-transparent p-3.5 text-white">
                                                     <p class="text-sm font-semibold truncate leading-tight">'.e($title).'</p>
                                                     <p class="text-[11px] text-gray-300 font-medium mt-0.5">'.e(implode(' · ', array_filter([$year, $duration ? $duration.' min' : null]))).'</p>
