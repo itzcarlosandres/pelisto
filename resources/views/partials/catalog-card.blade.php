@@ -18,8 +18,8 @@
         : null;
 @endphp
 <article class="poster-entry"><a class="poster-card" href="{{ route($isSeries ? 'series.show' : 'movie.show', $item->slug) }}">
-    <div class="poster-card__image" @if($item->poster_path) x-data="{ loaded: false }" :class="{ 'is-loading': !loaded }" @endif>
-        @if($item->poster_path)<img src="{{ $item->poster_url }}" alt="" width="300" height="450" loading="lazy" decoding="async" x-on:load="loaded = true" x-on:error="loaded = true">@else<div class="poster-card__fallback" aria-hidden="true"><x-heroicon-o-film class="size-8" /><span>{{ $item->title }}</span></div>@endif
+    <div class="poster-card__image @if($item->poster_path) is-loading @endif">
+        @if($item->poster_path)<img src="{{ $item->poster_url }}" alt="" width="300" height="450" loading="lazy" decoding="async" onload="this.parentElement.classList.remove('is-loading')" onerror="this.parentElement.classList.remove('is-loading')">@else<div class="poster-card__fallback" aria-hidden="true"><x-heroicon-o-film class="size-8" /><span>{{ $item->title }}</span></div>@endif
         <div class="poster-card__badges">
             @if($userRating)
                 <span class="poster-card__rating poster-card__rating--user" title="Tu valoración: {{ $userRating }}/5 estrellas"><x-heroicon-s-star class="size-3" />Tú: {{ $userRating }}★</span>
