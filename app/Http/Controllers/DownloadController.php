@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\Movie;
 use App\Models\Series;
 use App\Models\Torrent;
+use App\Services\DownloadQuotaService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
@@ -12,7 +14,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class DownloadController extends Controller
 {
-    public function movie(Movie $movie): View
+    public function movie(Request $request, Movie $movie, DownloadQuotaService $quotaService): View
     {
         abort_unless($movie->status === 'published', 404);
 
@@ -22,10 +24,11 @@ class DownloadController extends Controller
             'downloadLinks' => $movie->activeDownloadLinks()->get(),
             'backUrl' => route('movie.show', $movie),
             'context' => 'Película · '.$movie->release_year,
+            'quota' => $quotaService->status($request, $request->user()),
         ]);
     }
 
-    public function series(Request $request, Series $series): View
+    public function series(Request $request, Series $series, DownloadQuotaService $quotaService): View
     {
         abort_unless(in_array($series->status, ['published', 'returning', 'ended'], true), 404);
         $request->validate(['temporada' => ['nullable', 'integer', 'min:1'], 'capitulo' => ['nullable', 'integer', 'min:1']]);
@@ -51,12 +54,23 @@ class DownloadController extends Controller
             'downloadLinks' => $downloadLinks,
             'backUrl' => route('series.show', $series).'#episodios',
             'context' => $context,
+            'quota' => $quotaService->status($request, $request->user()),
         ]);
     }
 
-    public function file(Torrent $torrent): StreamedResponse
+    public function file(Request $request, Torrent $torrent, DownloadQuotaService $quotaService): StreamedResponse|RedirectResponse
     {
         abort_unless($torrent->isPubliclyAvailable(), 404);
+
+        $quota = $quotaService->status($request, $request->user());
+        if (! $quota['allowed']) {
+            $target = $quota['requires_login']
+                ? route('login', ['return' => url()->previous()])
+                : route('membership.index');
+
+            return redirect()->to($target)->with('error', $quotaService->blockedMessage($quota));
+        }
+
         $path = $torrent->torrent_file_path;
         abort_unless(is_string($path) && str_starts_with($path, 'torrents/') && ! str_contains($path, '..') && ! str_contains($path, '\\'), 404);
 
@@ -69,6 +83,7 @@ class DownloadController extends Controller
 
         abort_unless($disk !== null, 404, 'Archivo torrent no disponible.');
         $torrent->increment('downloads_count');
+        $quotaService->consume($request, $request->user());
 
         return Storage::disk($disk)->download($path, 'descarga-'.$torrent->id.'.torrent', ['Content-Type' => 'application/x-bittorrent', 'X-Robots-Tag' => 'noindex, nofollow']);
     }

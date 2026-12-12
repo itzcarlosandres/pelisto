@@ -36,6 +36,7 @@ class User extends Authenticatable implements FilamentUser
             'is_admin' => 'boolean',
             'personalized_recommendations' => 'boolean',
             'membership_expires_at' => 'datetime',
+            'free_downloads_used' => 'integer',
         ];
     }
 

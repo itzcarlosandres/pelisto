@@ -228,12 +228,26 @@ Alpine.data('movieActions', () => ({
             this.notify('No se pudo copiar. Puedes compartir la dirección de esta página.');
         }
     },
-    trackDownload(id) {
-        fetch('/torrents/' + id + '/track', {
-            method: 'POST',
-            headers: { 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content },
-            keepalive: true,
-        }).catch(() => {});
+    async trackDownload(id) {
+        try {
+            const response = await fetch('/torrents/' + id + '/track', {
+                method: 'POST',
+                headers: {
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+                },
+                keepalive: true,
+            });
+            const data = await response.json().catch(() => null);
+            if (response.status === 403 && data?.message) {
+                this.notify(data.message);
+                setTimeout(() => window.location.reload(), 900);
+                return;
+            }
+            if (data?.quota && data.quota.mode !== 'unlimited') {
+                setTimeout(() => window.location.reload(), 1200);
+            }
+        } catch {}
     },
     async copyMagnet(link) {
         try {

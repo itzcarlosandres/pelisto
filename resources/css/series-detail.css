@@ -147,6 +147,16 @@
 .telegram-cta__icon { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 9px; background: rgba(56, 189, 248, 0.16); color: #38bdf8; }
 .telegram-cta__text { flex: 1; min-width: 0; line-height: 1.45; }
 .telegram-cta__arrow { flex: none; color: #7dd3fc; }
+.download-quota-banner { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px 24px; margin-bottom: 24px; padding: 16px 20px; border-radius: 14px; border: 1px solid rgba(199, 192, 255, 0.25); background: linear-gradient(135deg, rgba(99, 102, 241, 0.14), rgba(15, 23, 42, 0.72)); backdrop-filter: blur(8px); }
+.download-quota-banner--warning { border-color: rgba(251, 191, 36, 0.35); background: linear-gradient(135deg, rgba(245, 158, 11, 0.14), rgba(15, 23, 42, 0.78)); }
+.download-quota-banner--locked { border-color: rgba(244, 63, 94, 0.4); background: linear-gradient(135deg, rgba(225, 29, 72, 0.16), rgba(15, 23, 42, 0.86)); }
+.download-quota-banner__copy { display: flex; align-items: flex-start; gap: 14px; flex: 1 1 320px; min-width: 0; }
+.download-quota-banner__icon { display: grid; place-items: center; flex: none; width: 38px; height: 38px; border-radius: 10px; background: rgba(255, 255, 255, 0.08); color: #dedaff; }
+.download-quota-banner--warning .download-quota-banner__icon { color: #fde68a; background: rgba(245, 158, 11, 0.16); }
+.download-quota-banner--locked .download-quota-banner__icon { color: #fda4af; background: rgba(244, 63, 94, 0.18); }
+.download-quota-banner__text strong { display: block; font-size: 14px; font-weight: 700; color: #f8fafc; margin-bottom: 3px; }
+.download-quota-banner__text p { font-size: 13px; line-height: 1.55; color: #cbd5e1; margin: 0; }
+.download-quota-banner__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; flex: none; }
 .movie-btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; font-size: 12.5px; font-weight: 600; border-radius: 8px; cursor: pointer; transition: all 0.18s ease; white-space: nowrap; text-decoration: none; }
 .movie-btn--primary { background: linear-gradient(135deg, #dedaff, #c7c0ff); color: #15102a; font-weight: 700; padding: 8px 16px; box-shadow: 0 2px 10px rgba(200, 194, 255, 0.2); }
 .movie-btn--primary:hover { background: #ffffff; color: #0c081e; transform: translateY(-1px); box-shadow: 0 4px 14px rgba(200, 194, 255, 0.35); }

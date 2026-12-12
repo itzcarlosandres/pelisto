@@ -49,7 +49,58 @@
             $hasTorrents = $torrents->isNotEmpty();
             $hasDirect = isset($downloadLinks) && $downloadLinks->isNotEmpty();
             $defaultTab = $hasTorrents ? 'torrent' : ($hasDirect ? 'direct' : 'torrent');
+            $quota = $quota ?? app(\App\Services\DownloadQuotaService::class)->status(request(), auth()->user());
+            $canDownload = (bool) ($quota['allowed'] ?? false);
         @endphp
+
+        @if(($quota['mode'] ?? 'unlimited') !== 'unlimited')
+            <div @class([
+                'download-quota-banner',
+                'download-quota-banner--locked' => !$canDownload,
+                'download-quota-banner--warning' => $canDownload && ($quota['mode'] === 'free_user'),
+            ]) role="status">
+                <div class="download-quota-banner__copy">
+                    <span class="download-quota-banner__icon" aria-hidden="true">
+                        @if(!$canDownload)
+                            <x-heroicon-o-lock-closed class="size-5" />
+                        @else
+                            <x-heroicon-o-sparkles class="size-5" />
+                        @endif
+                    </span>
+                    <div class="download-quota-banner__text">
+                        @if($quota['mode'] === 'guest' && $canDownload)
+                            <strong>Primera descarga de cortesía</strong>
+                            <p>Tienes <strong>1 descarga de prueba</strong> disponible. Crea tu cuenta gratis para desbloquear <strong>5 descargas</strong>.</p>
+                        @elseif($quota['requires_login'])
+                            <strong>Descarga de prueba utilizada</strong>
+                            <p>Ya utilizaste tu descarga de prueba. <strong>Inicia sesión o regístrate gratis</strong> para desbloquear <strong>5 descargas adicionales</strong>.</p>
+                        @elseif($quota['mode'] === 'free_user' && $canDownload)
+                            <strong>Plan gratuito · {{ $quota['remaining'] }} de {{ $quota['limit'] }} descargas disponibles</strong>
+                            <p>Te {{ $quota['remaining'] === 1 ? 'queda' : 'quedan' }} <strong>{{ $quota['remaining'] }} de {{ $quota['limit'] }} descargas</strong>. ¿Quieres descargar sin límites y ver online sin restricciones? <strong>Compra una membresía</strong>.</p>
+                        @else
+                            <strong>Límite de descargas alcanzado ({{ $quota['limit'] }}/{{ $quota['limit'] }})</strong>
+                            <p>Has alcanzado el límite de <strong>{{ $quota['limit'] }} descargas</strong> de tu plan gratuito. <strong>Actualiza a una membresía</strong> para seguir descargando sin límites y disfrutar de todo el catálogo.</p>
+                        @endif
+                    </div>
+                </div>
+                <div class="download-quota-banner__actions">
+                    @if($quota['mode'] === 'guest')
+                        <a class="series-button series-button--primary" href="{{ route('login', ['return' => request()->getRequestUri()]) }}">
+                            Iniciar sesión
+                        </a>
+                        <a class="series-button series-button--secondary" href="{{ route('register', ['return' => request()->getRequestUri()]) }}">
+                            Crear cuenta gratis
+                        </a>
+                    @else
+                        <a class="series-button series-button--primary" href="{{ route('membership.index') }}">
+                            <x-heroicon-s-star class="size-4" />
+                            <span>{{ $canDownload ? 'Ver planes' : 'Actualizar membresía' }}</span>
+                        </a>
+                    @endif
+                </div>
+            </div>
+        @endif
+
         <div class="download-layout" x-data="{ activeTab: '{{ $defaultTab }}' }">
         <section aria-labelledby="download-options-title" class="download-options">
             @if($hasTorrents && $hasDirect)
@@ -162,14 +213,14 @@
 
                         <div class="download-version__actions">
                             <div class="download-actions__main">
-                                @can('torrent_downloads')
+                                @if($canDownload)
                                 @if($torrent->safe_magnet_link)
                                     <a class="series-button series-button--primary" href="{{ $torrent->safe_magnet_link }}" @click="trackDownload({{ $torrent->id }})">
                                         <x-heroicon-s-arrow-up-right class="size-4" />
                                         <span>Abrir magnet</span>
                                         <span class="sr-only"> {{ $torrent->quality }}</span>
                                     </a>
-                                    <button class="series-button series-button--secondary" type="button" @click="copyMagnet(@js($torrent->safe_magnet_link))">
+                                    <button class="series-button series-button--secondary" type="button" @click="copyMagnet(@js($torrent->safe_magnet_link)); trackDownload({{ $torrent->id }})">
                                         <x-heroicon-o-square-2-stack class="size-4" />
                                         <span>Copiar magnet</span>
                                         <span class="sr-only"> {{ $torrent->quality }}</span>
@@ -182,12 +233,17 @@
                                         <span class="sr-only"> {{ $torrent->quality }}</span>
                                     </a>
                                 @endif
-                                @else
-                                <a class="series-button series-button--secondary" href="{{ route('membership.index') }}">
+                                @elseif($quota['requires_login'])
+                                <a class="series-button series-button--primary" href="{{ route('login', ['return' => request()->getRequestUri()]) }}">
                                     <x-heroicon-o-lock-closed class="size-4" />
-                                    <span>Descarga para miembros</span>
+                                    <span>Inicia sesión para descargar</span>
                                 </a>
-                                @endcan
+                                @else
+                                <a class="series-button series-button--primary" href="{{ route('membership.index') }}">
+                                    <x-heroicon-o-lock-closed class="size-4" />
+                                    <span>Actualiza tu membresía</span>
+                                </a>
+                                @endif
                             </div>
                             @if(!$torrent->safe_magnet_link && !$torrent->torrent_file_path)
                                 <p class="download-context">Enlace pendiente de publicación.</p>
@@ -207,7 +263,7 @@
             </div>
 
             @if($hasDirect)
-                @can('direct_downloads')
+                @if($canDownload)
                 <div x-show="activeTab === 'direct'" x-cloak>
                     <div class="section-heading">
                         <h2>Servidores Cloud (Descarga Directa)</h2>
@@ -267,9 +323,13 @@
                 </div>
                 @else
                 <div x-show="activeTab === 'direct'" x-cloak>
-                    @include('partials.membership-locked', ['title' => 'Descarga directa para miembros', 'description' => 'Los enlaces de servidores cloud (Mega, Drive, Mediafire…) están disponibles para miembros. El magnet y el archivo .torrent también requieren membresía.'])
+                    @if($quota['requires_login'])
+                        @include('partials.membership-locked', ['title' => 'Inicia sesión para seguir descargando', 'description' => 'Ya utilizaste tu descarga de prueba. Inicia sesión o crea tu cuenta gratis para desbloquear 5 descargas adicionales.'])
+                    @else
+                        @include('partials.membership-locked', ['title' => 'Descargas ilimitadas con Membresía', 'description' => 'Has alcanzado el límite de 5 descargas del plan gratuito. Actualiza tu membresía para seguir descargando sin límites.'])
+                    @endif
                 </div>
-                @endcan
+                @endif
             @endif
         </section>
         @if(filled($site['downloads_instructions']))

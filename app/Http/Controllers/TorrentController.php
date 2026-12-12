@@ -4,17 +4,35 @@ namespace App\Http\Controllers;
 
 use App\Models\Torrent;
 use App\Services\AdminNotificationService;
+use App\Services\DownloadQuotaService;
 use App\Services\SettingsService;
 use Illuminate\Http\Request;
 
 class TorrentController extends Controller
 {
-    public function track(Torrent $torrent)
+    public function track(Request $request, Torrent $torrent, DownloadQuotaService $quotaService)
     {
         abort_unless($torrent->isPubliclyAvailable(), 404);
-        $torrent->increment('downloads_count');
 
-        return response()->json(['ok' => true, 'downloads' => $torrent->downloads_count]);
+        $quota = $quotaService->status($request, $request->user());
+        if (! $quota['allowed']) {
+            return response()->json([
+                'ok' => false,
+                'requires_login' => $quota['requires_login'],
+                'requires_membership' => $quota['requires_membership'],
+                'message' => $quotaService->blockedMessage($quota),
+                'quota' => $quota,
+            ], 403);
+        }
+
+        $torrent->increment('downloads_count');
+        $updatedQuota = $quotaService->consume($request, $request->user());
+
+        return response()->json([
+            'ok' => true,
+            'downloads' => $torrent->downloads_count,
+            'quota' => $updatedQuota,
+        ]);
     }
 
     public function report(Request $request, Torrent $torrent)
