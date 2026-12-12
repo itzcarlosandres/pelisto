@@ -32,6 +32,9 @@
         }
     </style>
     @stack('head')
+    @if(!empty($site['custom_head_code']))
+        {!! $site['custom_head_code'] !!}
+    @endif
 </head>
 <body class="cinema-app" x-data="catalogSearch" @keydown.window.ctrl.k.prevent="openSearch()" @keydown.window.meta.k.prevent="openSearch()" @open-catalog-search.window="openSearch()">
     <a href="#contenido" class="skip-link">Saltar al contenido</a>

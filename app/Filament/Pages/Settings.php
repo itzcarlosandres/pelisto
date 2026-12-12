@@ -210,6 +210,17 @@ class Settings extends Page
                         TextInput::make('tmdb_api_key')->validationMessages($this->messages())->label('API key de TMDB')->password()->revealable()->maxLength(255)->autocomplete(false),
                         Actions::make([Action::make('test')->label('Probar conexión')->icon('heroicon-o-signal')->color('gray')->action(fn () => $this->testConnection())]),
                     ]),
+                    Section::make('Código personalizado en el encabezado (<head>)')
+                        ->description('Inserta etiquetas <meta>, Google Analytics, Google Tag Manager, AdSense o scripts de verificación en la cabecera de la web pública.')
+                        ->schema([
+                            Textarea::make('custom_head_code')
+                                ->label('Código HTML / Scripts para <head>')
+                                ->rows(8)
+                                ->maxLength(20000)
+                                ->placeholder("<!-- Ejemplo: Google Analytics / Tag Manager / Meta de verificación -->\n<script async src=\"https://www.googletagmanager.com/gtag/js?id=G-XXXXXXXXXX\"></script>")
+                                ->helperText('Se inyecta justo antes de </head> en todas las páginas públicas (nunca dentro del panel de administración).')
+                                ->validationMessages($this->messages()),
+                        ]),
                 ]),
                 Tab::make('Descargas')->key('descargas', isInheritable: false)->icon('heroicon-o-arrow-down-tray')->schema([
                     Section::make('Una página para cada descarga')->description('Películas, temporadas y capítulos abren una página interna con sus enlaces. Los enlaces se administran desde la ficha de cada título.')->columns(2)->schema([

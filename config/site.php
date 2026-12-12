@@ -57,6 +57,7 @@ return [
     'theme_surface_color' => '#111620',
     'theme_text_color' => '#f3f4f8',
     'admin_primary_color' => '#6366f1',
+    'custom_head_code' => '',
     'home_sections' => [
         $section('latest_movies', 'Lo último en películas', 14),
         $section('latest_series', 'Una historia, muchos capítulos'),
