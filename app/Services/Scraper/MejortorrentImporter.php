@@ -15,6 +15,7 @@ use App\Services\SeriesMetadataService;
 use App\Services\Storage\TorrentStorageService;
 use App\Services\TranslationService;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
@@ -508,47 +509,102 @@ class MejortorrentImporter
     }
 
     /**
-     * Sincroniza automáticamente las últimas películas nuevas hasta un límite.
+     * Sincroniza automáticamente películas nuevas (página 1) y continúa con páginas anteriores si faltan para completar el límite.
      *
      * @return array{imported: int}
      */
     public function syncLatestMovies(int $limit = 6, string $quality = 'all'): array
     {
-        $catalog = $this->getMoviesCatalog(1, true, $quality);
-        $items = $catalog['items'] ?? [];
-        $imported = 0;
-
-        foreach ($items as $card) {
-            if ($imported >= $limit) {
-                break;
-            }
-
-            if (! empty($card['is_imported'])) {
-                continue;
-            }
-
-            $movie = $this->importMovieByUrl($card['url'], true);
-            if ($movie) {
-                $imported++;
-            }
-        }
+        $imported = $this->syncCatalogPages(
+            limit: $limit,
+            cursorKey: "scraper_backlog_page:movies:{$quality}",
+            fetchPage: fn (int $page): array => $this->getMoviesCatalog($page, true, $quality),
+            importCard: fn (array $card): bool => (bool) $this->importMovieByUrl($card['url'], true),
+        );
 
         return ['imported' => $imported];
     }
 
     /**
-     * Sincroniza automáticamente las últimas series nuevas hasta un límite.
+     * Sincroniza automáticamente series nuevas (página 1) y continúa con páginas anteriores si faltan para completar el límite.
      *
      * @return array{imported: int}
      */
     public function syncLatestSeries(int $limit = 4, string $quality = 'all'): array
     {
-        $catalog = $this->getSeriesCatalog(1, true, $quality);
-        $items = $catalog['items'] ?? [];
+        $imported = $this->syncCatalogPages(
+            limit: $limit,
+            cursorKey: "scraper_backlog_page:series:{$quality}",
+            fetchPage: fn (int $page): array => $this->getSeriesCatalog($page, true, $quality),
+            importCard: fn (array $card): bool => (bool) $this->importSeriesByUrl($card['url'], true),
+        );
+
+        return ['imported' => $imported];
+    }
+
+    /**
+     * Revisa siempre la página 1 para novedades y, si no alcanza el límite, avanza por páginas anteriores guardando un cursor.
+     *
+     * @param  callable(int): array<string, mixed>  $fetchPage
+     * @param  callable(array<string, mixed>): bool  $importCard
+     */
+    protected function syncCatalogPages(int $limit, string $cursorKey, callable $fetchPage, callable $importCard, int $maxPagesToScan = 8): int
+    {
+        if ($limit <= 0) {
+            return 0;
+        }
+
+        $imported = 0;
+        $scanned = 0;
+
+        // 1. Siempre revisar página 1 primero para capturar novedades recientes
+        $firstCatalog = $fetchPage(1);
+        $scanned++;
+        $imported += $this->importUnimportedCards($firstCatalog['items'] ?? [], $limit - $imported, $importCard);
+
+        if ($imported >= $limit || empty($firstCatalog['pagination']['has_next'])) {
+            return $imported;
+        }
+
+        // 2. Si faltan títulos para completar el límite, continuar desde la última página de backlog
+        $page = max(2, (int) Cache::get($cursorKey, 2));
+
+        while ($imported < $limit && $scanned < $maxPagesToScan) {
+            $catalog = $fetchPage($page);
+            $scanned++;
+            $items = $catalog['items'] ?? [];
+
+            if (empty($items)) {
+                Cache::put($cursorKey, 2, now()->addDays(7));
+                break;
+            }
+
+            $imported += $this->importUnimportedCards($items, $limit - $imported, $importCard);
+
+            $hasNext = ! empty($catalog['pagination']['has_next']);
+            $nextPage = $hasNext ? $page + 1 : 2;
+            Cache::put($cursorKey, $nextPage, now()->addDays(7));
+
+            if (! $hasNext) {
+                break;
+            }
+
+            $page = $nextPage;
+        }
+
+        return $imported;
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $items
+     * @param  callable(array<string, mixed>): bool  $importCard
+     */
+    private function importUnimportedCards(array $items, int $remaining, callable $importCard): int
+    {
         $imported = 0;
 
         foreach ($items as $card) {
-            if ($imported >= $limit) {
+            if ($imported >= $remaining) {
                 break;
             }
 
@@ -556,13 +612,12 @@ class MejortorrentImporter
                 continue;
             }
 
-            $series = $this->importSeriesByUrl($card['url'], true);
-            if ($series) {
+            if ($importCard($card)) {
                 $imported++;
             }
         }
 
-        return ['imported' => $imported];
+        return $imported;
     }
 
     /**
