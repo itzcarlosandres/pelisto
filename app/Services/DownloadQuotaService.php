@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Cookie;
 
 class DownloadQuotaService
@@ -15,6 +16,8 @@ class DownloadQuotaService
     public const COOKIE_NAME = 'pt_guest_downloads';
 
     public const SESSION_KEY = 'guest_downloads_used';
+
+    public const GUEST_IP_TTL_DAYS = 7;
 
     /**
      * Calcula el estado de cuota de descargas para el visitante o usuario actual.
@@ -58,9 +61,11 @@ class DownloadQuotaService
             ];
         }
 
+        $ipUsed = $this->guestIpUsed($request);
         $used = max(
             (int) $request->session()->get(self::SESSION_KEY, 0),
             (int) $request->cookie(self::COOKIE_NAME, 0),
+            $ipUsed,
         );
         $remaining = max(0, self::GUEST_LIMIT - $used);
 
@@ -105,6 +110,7 @@ class DownloadQuotaService
         $newUsed = $status['used'] + 1;
         $request->session()->put(self::SESSION_KEY, $newUsed);
         Cookie::queue(Cookie::make(self::COOKIE_NAME, (string) $newUsed, 60 * 24 * 365));
+        $this->storeGuestIpUsed($request, $newUsed);
 
         $remaining = max(0, self::GUEST_LIMIT - $newUsed);
 
@@ -129,5 +135,29 @@ class DownloadQuotaService
         }
 
         return 'Has alcanzado el límite de '.self::FREE_USER_LIMIT.' descargas de tu plan gratuito. Actualiza a una membresía para seguir descargando sin límites.';
+    }
+
+    private function guestIpCacheKey(Request $request): ?string
+    {
+        $ip = $request->ip();
+
+        return is_string($ip) && $ip !== ''
+            ? 'guest_download_quota:'.hash('sha256', $ip)
+            : null;
+    }
+
+    private function guestIpUsed(Request $request): int
+    {
+        $key = $this->guestIpCacheKey($request);
+
+        return $key ? (int) Cache::get($key, 0) : 0;
+    }
+
+    private function storeGuestIpUsed(Request $request, int $used): void
+    {
+        $key = $this->guestIpCacheKey($request);
+        if ($key) {
+            Cache::put($key, $used, now()->addDays(self::GUEST_IP_TTL_DAYS));
+        }
     }
 }

@@ -34,6 +34,13 @@ class DownloadQuotaTest extends TestCase
             ->assertOk()
             ->assertSee('Descarga de prueba utilizada')
             ->assertSee('Inicia sesión para descargar');
+
+        // Aunque borre sesión y cookies, la misma IP sigue bloqueada
+        $this->flushSession();
+        $this->withUnencryptedCookies([])
+            ->postJson(route('torrents.track', $torrent))
+            ->assertForbidden()
+            ->assertJsonPath('requires_login', true);
     }
 
     public function test_free_user_gets_five_downloads_and_is_prompted_for_membership_afterwards(): void
