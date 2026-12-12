@@ -411,18 +411,40 @@ class MejortorrentImporter
         $slugs = array_values(array_filter(array_column($cards, 'slug')));
         $titles = array_values(array_filter(array_column($cards, 'title')));
 
-        $existingBySlug = Movie::whereIn('slug', $slugs)
-            ->get(['id', 'slug', 'title'])
-            ->keyBy('slug');
+        $candidates = Movie::query()
+            ->where(function ($query) use ($slugs, $titles): void {
+                if (! empty($slugs)) {
+                    $query->whereIn('slug', $slugs);
+                    foreach ($slugs as $slug) {
+                        $query->orWhere('slug', 'like', $slug.'-%');
+                    }
+                }
+                if (! empty($titles)) {
+                    $query->orWhereIn('title', $titles)
+                        ->orWhereIn('original_title', $titles);
+                }
+            })
+            ->get(['id', 'slug', 'title', 'original_title']);
 
-        $existingByTitle = Movie::whereIn('title', $titles)
-            ->get(['id', 'slug', 'title'])
-            ->keyBy('title');
+        $existingBySlug = [];
+        $existingByTitle = [];
+
+        foreach ($candidates as $movie) {
+            $existingBySlug[$movie->slug] = $movie;
+            $baseSlug = (string) preg_replace('/-\d{4}$/', '', $movie->slug);
+            $existingBySlug[$baseSlug] ??= $movie;
+
+            $existingByTitle[mb_strtolower($movie->title)] = $movie;
+            if (! empty($movie->original_title)) {
+                $existingByTitle[mb_strtolower($movie->original_title)] ??= $movie;
+            }
+        }
 
         $results = [];
         foreach ($cards as $card) {
-            $existing = $existingBySlug->get($card['slug'])
-                ?? $existingByTitle->get($card['title']);
+            $existing = $existingBySlug[$card['slug']]
+                ?? $existingByTitle[mb_strtolower((string) $card['title'])]
+                ?? null;
 
             $card['is_imported'] = (bool) $existing;
             $card['existing_id'] = $existing?->id;
@@ -519,7 +541,11 @@ class MejortorrentImporter
             limit: $limit,
             cursorKey: "scraper_backlog_page:movies:{$quality}",
             fetchPage: fn (int $page): array => $this->getMoviesCatalog($page, true, $quality),
-            importCard: fn (array $card): bool => (bool) $this->importMovieByUrl($card['url'], true),
+            importCard: function (array $card): bool {
+                $movie = $this->importMovieByUrl($card['url'], true);
+
+                return $movie !== null && $movie->wasRecentlyCreated;
+            },
         );
 
         return ['imported' => $imported];
@@ -536,7 +562,11 @@ class MejortorrentImporter
             limit: $limit,
             cursorKey: "scraper_backlog_page:series:{$quality}",
             fetchPage: fn (int $page): array => $this->getSeriesCatalog($page, true, $quality),
-            importCard: fn (array $card): bool => (bool) $this->importSeriesByUrl($card['url'], true),
+            importCard: function (array $card): bool {
+                $series = $this->importSeriesByUrl($card['url'], true);
+
+                return $series !== null && $series->wasRecentlyCreated;
+            },
         );
 
         return ['imported' => $imported];
