@@ -38,7 +38,7 @@ class MovieMetadataService
 
         $cacheKey = 'movies.search.unified.'.md5($normalized);
 
-        return Cache::remember($cacheKey, now()->addHours(6), function () use ($query) {
+        $cached = Cache::remember($cacheKey, now()->addHours(6), function () use ($query): array {
             $results = collect();
 
             if ($this->tmdb->hasApiKey()) {
@@ -65,8 +65,10 @@ class MovieMetadataService
                 ]);
             }
 
-            return $results->values();
+            return $results->values()->all();
         });
+
+        return collect(is_array($cached) ? $cached : []);
     }
 
     /**

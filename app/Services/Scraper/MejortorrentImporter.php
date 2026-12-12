@@ -84,6 +84,13 @@ class MejortorrentImporter
             ->orWhere('title', $data['clean_title'])
             ->first();
 
+        // No publicar una película nueva vacía ("Sin enlaces") si falló la descarga del .torrent
+        if (! $existing && ! $torrentInfo) {
+            Log::warning("MejortorrentImporter: No se obtuvo archivo .torrent para {$data['title']}; se omite publicación sin enlaces.");
+
+            return null;
+        }
+
         $movie = $existing ?: new Movie;
 
         // 3. Enriquecer con TMDb / IMDb si es posible
@@ -584,6 +591,7 @@ class MejortorrentImporter
             return 0;
         }
 
+        $this->client->resetCaptchaFlag();
         $imported = 0;
         $scanned = 0;
 
@@ -592,7 +600,7 @@ class MejortorrentImporter
         $scanned++;
         $imported += $this->importUnimportedCards($firstCatalog['items'] ?? [], $limit - $imported, $importCard);
 
-        if ($imported >= $limit || empty($firstCatalog['pagination']['has_next'])) {
+        if ($this->client->wasCaptchaRequired() || $imported >= $limit || empty($firstCatalog['pagination']['has_next'])) {
             return $imported;
         }
 
@@ -615,7 +623,7 @@ class MejortorrentImporter
             $nextPage = $hasNext ? $page + 1 : 2;
             Cache::put($cursorKey, $nextPage, now()->addDays(7));
 
-            if (! $hasNext) {
+            if (! $hasNext || $this->client->wasCaptchaRequired()) {
                 break;
             }
 
@@ -644,6 +652,10 @@ class MejortorrentImporter
 
             if ($importCard($card)) {
                 $imported++;
+            }
+
+            if ($this->client->wasCaptchaRequired()) {
+                break;
             }
         }
 

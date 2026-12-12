@@ -12,6 +12,18 @@ class MejortorrentClient
 {
     protected string $defaultBaseUrl = 'https://dontorrent.tips';
 
+    protected bool $captchaRequired = false;
+
+    public function wasCaptchaRequired(): bool
+    {
+        return $this->captchaRequired;
+    }
+
+    public function resetCaptchaFlag(): void
+    {
+        $this->captchaRequired = false;
+    }
+
     protected array $userAgents = [
         'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0.0.0 Safari/537.36',
         'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36',
@@ -240,6 +252,7 @@ class MejortorrentClient
                 ]);
 
             if ($response->successful() && $response->json('success')) {
+                $this->captchaRequired = false;
                 $downloadUrl = (string) $response->json('download_url');
                 if (str_starts_with($downloadUrl, '//')) {
                     $downloadUrl = 'https:'.$downloadUrl;
@@ -248,6 +261,10 @@ class MejortorrentClient
                 }
 
                 return $downloadUrl;
+            }
+
+            if ($response->json('status') === 'captcha_required') {
+                $this->captchaRequired = true;
             }
 
             Log::warning("MejortorrentClient: Validación de PoW falló: {$response->body()}");
