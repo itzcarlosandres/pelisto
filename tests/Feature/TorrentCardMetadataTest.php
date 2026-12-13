@@ -50,4 +50,31 @@ class TorrentCardMetadataTest extends TestCase
 
         $this->assertNull($metadata);
     }
+
+    public function test_it_aggregates_audio_languages_across_all_movie_torrents(): void
+    {
+        Quality::create(['name' => 'DVDRip', 'slug' => 'dvdrip', 'sort_order' => 1, 'is_active' => true]);
+        Quality::create(['name' => '1080p', 'slug' => '1080p', 'sort_order' => 2, 'is_active' => true]);
+        $movie = Movie::factory()->create();
+        Torrent::factory()->for($movie)->create([
+            'quality' => 'DVDRip',
+            'file_size' => '983.68 MB',
+            'audio_languages' => ['cas'],
+        ]);
+        Torrent::factory()->for($movie)->create([
+            'quality' => '1080p',
+            'file_size' => '2.10 GB',
+            'audio_languages' => ['lat'],
+        ]);
+
+        $metadata = app(CardTorrentMetadataService::class)->for(
+            $movie->load('torrents'),
+            Language::query()->get()->keyBy('code'),
+            Quality::query()->pluck('sort_order', 'name')->all(),
+        );
+
+        $this->assertSame('DVDRip', $metadata['quality']);
+        $this->assertSame('983.68 MB', $metadata['size']);
+        $this->assertSame(['cas', 'lat'], $metadata['languages']->pluck('code')->all());
+    }
 }

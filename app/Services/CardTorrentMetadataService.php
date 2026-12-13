@@ -21,7 +21,7 @@ class CardTorrentMetadataService
             return null;
         }
 
-        $torrent = $media->torrents
+        $matchingTorrents = $media->torrents
             ->filter(function (Torrent $torrent) use ($media): bool {
                 if ($media instanceof Series) {
                     return $torrent->series_id === $media->id && $torrent->season_id === null && $torrent->episode_id === null;
@@ -34,16 +34,34 @@ class CardTorrentMetadataService
                 fn (Torrent $torrent): int => $torrent->is_verified ? 0 : 1,
                 fn (Torrent $torrent): int => -$torrent->id,
             ])
-            ->first();
+            ->values();
+
+        $torrent = $matchingTorrents->first();
 
         if (! $torrent) {
             return null;
         }
 
-        $audioLanguages = collect($torrent->audio_languages ?? [])
-            ->filter(fn (mixed $code): bool => is_string($code) && $languages->has($code))
+        $audioLanguages = $matchingTorrents
+            ->pluck('audio_languages')
+            ->flatten(1)
+            ->map(function (mixed $code): ?string {
+                if (! is_string($code)) {
+                    return null;
+                }
+
+                $normalized = strtolower(trim($code));
+
+                return match ($normalized) {
+                    'lat', 'latino', 'español latino', 'espanol latino' => 'lat',
+                    'cas', 'castellano', 'español', 'espanol', 'es' => 'cas',
+                    'eng', 'inglés', 'ingles', 'english', 'en' => 'eng',
+                    default => $normalized,
+                };
+            })
+            ->filter(fn (?string $code): bool => $code !== null && $languages->has($code))
             ->unique()
-            ->take(3)
+            ->take(4)
             ->map(fn (string $code): Language => $languages->get($code))
             ->values();
 
