@@ -107,7 +107,7 @@ class MovieForm
                             Placeholder::make('duplicate_alert')
                                 ->hiddenLabel()
                                 ->visible(fn (Get $get): bool => filled($get('existing_movie_id')))
-                                ->content(function (Get $get): HtmlString {
+                                ->content(function (Get $get, ?Movie $record): HtmlString {
                                     $id = $get('existing_movie_id');
                                     $title = $get('existing_movie_title') ?: 'Esta película';
                                     $editUrl = $id ? MovieResource::getUrl('edit', ['record' => $id]) : '#';
@@ -228,11 +228,12 @@ class MovieForm
                                 ->columnSpanFull(),
                         ]),
 
-                    // Sección Multienlace de Torrents
+                    // Sección Multienlace de Torrents (solo en creación; en edición se gestiona desde la pestaña inferior Torrents)
                     Section::make('Enlaces Torrent y Descargas (Multienlace)')
                         ->description('Sube archivos .torrent para extraer automáticamente el magnet link, hash y tamaño por calidad, o añade enlaces magnet directamente.')
                         ->icon(Heroicon::OutlinedArrowDownTray)
                         ->compact()
+                        ->visibleOn('create')
                         ->extraAttributes(['class' => 'movie-form-section'])
                         ->schema([
                             Repeater::make('torrents')
@@ -695,7 +696,7 @@ class MovieForm
                         ->schema([
                             Placeholder::make('movie_summary_card')
                                 ->hiddenLabel()
-                                ->content(function (Get $get): HtmlString {
+                                ->content(function (Get $get, ?Movie $record): HtmlString {
                                     $posterValue = $get('poster_path');
                                     $posterUrl = null;
                                     if (is_string($posterValue) && $posterValue !== '') {
@@ -715,7 +716,9 @@ class MovieForm
                                     $duration = $get('duration_minutes');
 
                                     // Recopilar calidades, pesos e idiomas de los torrents
-                                    $torrents = (array) ($get('torrents') ?? []);
+                                    $torrents = $record?->exists
+                                        ? $record->torrents()->get(['quality', 'file_size', 'audio_languages'])->toArray()
+                                        : (array) ($get('torrents') ?? []);
                                     $qualities = [];
                                     $sizes = [];
                                     $languages = [];

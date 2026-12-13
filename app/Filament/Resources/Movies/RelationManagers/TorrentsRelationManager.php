@@ -123,6 +123,7 @@ class TorrentsRelationManager extends RelationManager
 
                         return array_values(array_unique($mapped));
                     })
+                    ->default(['lat', 'cas', 'eng'])
                     ->helperText('Gestiona idiomas y banderas desde Catálogo > Idiomas.'),
 
                 TagsInput::make('subtitles')
@@ -171,7 +172,8 @@ class TorrentsRelationManager extends RelationManager
                     ->default(0),
 
                 Toggle::make('is_verified')
-                    ->label('Verificado'),
+                    ->label('Verificado')
+                    ->default(true),
 
                 FileUpload::make('torrent_file_path')
                     ->label('Archivo .torrent')
@@ -216,7 +218,12 @@ class TorrentsRelationManager extends RelationManager
                 TextColumn::make('audio_languages')
                     ->label('Audio')
                     ->badge()
-                    ->separator(',')
+                    ->formatStateUsing(function (mixed $state): string {
+                        static $labels = null;
+                        $labels ??= Language::pluck('name', 'code')->all();
+
+                        return $labels[(string) $state] ?? strtoupper((string) $state);
+                    })
                     ->toggleable(),
 
                 TextColumn::make('info_hash')
