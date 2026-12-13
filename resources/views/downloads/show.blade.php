@@ -188,7 +188,34 @@
                                         <x-heroicon-o-speaker-wave class="size-3.5 meta-icon" />
                                         <span>Audio</span>
                                     </dt>
-                                    <dd>{{ implode(', ', $torrent->audio_languages) }}</dd>
+                                    <dd class="download-meta-languages">
+                                        @foreach($torrent->audio_languages as $rawLanguage)
+                                            @php
+                                                $normalizedCode = is_string($rawLanguage) ? match (strtolower(trim($rawLanguage))) {
+                                                    'lat', 'latino', 'español latino', 'espanol latino' => 'lat',
+                                                    'cas', 'castellano', 'español', 'espanol', 'es' => 'cas',
+                                                    'eng', 'inglés', 'ingles', 'english', 'en' => 'eng',
+                                                    default => strtolower(trim($rawLanguage)),
+                                                } : null;
+                                                $languageModel = $normalizedCode && isset($cardLanguages) ? $cardLanguages->get($normalizedCode) : null;
+                                                $displayCode = $languageModel?->code ?? $normalizedCode ?? (string) $rawLanguage;
+                                            @endphp
+                                            <span class="download-meta-lang" @if($languageModel) title="{{ $languageModel->name }}" @endif>
+                                                @if($languageModel)
+                                                    <span aria-hidden="true" @class([
+                                                        'poster-card__flag',
+                                                        'poster-card__flag--mx' => $languageModel->code === 'lat',
+                                                        'poster-card__flag--es' => $languageModel->code === 'cas',
+                                                        'poster-card__flag--us' => $languageModel->code === 'eng',
+                                                    ])>@unless(in_array($languageModel->code, ['lat', 'cas', 'eng'], true)){{ $languageModel->flag }}@endunless</span>
+                                                @endif
+                                                <span>{{ \Illuminate\Support\Str::upper($displayCode) }}</span>
+                                                @if($languageModel)
+                                                    <span class="sr-only">{{ $languageModel->name }}</span>
+                                                @endif
+                                            </span>
+                                        @endforeach
+                                    </dd>
                                 </div>
                             @endif
                             @if($site['downloads_show_subtitles'] && $torrent->subtitles)

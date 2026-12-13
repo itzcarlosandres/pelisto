@@ -67,7 +67,7 @@ class AppServiceProvider extends ServiceProvider
         View::composer(['home', 'welcome', 'layouts.app', 'movies.*', 'series.*', 'downloads.*', 'account.*', 'partials.catalog'], function ($view): void {
             $view->with('site', app(SettingsService::class)->site());
         });
-        View::composer(['home', 'movies.*', 'series.*', 'account.list', 'account.recommendations'], function ($view): void {
+        View::composer(['home', 'movies.*', 'series.*', 'downloads.*', 'account.list', 'account.recommendations'], function ($view): void {
             $languages = Language::orderBy('sort_order')->orderBy('name')->get();
             $priorities = Cache::remember('catalog.quality_priorities', 300, fn (): array => Quality::orderBy('sort_order')->orderBy('id')->pluck('sort_order', 'name')->map(fn (int $priority): int => $priority)->all());
 
