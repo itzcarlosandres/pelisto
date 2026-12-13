@@ -32,7 +32,9 @@ class SeoService
             $title = $item->seo_title ?: strtr($site[$movie ? 'movie_template' : 'series_template'], ['{titulo}' => $item->title, '{anio}' => (string) $year, '{sitio}' => $site['name']]);
             $description = $item->seo_description ?: Str::limit(strip_tags($item->synopsis ?? ''), 160);
             $image = $this->settings->imageUrl($item->seo_image) ?: ($item->backdrop_path ? $item->backdrop_url : ($item->poster_path ? $item->poster_url : $image));
-            $ratingValue = $item->imdb_rating ?: $item->rating_tmdb;
+            $imdbRating = (float) ($item->imdb_rating ?? 0);
+            $tmdbRating = (float) ($item->rating_tmdb ?? 0);
+            $ratingValue = $imdbRating > 0 ? $imdbRating : ($tmdbRating > 0 ? $tmdbRating : null);
             $schema = array_filter([
                 '@context' => 'https://schema.org', '@type' => $movie ? 'Movie' : 'TVSeries',
                 'name' => $item->title, 'description' => strip_tags($item->synopsis ?? ''),
@@ -42,9 +44,9 @@ class SeoService
                 'duration' => $movie?->duration_minutes ? 'PT'.$movie->duration_minutes.'M' : null,
                 'numberOfSeasons' => $series?->number_of_seasons,
                 'numberOfEpisodes' => $series?->number_of_episodes,
-                'aggregateRating' => $ratingValue ? [
+                'aggregateRating' => ($ratingValue !== null && $ratingValue >= 1.0 && $ratingValue <= 10.0) ? [
                     '@type' => 'AggregateRating',
-                    'ratingValue' => (string) $ratingValue,
+                    'ratingValue' => number_format($ratingValue, 1, '.', ''),
                     'bestRating' => '10',
                     'worstRating' => '1',
                     'ratingCount' => max(1, (int) ($item->ratings_count ?? 1)),
