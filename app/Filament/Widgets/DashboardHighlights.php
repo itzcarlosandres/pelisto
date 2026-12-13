@@ -38,8 +38,8 @@ class DashboardHighlights extends Widget
             ->publiclyAvailable()
             ->where('downloads_count', '>', 0)
             ->with([
-                'movie:id,title,poster_path',
-                'series:id,title,poster_path',
+                'movie:id,slug,title,poster_path',
+                'series:id,slug,title,poster_path',
             ])
             ->orderByDesc('downloads_count')
             ->limit(48)
@@ -59,7 +59,7 @@ class DashboardHighlights extends Widget
                     'title' => $title->title,
                     'type' => $type,
                     'downloads' => (int) $torrent->downloads_count,
-                    'route' => route("filament.admin.resources.{$resource}.edit", ['record' => $title->getKey()]),
+                    'route' => route("filament.admin.resources.{$resource}.edit", ['record' => $title]),
                     'posterUrl' => $title->poster_url,
                 ];
             })
@@ -88,7 +88,7 @@ class DashboardHighlights extends Widget
     {
         $movies = Movie::query()
             ->published()
-            ->select(['id', 'title', 'poster_path', 'views_count'])
+            ->select(['id', 'slug', 'title', 'poster_path', 'views_count'])
             ->orderByDesc('views_count')
             ->limit(6)
             ->get()
@@ -96,13 +96,13 @@ class DashboardHighlights extends Widget
                 'title' => $movie->title,
                 'type' => 'Película',
                 'views' => (int) $movie->views_count,
-                'route' => route('filament.admin.resources.movies.edit', ['record' => $movie->getKey()]),
+                'route' => route('filament.admin.resources.movies.edit', ['record' => $movie]),
                 'posterUrl' => $movie->poster_url,
             ]);
 
         $series = Series::query()
             ->published()
-            ->select(['id', 'title', 'poster_path', 'views_count'])
+            ->select(['id', 'slug', 'title', 'poster_path', 'views_count'])
             ->orderByDesc('views_count')
             ->limit(6)
             ->get()
@@ -110,7 +110,7 @@ class DashboardHighlights extends Widget
                 'title' => $series->title,
                 'type' => 'Serie',
                 'views' => (int) $series->views_count,
-                'route' => route('filament.admin.resources.series.edit', ['record' => $series->getKey()]),
+                'route' => route('filament.admin.resources.series.edit', ['record' => $series]),
                 'posterUrl' => $series->poster_url,
             ]);
 
