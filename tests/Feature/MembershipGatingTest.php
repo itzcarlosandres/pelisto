@@ -43,73 +43,97 @@ class MembershipGatingTest extends TestCase
         return $user;
     }
 
-    public function test_guests_see_the_membership_call_to_action_instead_of_direct_links(): void
+    private function withUsedDownloads(User $user, int $used): User
+    {
+        $user->forceFill(['free_downloads_used' => $used])->save();
+
+        return $user;
+    }
+
+    public function test_guests_with_a_free_download_see_the_links(): void
     {
         $movie = $this->movieWithDirectLink();
 
         $this->get(route('downloads.movie', $movie))
             ->assertOk()
-            ->assertSee('Descarga directa para miembros')
+            ->assertSee('enlace-secreto')
+            ->assertSee('Abrir magnet', false);
+    }
+
+    public function test_guests_without_quota_are_asked_to_login(): void
+    {
+        $movie = $this->movieWithDirectLink();
+
+        $this->withSession(['guest_downloads_used' => 1])
+            ->get(route('downloads.movie', $movie))
+            ->assertOk()
+            ->assertSee('Inicia sesión para seguir descargando')
             ->assertDontSee('enlace-secreto');
     }
 
-    public function test_free_users_do_not_see_direct_links(): void
+    public function test_free_users_have_five_downloads(): void
     {
         $movie = $this->movieWithDirectLink();
-        $user = User::factory()->create();
+        $user = User::factory()->create(['free_downloads_used' => 0]);
 
         $this->actingAs($user)
             ->get(route('downloads.movie', $movie))
             ->assertOk()
-            ->assertSee('Descarga directa para miembros')
+            ->assertSee('enlace-secreto');
+
+        $this->withUsedDownloads($user, 5);
+
+        $this->actingAs($user)
+            ->get(route('downloads.movie', $movie))
+            ->assertOk()
+            ->assertSee('Descargas ilimitadas con Membresía')
             ->assertDontSee('enlace-secreto');
     }
 
-    public function test_members_see_direct_links(): void
+    public function test_members_download_without_limits(): void
     {
         $movie = $this->movieWithDirectLink();
+        $member = $this->withUsedDownloads($this->member(), 5);
 
-        $this->actingAs($this->member())
+        $this->actingAs($member)
             ->get(route('downloads.movie', $movie))
             ->assertOk()
             ->assertSee('enlace-secreto')
-            ->assertDontSee('Descarga directa para miembros');
+            ->assertDontSee('Descargas ilimitadas con Membresía');
     }
 
-    public function test_expired_members_lose_direct_links(): void
+    public function test_expired_members_fall_back_to_the_free_quota(): void
     {
         $movie = $this->movieWithDirectLink();
         $user = User::factory()->create([
             'membership_tier' => 'supporter',
             'membership_expires_at' => now()->subDay(),
+            'free_downloads_used' => 5,
         ]);
 
         $this->actingAs($user)
             ->get(route('downloads.movie', $movie))
             ->assertOk()
-            ->assertSee('Descarga directa para miembros')
+            ->assertSee('Descargas ilimitadas con Membresía')
             ->assertDontSee('enlace-secreto');
     }
 
-    public function test_guests_do_not_see_torrent_links(): void
+    public function test_revoking_a_membership_removes_unlimited_access(): void
     {
-        $movie = $this->movieWithTorrent();
+        $movie = $this->movieWithDirectLink();
+        $member = $this->withUsedDownloads($this->member(), 5);
 
-        $this->get(route('downloads.movie', $movie))
-            ->assertOk()
-            ->assertSee('Descarga para miembros')
-            ->assertDontSee('Abrir magnet', false);
-    }
+        $this->actingAs($member)
+            ->get(route('downloads.movie', $movie))
+            ->assertSee('enlace-secreto');
 
-    public function test_members_see_torrent_links(): void
-    {
-        $movie = $this->movieWithTorrent();
+        app(MembershipService::class)->revoke($member);
 
-        $this->actingAs($this->member())
+        $this->actingAs($member)
             ->get(route('downloads.movie', $movie))
             ->assertOk()
-            ->assertSee('Abrir magnet', false)
-            ->assertDontSee('Descarga para miembros');
+            ->assertSee('Descargas ilimitadas con Membresía')
+            ->assertDontSee('enlace-secreto');
     }
 
     public function test_the_torrent_file_route_requires_login_and_membership(): void
@@ -162,24 +186,5 @@ class MembershipGatingTest extends TestCase
             ->assertOk()
             ->assertSee('enlace-secreto')
             ->assertSee('Abrir magnet', false);
-    }
-
-    public function test_revoking_a_membership_locks_the_content_again(): void
-    {
-        $movie = $this->movieWithTorrent();
-        $member = $this->member();
-
-        $this->actingAs($member)
-            ->get(route('downloads.movie', $movie))
-            ->assertOk()
-            ->assertSee('Abrir magnet', false);
-
-        app(MembershipService::class)->revoke($member);
-
-        $this->actingAs($member)
-            ->get(route('downloads.movie', $movie))
-            ->assertOk()
-            ->assertSee('Descarga para miembros')
-            ->assertDontSee('Abrir magnet', false);
     }
 }

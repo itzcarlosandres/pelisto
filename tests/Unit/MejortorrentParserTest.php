@@ -4,7 +4,6 @@ namespace Tests\Unit;
 
 use App\Services\Scraper\MejortorrentClient;
 use App\Services\Scraper\MejortorrentParser;
-use App\Services\SettingsService;
 use App\Services\Storage\TorrentStorageService;
 use App\Services\TorrentParserService;
 use Tests\TestCase;
@@ -109,7 +108,7 @@ class MejortorrentParserTest extends TestCase
 
     public function test_solves_pow_challenge(): void
     {
-        $client = new MejortorrentClient(app(SettingsService::class));
+        $client = app(MejortorrentClient::class);
 
         // Un reto artificial simple
         $challenge = 'test_challenge_abc_123';

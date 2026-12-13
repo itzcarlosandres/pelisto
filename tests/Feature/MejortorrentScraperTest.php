@@ -7,7 +7,10 @@ use App\Models\Torrent;
 use App\Models\User;
 use App\Services\Scraper\MejortorrentClient;
 use App\Services\Scraper\MejortorrentImporter;
+use App\Services\SettingsService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class MejortorrentScraperTest extends TestCase
@@ -100,5 +103,38 @@ class MejortorrentScraperTest extends TestCase
     {
         $this->artisan('mejortorrent:scrape --help')
             ->assertSuccessful();
+    }
+
+    public function test_proxy_and_resilience_settings_are_saved_and_encrypted(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        $this->actingAs($admin)->postJson('/admin/api/mejortorrent/settings', [
+            'scraper_proxy_mode' => 'sticky',
+            'scraper_proxy_list' => 'http://usuario:clave@127.0.0.1:8080',
+            'scraper_request_delay_ms' => 1500,
+            'scraper_max_retries' => 4,
+        ])->assertOk()->assertJson(['success' => true]);
+
+        $settings = app(SettingsService::class);
+        $this->assertSame('sticky', $settings->get('scraper_proxy_mode'));
+        $this->assertSame('http://usuario:clave@127.0.0.1:8080', $settings->get('scraper_proxy_list'));
+        $this->assertSame('1500', $settings->get('scraper_request_delay_ms'));
+        $this->assertSame('4', $settings->get('scraper_max_retries'));
+
+        $raw = (string) DB::table('settings')->where('key', 'scraper_proxy_list')->value('value');
+        $this->assertStringNotContainsString('clave', $raw);
+    }
+
+    public function test_admin_can_test_the_connection(): void
+    {
+        $admin = User::factory()->admin()->create();
+        app(SettingsService::class)->set('mejortorrent_base_url', 'https://portal.test');
+        Http::fake(['portal.test/*' => Http::response('<html>ok</html>', 200)]);
+
+        $this->actingAs($admin)
+            ->postJson('/admin/api/mejortorrent/test-connection')
+            ->assertOk()
+            ->assertJsonPath('success', true);
     }
 }

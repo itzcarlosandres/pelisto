@@ -581,6 +581,45 @@
                         <span class="text-[10px] text-gray-400 mt-1 block">Si prefieres copiar la cookie de sesión de tu navegador personal.</span>
                     </div>
 
+                    <div class="pt-2 border-t border-gray-100 dark:border-gray-800">
+                        <h4 class="font-bold text-gray-900 dark:text-white text-[11px] uppercase tracking-wider mb-2">Resiliencia y proxy</h4>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="font-semibold text-gray-700 dark:text-gray-300 block mb-1">Modo de proxy</label>
+                                <select x-model="settings.proxyMode" class="w-full bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl px-3 py-2 text-xs text-gray-900 dark:text-white focus:outline-none focus:border-indigo-500">
+                                    <option value="off">Sin proxy (IP directa)</option>
+                                    <option value="single">Proxy único</option>
+                                    <option value="rotate">Rotar por petición</option>
+                                    <option value="sticky">Sticky (misma IP por sesión)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="font-semibold text-gray-700 dark:text-gray-300 block mb-1">Pausa entre peticiones (ms)</label>
+                                <input type="number" min="0" max="60000" step="250" x-model.number="settings.requestDelayMs"
+                                       class="w-full bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl px-3 py-2 text-xs text-gray-900 dark:text-white focus:outline-none focus:border-indigo-500">
+                            </div>
+                            <div>
+                                <label class="font-semibold text-gray-700 dark:text-gray-300 block mb-1">Reintentos ante bloqueo</label>
+                                <input type="number" min="1" max="10" x-model.number="settings.maxRetries"
+                                       class="w-full bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl px-3 py-2 text-xs text-gray-900 dark:text-white focus:outline-none focus:border-indigo-500">
+                            </div>
+                        </div>
+                        <div class="mt-2">
+                            <label class="font-semibold text-gray-700 dark:text-gray-300 block mb-1">Lista de proxies (uno por línea)</label>
+                            <textarea x-model="settings.proxyList" rows="3" placeholder="http://usuario:clave@host:puerto"
+                                      class="w-full bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl px-3 py-2 text-xs text-gray-900 dark:text-white focus:outline-none focus:border-indigo-500"></textarea>
+                            <span class="text-[10px] text-gray-400 mt-1 block">Se guardan cifrados. Formatos: http, https, socks5 y socks5h.</span>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2 mt-2">
+                            <button type="button" @click="testConnection()" :disabled="isTestingConnection"
+                                    class="px-3 py-1.5 rounded-lg bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200 text-xs font-semibold cursor-pointer hover:bg-gray-200 dark:hover:bg-gray-700 disabled:opacity-50">
+                                <span x-text="isTestingConnection ? 'Probando conexión…' : 'Probar conexión'"></span>
+                            </button>
+                            <span x-show="connectionFeedback" x-cloak x-text="connectionFeedback"
+                                  :class="connectionOk ? 'text-emerald-500' : 'text-red-500'" class="text-[10px] font-medium"></span>
+                        </div>
+                    </div>
+
                     <div class="pt-1">
                         <label class="flex items-center gap-2 cursor-pointer">
                             <input type="checkbox" x-model="settings.cronEnabled" class="rounded text-indigo-600 focus:ring-indigo-500">
@@ -616,6 +655,10 @@
                     baseUrl: '{{ $baseUrl }}',
                     flareUrl: '{{ $flareUrl }}',
                     cfClearance: '{{ $cfClearance }}',
+                    proxyMode: '{{ $proxyMode }}',
+                    proxyList: @js($proxyList),
+                    requestDelayMs: {{ (int) $requestDelayMs }},
+                    maxRetries: {{ (int) $maxRetries }},
                     cronEnabled: {{ $cronEnabled ? 'true' : 'false' }},
                     cronFrequency: '{{ $cronFrequency }}',
                     cronType: '{{ $cronType }}',
@@ -626,6 +669,9 @@
                 cronFeedback: null,
                 showSettingsModal: false,
                 isSavingSettings: false,
+                isTestingConnection: false,
+                connectionFeedback: null,
+                connectionOk: false,
 
                 // Catálogo
                 contentType: 'movies',
@@ -966,6 +1012,30 @@
                     }
                 },
 
+                async testConnection() {
+                    this.isTestingConnection = true;
+                    this.connectionFeedback = null;
+
+                    try {
+                        const res = await fetch('/admin/api/mejortorrent/test-connection', {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'Accept': 'application/json',
+                                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '{{ csrf_token() }}'
+                            }
+                        });
+                        const data = await res.json();
+                        this.connectionOk = !!data.success;
+                        this.connectionFeedback = data.message || (data.success ? 'Conexión correcta.' : 'No se pudo conectar.');
+                    } catch (e) {
+                        this.connectionOk = false;
+                        this.connectionFeedback = 'Error de conexión: ' + e.message;
+                    } finally {
+                        this.isTestingConnection = false;
+                    }
+                },
+
                 async saveSettings() {
                     this.isSavingSettings = true;
                     try {
@@ -979,6 +1049,10 @@
                                 mejortorrent_base_url: this.settings.baseUrl,
                                 flaresolverr_url: this.settings.flareUrl,
                                 mejortorrent_cf_clearance: this.settings.cfClearance,
+                                scraper_proxy_mode: this.settings.proxyMode,
+                                scraper_proxy_list: this.settings.proxyList,
+                                scraper_request_delay_ms: this.settings.requestDelayMs,
+                                scraper_max_retries: this.settings.maxRetries,
                                 mejortorrent_cron_enabled: this.settings.cronEnabled,
                                 mejortorrent_cron_frequency: this.settings.cronFrequency,
                                 mejortorrent_cron_type: this.settings.cronType,

@@ -4,6 +4,8 @@ namespace App\Services\Scraper;
 
 use App\Services\SettingsService;
 use App\Support\CertificateAuthority;
+use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -32,7 +34,8 @@ class MejortorrentClient
     ];
 
     public function __construct(
-        protected SettingsService $settings
+        protected SettingsService $settings,
+        protected ProxyPool $proxies,
     ) {}
 
     /**
@@ -67,73 +70,290 @@ class MejortorrentClient
             }
         }
 
-        // Opción 1: Si FlareSolverr está configurado en Ajustes
-        $flareUrl = (string) $this->settings->get('flaresolverr_url', '');
-        if (! empty($flareUrl)) {
+        $html = $this->fetchViaFlareSolverr($url) ?? $this->fetchDirect($url);
+
+        if ($html !== null && $useCache && strlen($html) < 600000) {
             try {
-                $flareRes = Http::withOptions(CertificateAuthority::options())
-                    ->timeout(45)
-                    ->post(rtrim($flareUrl, '/').'/v1', [
-                        'cmd' => 'request.get',
-                        'url' => $url,
-                        'maxTimeout' => 60000,
-                    ]);
-
-                if ($flareRes->successful() && ($flareRes->json('status') === 'ok')) {
-                    $html = $flareRes->json('solution.response');
-                    if ($html) {
-                        if ($useCache && strlen($html) < 600000) {
-                            Cache::put($cacheKey, $html, $ttlSeconds);
-                        }
-
-                        return $html;
-                    }
-                }
-            } catch (\Throwable $e) {
-                Log::warning("MejortorrentClient: FlareSolverr falló para {$url}: {$e->getMessage()}");
+                Cache::put($cacheKey, $html, $ttlSeconds);
+            } catch (\Throwable) {
             }
         }
 
-        // Opción 2: Petición HTTP directa con cabeceras y cookie cf_clearance opcional
-        try {
-            $headers = [
-                'User-Agent' => $this->getRandomUserAgent(),
-                'Accept' => 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
-                'Accept-Language' => 'es-ES,es;q=0.9,en;q=0.8',
-                'Cache-Control' => 'no-cache',
-                'Pragma' => 'no-cache',
-            ];
+        return $html;
+    }
 
-            $cfCookie = (string) $this->settings->get('mejortorrent_cf_clearance', '');
-            if (! empty($cfCookie)) {
-                $headers['Cookie'] = 'cf_clearance='.$cfCookie;
+    /**
+     * Prueba la conexión con el portal y resume el resultado para el panel.
+     *
+     * @return array{ok: bool, captcha: bool, ms: int, proxy: string, length: int}
+     */
+    public function probe(): array
+    {
+        $this->resetCaptchaFlag();
+        $start = microtime(true);
+        $html = $this->fetchHtml($this->getBaseUrl().'/', false);
+
+        return [
+            'ok' => $html !== null,
+            'captcha' => $this->captchaRequired,
+            'ms' => (int) round((microtime(true) - $start) * 1000),
+            'proxy' => $this->proxies->enabled() ? $this->proxies->mode() : 'directo',
+            'length' => $html !== null ? strlen($html) : 0,
+        ];
+    }
+
+    /**
+     * Descarga el HTML usando el navegador de FlareSolverr, si está configurado.
+     */
+    protected function fetchViaFlareSolverr(string $url): ?string
+    {
+        $flareUrl = trim((string) $this->settings->get('flaresolverr_url', ''));
+
+        if ($flareUrl === '') {
+            return null;
+        }
+
+        $flareUrl = rtrim($flareUrl, '/');
+
+        try {
+            $payload = ['cmd' => 'request.get', 'url' => $url, 'maxTimeout' => 60000];
+
+            if ($session = $this->flareSession($flareUrl)) {
+                $payload['session'] = $session;
+            }
+
+            if ($proxy = $this->proxies->forRequest()) {
+                $payload['proxy'] = $this->flareProxy($proxy);
             }
 
             $response = Http::withOptions(CertificateAuthority::options())
-                ->withHeaders($headers)
-                ->timeout(25)
-                ->retry(2, 500)
-                ->get($url);
+                ->timeout(45)
+                ->post($flareUrl.'/v1', $payload);
 
-            if ($response->successful()) {
-                $html = $response->body();
-                if ($useCache && ! empty($html) && strlen($html) < 600000) {
-                    try {
-                        Cache::put($cacheKey, $html, $ttlSeconds);
-                    } catch (\Throwable) {
-                    }
-                }
+            if ($response->successful() && $response->json('status') === 'ok') {
+                $this->captureFlareCookies((array) $response->json('solution.cookies', []));
+                $html = $response->json('solution.response');
 
-                return $html;
+                return is_string($html) && $html !== '' ? $html : null;
             }
 
-            Log::warning("MejortorrentClient: Falló descarga de {$url} status {$response->status()}");
-
-            return null;
+            Log::warning("MejortorrentClient: FlareSolverr no resolvió {$url}");
+            Cache::forget($this->flareSessionKey($flareUrl));
         } catch (\Throwable $e) {
-            Log::error("MejortorrentClient excepción en {$url}: {$e->getMessage()}");
+            Log::warning("MejortorrentClient: FlareSolverr falló para {$url}: {$e->getMessage()}");
+        }
 
-            return null;
+        return null;
+    }
+
+    /**
+     * Petición directa con cabeceras de navegador, proxy y backoff.
+     */
+    protected function fetchDirect(string $url): ?string
+    {
+        $headers = [
+            'User-Agent' => $this->getRandomUserAgent(),
+            'Accept' => 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
+            'Accept-Language' => 'es-ES,es;q=0.9,en;q=0.8',
+            'Cache-Control' => 'no-cache',
+            'Pragma' => 'no-cache',
+        ];
+
+        $cfCookie = (string) $this->settings->get('mejortorrent_cf_clearance', '');
+        if ($cfCookie !== '') {
+            $headers['Cookie'] = 'cf_clearance='.$cfCookie;
+        }
+
+        $response = $this->sendWithRetries(
+            fn (?string $proxy): Response => $this->http($proxy)->withHeaders($headers)->timeout(25)->get($url),
+            $url
+        );
+
+        if ($response?->successful()) {
+            return $response->body();
+        }
+
+        Log::warning("MejortorrentClient: Falló descarga de {$url} status ".($response?->status() ?? 'sin respuesta'));
+
+        return null;
+    }
+
+    /**
+     * Cliente HTTP con la CA del proyecto y el proxy indicado.
+     */
+    protected function http(?string $proxy): PendingRequest
+    {
+        $options = CertificateAuthority::options();
+
+        if ($proxy !== null) {
+            $options['proxy'] = $proxy;
+        }
+
+        return Http::withOptions($options);
+    }
+
+    /**
+     * Ejecuta una petición con pausa previa, reintentos y espera exponencial
+     * ante bloqueos (403/429/503 o reto de Cloudflare).
+     *
+     * @param  callable(?string): Response  $callback
+     */
+    protected function sendWithRetries(callable $callback, string $url): ?Response
+    {
+        $maxAttempts = max(1, (int) $this->settings->get('scraper_max_retries', 3));
+        $pauseMs = max(0, (int) $this->settings->get('scraper_request_delay_ms', 2500));
+
+        if ($pauseMs > 0) {
+            usleep($pauseMs * 1000 + random_int(0, 400) * 1000);
+        }
+
+        for ($attempt = 1; $attempt <= $maxAttempts; $attempt++) {
+            $proxy = $this->proxies->forRequest();
+
+            try {
+                $response = $callback($proxy);
+            } catch (\Throwable $e) {
+                Log::warning("MejortorrentClient: error de red en {$url}: {$e->getMessage()}");
+                $response = null;
+            }
+
+            if ($response !== null && $response->successful()) {
+                if ($proxy !== null) {
+                    $this->proxies->markWorking($proxy);
+                }
+
+                return $response;
+            }
+
+            if ($response !== null && ! $this->isBlocked($response)) {
+                return $response;
+            }
+
+            if ($response !== null && $this->isCloudflareChallenge($response)) {
+                $this->captchaRequired = true;
+                $this->clearClearance();
+            }
+
+            if ($proxy !== null) {
+                $this->proxies->rotateAfter($proxy);
+            }
+
+            $wait = $this->retryDelay($response, $attempt);
+            Log::warning("MejortorrentClient: bloqueo en {$url} (intento {$attempt}/{$maxAttempts}); esperando {$wait}s");
+
+            if ($attempt < $maxAttempts) {
+                sleep($wait);
+            }
+        }
+
+        return null;
+    }
+
+    protected function isBlocked(Response $response): bool
+    {
+        return $this->isCloudflareChallenge($response) || in_array($response->status(), [403, 429, 503], true);
+    }
+
+    protected function isCloudflareChallenge(Response $response): bool
+    {
+        if (! in_array($response->status(), [403, 503], true)) {
+            return false;
+        }
+
+        if (str_contains(strtolower((string) $response->header('cf-mitigated')), 'challenge')) {
+            return true;
+        }
+
+        $body = strtolower($response->body());
+
+        foreach (['just a moment', 'cf-chl', 'attention required', 'checking your browser', 'enable javascript and cookies'] as $marker) {
+            if (str_contains($body, $marker)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    protected function retryDelay(?Response $response, int $attempt): int
+    {
+        $retryAfter = (int) ($response?->header('Retry-After') ?? 0);
+
+        if ($retryAfter > 0) {
+            return min($retryAfter, 300);
+        }
+
+        return min(60, 2 ** $attempt) + random_int(0, 2);
+    }
+
+    /**
+     * Una cookie cf_clearance deja de valer cuando Cloudflare vuelve a retar.
+     */
+    protected function clearClearance(): void
+    {
+        if ((string) $this->settings->get('mejortorrent_cf_clearance', '') !== '') {
+            $this->settings->set('mejortorrent_cf_clearance', '');
+        }
+    }
+
+    protected function flareSession(string $flareUrl): ?string
+    {
+        $key = $this->flareSessionKey($flareUrl);
+        $session = Cache::get($key);
+
+        if (is_string($session) && $session !== '') {
+            return $session;
+        }
+
+        try {
+            $response = Http::timeout(20)->post($flareUrl.'/v1', ['cmd' => 'sessions.create']);
+            $session = $response->json('session');
+
+            if (is_string($session) && $session !== '') {
+                Cache::put($key, $session, now()->addHours(6));
+
+                return $session;
+            }
+        } catch (\Throwable) {
+        }
+
+        return null;
+    }
+
+    protected function flareSessionKey(string $flareUrl): string
+    {
+        return 'flaresolverr_session:'.md5($flareUrl);
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    protected function flareProxy(string $proxy): array
+    {
+        $parts = parse_url($proxy);
+        $payload = ['url' => ($parts['scheme'] ?? 'http').'://'.($parts['host'] ?? '').':'.($parts['port'] ?? '')];
+
+        if (! empty($parts['user'])) {
+            $payload['username'] = urldecode($parts['user']);
+            $payload['password'] = urldecode($parts['pass'] ?? '');
+        }
+
+        return $payload;
+    }
+
+    /**
+     * Reutiliza el cf_clearance obtenido por FlareSolverr en las peticiones directas.
+     *
+     * @param  array<int, array<string, mixed>>  $cookies
+     */
+    protected function captureFlareCookies(array $cookies): void
+    {
+        foreach ($cookies as $cookie) {
+            if (($cookie['name'] ?? null) === 'cf_clearance' && ! empty($cookie['value'])) {
+                $this->settings->set('mejortorrent_cf_clearance', (string) $cookie['value']);
+
+                return;
+            }
         }
     }
 
@@ -180,37 +400,34 @@ class MejortorrentClient
     /**
      * Solicita el desafío Proof of Work para autorizar la descarga de un torrent.
      */
-    public function requestPowChallenge(int $contentId, string $tabla = 'peliculas'): ?string
+    public function requestPowChallenge(int $contentId, string $tabla = 'peliculas', ?string $referer = null): ?string
     {
         $base = $this->getBaseUrl();
         $apiUrl = "{$base}/api_validate_pow.php";
 
-        try {
-            $response = Http::withOptions(CertificateAuthority::options())
+        $response = $this->sendWithRetries(
+            fn (?string $proxy): Response => $this->http($proxy)
                 ->withHeaders([
                     'User-Agent' => $this->getRandomUserAgent(),
                     'Content-Type' => 'application/json',
-                    'Referer' => "{$base}/pelicula/{$contentId}/",
+                    'Referer' => $referer ?: "{$base}/pelicula/{$contentId}/",
                 ])
                 ->timeout(15)
                 ->post($apiUrl, [
                     'action' => 'generate',
                     'content_id' => $contentId,
                     'tabla' => $tabla,
-                ]);
+                ]),
+            $apiUrl
+        );
 
-            if ($response->successful() && $response->json('success')) {
-                return (string) $response->json('challenge');
-            }
-
-            Log::warning("MejortorrentClient: Generación de PoW falló para {$contentId}: {$response->body()}");
-
-            return null;
-        } catch (\Throwable $e) {
-            Log::error("MejortorrentClient excepción en PoW challenge para {$contentId}: {$e->getMessage()}");
-
-            return null;
+        if ($response?->successful() && $response->json('success')) {
+            return (string) $response->json('challenge');
         }
+
+        Log::warning("MejortorrentClient: Generación de PoW falló para {$contentId}");
+
+        return null;
     }
 
     /**
@@ -219,62 +436,60 @@ class MejortorrentClient
     public function solvePoW(string $challenge, int $difficulty = 3): int
     {
         $target = str_repeat('0', $difficulty);
-        $nonce = 0;
+        $maxIterations = 10_000_000;
 
-        while (true) {
+        for ($nonce = 0; $nonce < $maxIterations; $nonce++) {
             if (str_starts_with(hash('sha256', $challenge.$nonce), $target)) {
                 return $nonce;
             }
-            $nonce++;
         }
+
+        throw new \RuntimeException('No se pudo resolver el desafío PoW.');
     }
 
     /**
      * Valida la solución del PoW ante el servidor y obtiene la URL directa de descarga del archivo .torrent.
      */
-    public function validatePow(string $challenge, int $nonce, int $contentId = 0): ?string
+    public function validatePow(string $challenge, int $nonce, int $contentId = 0, ?string $referer = null): ?string
     {
         $base = $this->getBaseUrl();
         $apiUrl = "{$base}/api_validate_pow.php";
 
-        try {
-            $response = Http::withOptions(CertificateAuthority::options())
+        $response = $this->sendWithRetries(
+            fn (?string $proxy): Response => $this->http($proxy)
                 ->withHeaders([
                     'User-Agent' => $this->getRandomUserAgent(),
                     'Content-Type' => 'application/json',
-                    'Referer' => "{$base}/pelicula/{$contentId}/",
+                    'Referer' => $referer ?: "{$base}/pelicula/{$contentId}/",
                 ])
                 ->timeout(15)
                 ->post($apiUrl, [
                     'action' => 'validate',
                     'challenge' => $challenge,
                     'nonce' => $nonce,
-                ]);
+                ]),
+            $apiUrl
+        );
 
-            if ($response->successful() && $response->json('success')) {
-                $this->captchaRequired = false;
-                $downloadUrl = (string) $response->json('download_url');
-                if (str_starts_with($downloadUrl, '//')) {
-                    $downloadUrl = 'https:'.$downloadUrl;
-                } elseif (str_starts_with($downloadUrl, '/')) {
-                    $downloadUrl = $this->getBaseUrl().$downloadUrl;
-                }
-
-                return $downloadUrl;
+        if ($response?->successful() && $response->json('success')) {
+            $this->captchaRequired = false;
+            $downloadUrl = (string) $response->json('download_url');
+            if (str_starts_with($downloadUrl, '//')) {
+                $downloadUrl = 'https:'.$downloadUrl;
+            } elseif (str_starts_with($downloadUrl, '/')) {
+                $downloadUrl = $this->getBaseUrl().$downloadUrl;
             }
 
-            if ($response->json('status') === 'captcha_required') {
-                $this->captchaRequired = true;
-            }
-
-            Log::warning("MejortorrentClient: Validación de PoW falló: {$response->body()}");
-
-            return null;
-        } catch (\Throwable $e) {
-            Log::error("MejortorrentClient excepción en validación de PoW: {$e->getMessage()}");
-
-            return null;
+            return $downloadUrl;
         }
+
+        if ($response?->json('status') === 'captcha_required') {
+            $this->captchaRequired = true;
+        }
+
+        Log::warning('MejortorrentClient: Validación de PoW falló');
+
+        return null;
     }
 
     /**
@@ -288,27 +503,24 @@ class MejortorrentClient
             $url = $this->getBaseUrl().$url;
         }
 
-        try {
-            $response = Http::withOptions(CertificateAuthority::options())
+        $response = $this->sendWithRetries(
+            fn (?string $proxy): Response => $this->http($proxy)
                 ->withHeaders([
                     'User-Agent' => $this->getRandomUserAgent(),
                     'Accept' => '*/*',
                     'Referer' => $referer ?: $this->getBaseUrl().'/',
                 ])
                 ->timeout(30)
-                ->get($url);
+                ->get($url),
+            $url
+        );
 
-            if ($response->successful()) {
-                return $response->body();
-            }
-
-            Log::warning("MejortorrentClient: Falló descarga binaria de {$url} status {$response->status()}");
-
-            return null;
-        } catch (\Throwable $e) {
-            Log::error("MejortorrentClient excepción en descarga binaria para {$url}: {$e->getMessage()}");
-
-            return null;
+        if ($response?->successful()) {
+            return $response->body();
         }
+
+        Log::warning("MejortorrentClient: Falló descarga binaria de {$url} status ".($response?->status() ?? 'sin respuesta'));
+
+        return null;
     }
 }

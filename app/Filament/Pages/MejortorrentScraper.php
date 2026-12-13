@@ -39,6 +39,14 @@ class MejortorrentScraper extends Page
 
     public string $cfClearance = '';
 
+    public string $proxyMode = 'off';
+
+    public string $proxyList = '';
+
+    public int $requestDelayMs = 2500;
+
+    public int $maxRetries = 3;
+
     public bool $cronEnabled = false;
 
     public string $cronFrequency = 'everyTwoHours';
@@ -70,6 +78,10 @@ class MejortorrentScraper extends Page
         $this->baseUrl = $settings->get('mejortorrent_base_url', 'https://dontorrent.tips');
         $this->flareUrl = $settings->get('flaresolverr_url', '');
         $this->cfClearance = $settings->get('mejortorrent_cf_clearance', '');
+        $this->proxyMode = (string) $settings->get('scraper_proxy_mode', 'off');
+        $this->proxyList = (string) $settings->get('scraper_proxy_list', '');
+        $this->requestDelayMs = max(0, (int) $settings->get('scraper_request_delay_ms', 2500));
+        $this->maxRetries = max(1, (int) $settings->get('scraper_max_retries', 3));
         $this->cronEnabled = (bool) $settings->get('mejortorrent_cron_enabled', false);
         $this->cronFrequency = (string) $settings->get('mejortorrent_cron_frequency', 'everyTwoHours');
         $this->cronType = (string) $settings->get('mejortorrent_cron_type', 'all');

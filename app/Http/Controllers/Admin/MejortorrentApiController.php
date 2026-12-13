@@ -10,6 +10,7 @@ use App\Jobs\SyncSeriesJob;
 use App\Models\Movie;
 use App\Models\Series;
 use App\Services\Scraper\ImportTracker;
+use App\Services\Scraper\MejortorrentClient;
 use App\Services\Scraper\MejortorrentImporter;
 use App\Services\SettingsService;
 use Illuminate\Http\JsonResponse;
@@ -239,6 +240,10 @@ class MejortorrentApiController extends Controller
                 'mejortorrent_base_url' => $this->settings->get('mejortorrent_base_url', 'https://dontorrent.tips'),
                 'flaresolverr_url' => $this->settings->get('flaresolverr_url', ''),
                 'mejortorrent_cf_clearance' => $this->settings->get('mejortorrent_cf_clearance', ''),
+                'scraper_proxy_mode' => $this->settings->get('scraper_proxy_mode', 'off'),
+                'scraper_proxy_list' => $this->settings->get('scraper_proxy_list', ''),
+                'scraper_request_delay_ms' => (int) $this->settings->get('scraper_request_delay_ms', 2500),
+                'scraper_max_retries' => (int) $this->settings->get('scraper_max_retries', 3),
                 'mejortorrent_cron_enabled' => (bool) $this->settings->get('mejortorrent_cron_enabled', false),
                 'mejortorrent_cron_frequency' => $this->settings->get('mejortorrent_cron_frequency', 'everyTwoHours'),
                 'mejortorrent_cron_type' => $this->settings->get('mejortorrent_cron_type', 'all'),
@@ -259,6 +264,10 @@ class MejortorrentApiController extends Controller
             'mejortorrent_base_url' => ['nullable', 'string', 'max:255'],
             'flaresolverr_url' => ['nullable', 'string', 'max:255'],
             'mejortorrent_cf_clearance' => ['nullable', 'string', 'max:2048'],
+            'scraper_proxy_mode' => ['nullable', 'in:off,single,rotate,sticky'],
+            'scraper_proxy_list' => ['nullable', 'string', 'max:5000'],
+            'scraper_request_delay_ms' => ['nullable', 'integer', 'min:0', 'max:60000'],
+            'scraper_max_retries' => ['nullable', 'integer', 'min:1', 'max:10'],
             'mejortorrent_cron_enabled' => ['nullable', 'boolean'],
             'mejortorrent_cron_frequency' => ['nullable', 'in:hourly,everyTwoHours,everyFourHours,everySixHours,everyTwelveHours,daily'],
             'mejortorrent_cron_type' => ['nullable', 'in:all,movies,series'],
@@ -277,6 +286,22 @@ class MejortorrentApiController extends Controller
 
         if ($request->has('mejortorrent_cf_clearance')) {
             $this->settings->set('mejortorrent_cf_clearance', trim((string) ($validated['mejortorrent_cf_clearance'] ?? '')));
+        }
+
+        if ($request->has('scraper_proxy_mode')) {
+            $this->settings->set('scraper_proxy_mode', (string) ($validated['scraper_proxy_mode'] ?? 'off'));
+        }
+
+        if ($request->has('scraper_proxy_list')) {
+            $this->settings->set('scraper_proxy_list', trim((string) ($validated['scraper_proxy_list'] ?? '')));
+        }
+
+        if ($request->has('scraper_request_delay_ms')) {
+            $this->settings->set('scraper_request_delay_ms', (string) max(0, (int) $validated['scraper_request_delay_ms']));
+        }
+
+        if ($request->has('scraper_max_retries')) {
+            $this->settings->set('scraper_max_retries', (string) max(1, (int) $validated['scraper_max_retries']));
         }
 
         if ($request->has('mejortorrent_cron_enabled')) {
@@ -307,6 +332,32 @@ class MejortorrentApiController extends Controller
             'success' => true,
             'message' => 'Ajustes del scraper y piloto automático guardados correctamente.',
         ]);
+    }
+
+    /**
+     * Prueba la conexión con el portal usando la configuración actual (proxy incluido).
+     */
+    public function testConnection(MejortorrentClient $client): JsonResponse
+    {
+        try {
+            $result = $client->probe();
+
+            $message = match (true) {
+                $result['ok'] => "Conexión correcta ({$result['ms']} ms, {$result['proxy']}).",
+                $result['captcha'] => 'El portal pidió un reto de Cloudflare. Configura FlareSolverr o un proxy con mejor reputación.',
+                default => 'No se pudo conectar con el portal. Revisa la URL base.',
+            };
+
+            return response()->json([
+                'success' => $result['ok'],
+                'message' => $message,
+                'result' => $result,
+            ]);
+        } catch (\Throwable $e) {
+            Log::error("MejortorrentApiController testConnection error: {$e->getMessage()}");
+
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 500);
+        }
     }
 
     /**

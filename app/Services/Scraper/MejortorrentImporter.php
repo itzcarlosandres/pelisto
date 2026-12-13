@@ -56,10 +56,10 @@ class MejortorrentImporter
         $quality = $this->normalizer->normalizeQuality($data['quality']);
         $this->ensureQuality($quality);
         try {
-            $challenge = $this->client->requestPowChallenge($data['content_id'], $data['tabla']);
+            $challenge = $this->client->requestPowChallenge($data['content_id'], $data['tabla'], $url);
             if ($challenge) {
                 $nonce = $this->client->solvePoW($challenge, 3);
-                $downloadUrl = $this->client->validatePow($challenge, $nonce, $data['content_id']);
+                $downloadUrl = $this->client->validatePow($challenge, $nonce, $data['content_id'], $url);
 
                 if ($downloadUrl) {
                     $torrentBinary = $this->client->downloadBinary($downloadUrl, $url);
@@ -292,10 +292,10 @@ class MejortorrentImporter
 
             // Resolver PoW y descargar el .torrent del episodio
             try {
-                $challenge = $this->client->requestPowChallenge($ep['content_id'], $ep['tabla']);
+                $challenge = $this->client->requestPowChallenge($ep['content_id'], $ep['tabla'], $url);
                 if ($challenge) {
                     $nonce = $this->client->solvePoW($challenge, 3);
-                    $downloadUrl = $this->client->validatePow($challenge, $nonce, $ep['content_id']);
+                    $downloadUrl = $this->client->validatePow($challenge, $nonce, $ep['content_id'], $url);
 
                     if ($downloadUrl) {
                         $torrentBinary = $this->client->downloadBinary($downloadUrl, $url);

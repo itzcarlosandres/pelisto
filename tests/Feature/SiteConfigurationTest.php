@@ -33,11 +33,12 @@ class SiteConfigurationTest extends TestCase
     #[TestWith(['identidad', 1])]
     #[TestWith(['seo', 2])]
     #[TestWith(['inicio', 3])]
-    #[TestWith(['slider', 4])]
-    #[TestWith(['peliculas', 5])]
-    #[TestWith(['series', 6])]
-    #[TestWith(['integraciones', 7])]
-    #[TestWith(['descargas', 8])]
+    #[TestWith(['bienvenida', 4])]
+    #[TestWith(['slider', 5])]
+    #[TestWith(['peliculas', 6])]
+    #[TestWith(['series', 7])]
+    #[TestWith(['integraciones', 8])]
+    #[TestWith(['descargas', 9])]
     public function test_readable_tab_links_open_the_requested_tab(string $tab, int $position): void
     {
         $this->actingAs(User::factory()->admin()->create());
