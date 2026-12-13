@@ -366,6 +366,7 @@ class MovieForm
                                                 ->label('Info Hash')
                                                 ->placeholder('Hash SHA-1')
                                                 ->maxLength(40)
+                                                ->dehydrateStateUsing(fn (?string $state): ?string => filled($state) ? strtolower(trim($state)) : null)
                                                 ->prefixIcon(Heroicon::OutlinedKey)
                                                 ->helperText('Hash único extraído del torrent.')
                                                 ->columnSpan(['default' => 12, 'sm' => 6, 'md' => 3]),
@@ -375,26 +376,20 @@ class MovieForm
                                                 ->multiple()
                                                 ->searchable()
                                                 ->options(function (): array {
-                                                    $languages = Language::active()->orderBy('sort_order')->orderBy('name')->get();
-                                                    $options = [];
-                                                    foreach ($languages as $lang) {
-                                                        $label = $lang->flag.' '.$lang->name;
-                                                        $options[$lang->code] = $label;
-                                                        $options[$lang->name] = $label;
-                                                        if (str_contains(strtolower($lang->name), 'latino')) {
-                                                            $options['Latino'] = $label;
-                                                        }
-                                                    }
-                                                    $options['lat'] = $options['lat'] ?? '🇲🇽 Español latino';
-                                                    $options['cas'] = $options['cas'] ?? '🇪🇸 Castellano';
-                                                    $options['eng'] = $options['eng'] ?? '🇺🇸 Inglés';
-                                                    $options['Latino'] = $options['Latino'] ?? '🇲🇽 Español latino';
-                                                    $options['Castellano'] = $options['Castellano'] ?? '🇪🇸 Castellano';
-                                                    $options['Inglés'] = $options['Inglés'] ?? '🇺🇸 Inglés';
-                                                    $options['Ingles'] = $options['Ingles'] ?? '🇺🇸 Inglés';
-                                                    $options['Español'] = $options['Español'] ?? '🇪🇸 Castellano';
+                                                    $options = Language::active()
+                                                        ->orderBy('sort_order')
+                                                        ->orderBy('name')
+                                                        ->get()
+                                                        ->mapWithKeys(fn (Language $lang): array => [
+                                                            $lang->code => $lang->flag.' '.$lang->name,
+                                                        ])
+                                                        ->all();
 
-                                                    return $options;
+                                                    return ! empty($options) ? $options : [
+                                                        'lat' => '🇲🇽 Español latino',
+                                                        'cas' => '🇪🇸 Castellano',
+                                                        'eng' => '🇺🇸 Inglés',
+                                                    ];
                                                 })
                                                 ->afterStateHydrated(function (?array $state, callable $set): void {
                                                     if (! is_array($state)) {

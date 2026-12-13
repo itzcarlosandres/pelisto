@@ -2,9 +2,9 @@
 
 namespace App\Filament\Resources\Movies\RelationManagers;
 
+use App\Filament\Resources\Movies\Schemas\MovieForm;
 use App\Models\Language;
 use App\Models\Quality;
-use App\Services\TorrentParserService;
 use Filament\Actions\AssociateAction;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\CreateAction;
@@ -17,9 +17,9 @@ use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TagsInput;
+use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
-use Filament\Notifications\Notification;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
@@ -27,7 +27,6 @@ use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
-use Illuminate\Support\Facades\Storage;
 
 class TorrentsRelationManager extends RelationManager
 {
@@ -68,26 +67,20 @@ class TorrentsRelationManager extends RelationManager
                     ->multiple()
                     ->searchable()
                     ->options(function (): array {
-                        $languages = Language::active()->orderBy('sort_order')->orderBy('name')->get();
-                        $options = [];
-                        foreach ($languages as $lang) {
-                            $label = $lang->flag.' '.$lang->name;
-                            $options[$lang->code] = $label;
-                            $options[$lang->name] = $label;
-                            if (str_contains(strtolower($lang->name), 'latino')) {
-                                $options['Latino'] = $label;
-                            }
-                        }
-                        $options['lat'] = $options['lat'] ?? '🇲🇽 Español latino';
-                        $options['cas'] = $options['cas'] ?? '🇪🇸 Castellano';
-                        $options['eng'] = $options['eng'] ?? '🇺🇸 Inglés';
-                        $options['Latino'] = $options['Latino'] ?? '🇲🇽 Español latino';
-                        $options['Castellano'] = $options['Castellano'] ?? '🇪🇸 Castellano';
-                        $options['Inglés'] = $options['Inglés'] ?? '🇺🇸 Inglés';
-                        $options['Ingles'] = $options['Ingles'] ?? '🇺🇸 Inglés';
-                        $options['Español'] = $options['Español'] ?? '🇪🇸 Castellano';
+                        $options = Language::active()
+                            ->orderBy('sort_order')
+                            ->orderBy('name')
+                            ->get()
+                            ->mapWithKeys(fn (Language $lang): array => [
+                                $lang->code => $lang->flag.' '.$lang->name,
+                            ])
+                            ->all();
 
-                        return $options;
+                        return ! empty($options) ? $options : [
+                            'lat' => '🇲🇽 Español latino',
+                            'cas' => '🇪🇸 Castellano',
+                            'eng' => '🇺🇸 Inglés',
+                        ];
                     })
                     ->afterStateHydrated(function (?array $state, callable $set): void {
                         if (! is_array($state)) {
@@ -146,12 +139,21 @@ class TorrentsRelationManager extends RelationManager
                 TextInput::make('info_hash')
                     ->label('Info hash')
                     ->maxLength(40)
+                    ->dehydrateStateUsing(fn (?string $state): ?string => filled($state) ? strtolower(trim($state)) : null)
                     ->unique(ignoreRecord: true)
                     ->helperText('Se rellena automáticamente al subir el archivo .torrent.'),
 
-                TextInput::make('magnet_link')
+                Textarea::make('magnet_link')
                     ->label('Magnet link')
-                    ->maxLength(2000),
+                    ->rows(3)
+                    ->placeholder('magnet:?xt=urn:btih:...')
+                    ->live(onBlur: true)
+                    ->afterStateUpdated(function (?string $state, Set $set): void {
+                        if ($state && preg_match('/xt=urn:btih:([a-zA-Z0-9]+)/i', $state, $matches)) {
+                            $set('info_hash', strtolower($matches[1]));
+                        }
+                    })
+                    ->columnSpanFull(),
 
                 TextInput::make('seeders_count')
                     ->label('Seeders')
@@ -183,39 +185,8 @@ class TorrentsRelationManager extends RelationManager
                     ])
                     ->helperText('Al subir el archivo se extraen el info hash, el tamaño y el magnet link.')
                     ->live()
-                    ->afterStateUpdated(function (?string $state, Set $set): void {
-                        if (! $state) {
-                            return;
-                        }
-
-                        $path = Storage::disk('public')->path($state);
-
-                        if (! is_file($path)) {
-                            return;
-                        }
-
-                        try {
-                            $parsed = app(TorrentParserService::class)->parse($path);
-                        } catch (\Throwable $exception) {
-                            Notification::make()
-                                ->title('No se pudo leer el torrent')
-                                ->body($exception->getMessage())
-                                ->danger()
-                                ->send();
-
-                            return;
-                        }
-
-                        $set('info_hash', $parsed['info_hash']);
-                        $set('file_size', $parsed['file_size']);
-                        $set('file_size_bytes', $parsed['file_size_bytes']);
-                        $set('magnet_link', $parsed['magnet_link']);
-
-                        Notification::make()
-                            ->title('Torrent procesado')
-                            ->body('Hash '.$parsed['info_hash'].' · '.$parsed['file_size'])
-                            ->success()
-                            ->send();
+                    ->afterStateUpdated(function (mixed $state, Set $set): void {
+                        MovieForm::processUploadedTorrent($state, $set);
                     }),
             ]);
     }

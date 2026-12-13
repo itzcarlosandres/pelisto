@@ -2,10 +2,10 @@
 
 namespace App\Filament\Resources\Series\RelationManagers;
 
+use App\Filament\Resources\Movies\Schemas\MovieForm;
 use App\Models\Episode;
 use App\Models\Language;
 use App\Models\Quality;
-use App\Services\TorrentParserService;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
@@ -22,7 +22,6 @@ use Filament\Schemas\Schema;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
-use Illuminate\Support\Facades\Storage;
 
 class TorrentsRelationManager extends RelationManager
 {
@@ -113,28 +112,15 @@ class TorrentsRelationManager extends RelationManager
                     ->directory('torrents')
                     ->acceptedFileTypes(['application/x-bittorrent', '.torrent'])
                     ->live()
-                    ->afterStateUpdated(function ($state, Set $set): void {
-                        if (! $state) {
-                            return;
-                        }
-
-                        if (is_string($state)) {
-                            try {
-                                $parsed = app(TorrentParserService::class)->parse(Storage::disk('public')->path($state));
-                                $set('info_hash', $parsed['info_hash']);
-                                $set('file_size', $parsed['file_size']);
-                                $set('file_size_bytes', $parsed['file_size_bytes']);
-                                $set('magnet_link', $parsed['magnet_link']);
-                            } catch (\Throwable) {
-                                return;
-                            }
-                        }
+                    ->afterStateUpdated(function (mixed $state, Set $set): void {
+                        MovieForm::processUploadedTorrent($state, $set);
                     })
                     ->columnSpanFull(),
 
                 TextInput::make('info_hash')
                     ->label('Info Hash')
-                    ->maxLength(40),
+                    ->maxLength(40)
+                    ->dehydrateStateUsing(fn (?string $state): ?string => filled($state) ? strtolower(trim($state)) : null),
 
                 Toggle::make('is_verified')
                     ->label('Torrent Verificado')
