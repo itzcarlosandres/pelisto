@@ -32,6 +32,7 @@ Route::middleware(['auth', PrivateAccountResponse::class])->group(function (): v
     Route::post('/salir', [AccountAuthController::class, 'logout'])->name('logout');
     Route::prefix('mi-cuenta')->name('account.')->group(function (): void {
         Route::get('/', [AccountController::class, 'saved'])->name('list');
+        Route::post('/avatar', [AccountController::class, 'updateAvatar'])->middleware('throttle:account-save')->name('avatar');
         Route::get('/comentarios', [AccountController::class, 'comments'])->name('comments');
         Route::get('/pedidos', [AccountController::class, 'requests'])->name('requests');
         Route::get('/membresia', [AccountController::class, 'membership'])->name('membership');

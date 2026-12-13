@@ -9,14 +9,25 @@
 <div class="site-shell account-layout">
     <aside class="account-sidebar">
         <div @class(['account-profile-card', 'account-profile-card--member' => $accountIsMember])>
-            <div class="account-profile-card__avatar" aria-hidden="true">
-                <span>{{ $accountInitial }}</span>
+            <form x-data x-ref="sidebarAvatarForm" action="{{ route('account.avatar') }}" method="POST" enctype="multipart/form-data" class="account-profile-card__avatar">
+                @csrf
+                <label class="account-profile-card__avatar-label" title="Subir o cambiar foto de perfil">
+                    <input type="file" name="avatar" accept="image/png,image/jpeg,image/webp" class="sr-only" @change="$refs.sidebarAvatarForm.submit()">
+                    @if($accountUser->avatar_url)
+                        <img src="{{ $accountUser->avatar_url }}" alt="{{ $accountUser->name }}">
+                    @else
+                        <span>{{ $accountInitial }}</span>
+                    @endif
+                    <span class="account-profile-card__camera" aria-hidden="true">
+                        <x-heroicon-o-camera class="size-3" />
+                    </span>
+                </label>
                 @if($accountIsMember)
                     <span class="account-profile-card__crown" title="Miembro {{ $accountBadge['label'] }}">
                         <x-heroicon-s-star class="size-2.5" />
                     </span>
                 @endif
-            </div>
+            </form>
             <div class="account-profile-card__info">
                 <p class="account-profile-card__name">{{ $accountUser->name }}</p>
                 @if($accountIsMember)

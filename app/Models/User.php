@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
-#[Fillable(['name', 'email', 'password', 'is_admin', 'personalized_recommendations', 'membership_tier', 'membership_expires_at', 'free_downloads_used'])]
+#[Fillable(['name', 'email', 'avatar_path', 'password', 'is_admin', 'personalized_recommendations', 'membership_tier', 'membership_expires_at', 'free_downloads_used'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable implements FilamentUser
 {
@@ -43,6 +43,13 @@ class User extends Authenticatable implements FilamentUser
     public function canAccessPanel(Panel $panel): bool
     {
         return $this->is_admin;
+    }
+
+    public function getAvatarUrlAttribute(): ?string
+    {
+        return $this->avatar_path
+            ? asset('storage/'.$this->avatar_path)
+            : null;
     }
 
     /**
