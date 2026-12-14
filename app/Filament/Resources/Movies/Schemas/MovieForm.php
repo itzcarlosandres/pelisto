@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Movies\Schemas;
 
 use App\Filament\Resources\Movies\MovieResource;
 use App\Filament\Resources\Movies\Pages\EditMovie;
+use App\Filament\Resources\Movies\RelationManagers\PeopleRelationManager;
 use App\Filament\Resources\Movies\RelationManagers\TorrentsRelationManager;
 use App\Filament\SeoFields;
 use App\Models\Franchise;
@@ -700,6 +701,22 @@ class MovieForm
                     ])
                         ->key('movie-torrents-relation-manager')
                         ->visible(fn (?Movie $record): bool => (bool) $record?->exists),
+
+                    Section::make('Reparto y Equipo (People)')
+                        ->description('Actores, directores y equipo técnico asociados a esta película.')
+                        ->icon(Heroicon::OutlinedUsers)
+                        ->compact()
+                        ->collapsible()
+                        ->collapsed()
+                        ->visible(fn (?Movie $record): bool => (bool) $record?->exists)
+                        ->extraAttributes(['class' => 'movie-form-section'])
+                        ->schema([
+                            Livewire::make(PeopleRelationManager::class, fn (Movie $record): array => [
+                                'ownerRecord' => $record,
+                                'pageClass' => EditMovie::class,
+                            ])
+                                ->key('movie-people-relation-manager'),
+                        ]),
                 ])->columnSpan(['default' => 1, 'lg' => 2]),
 
                 // Columna lateral (1/3 del ancho en pantallas grandes)
@@ -767,9 +784,9 @@ class MovieForm
                         ]),
 
                     Section::make('Ficha y Vista Previa')
-                        ->description('Resumen en vivo con badges automáticos de calidad, peso e idioma.')
                         ->icon(Heroicon::OutlinedEye)
                         ->compact()
+                        ->collapsible()
                         ->extraAttributes(['class' => 'movie-form-section'])
                         ->schema([
                             Placeholder::make('movie_summary_card')
@@ -826,12 +843,14 @@ class MovieForm
                                     // Si no hay datos cargados, mostrar tarjeta vacía minimalista
                                     if (! $posterUrl && empty($qualities) && empty($sizes) && empty($languages)) {
                                         return new HtmlString('
-                                            <div class="relative flex flex-col items-center justify-center p-6 text-center border-2 border-dashed border-gray-200 dark:border-gray-800 rounded-xl bg-gray-50/50 dark:bg-gray-900/40 text-gray-400 dark:text-gray-500">
-                                                <div class="w-10 h-10 mb-2 rounded-full bg-gray-100 dark:bg-gray-800/80 flex items-center justify-center text-gray-400 dark:text-gray-500">
-                                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                                            <div class="flex items-center gap-3 p-3 border border-dashed border-gray-200 dark:border-gray-800 rounded-lg bg-gray-50/50 dark:bg-gray-900/40 text-gray-400 dark:text-gray-500">
+                                                <div class="w-8 h-8 shrink-0 rounded-full bg-gray-100 dark:bg-gray-800/80 flex items-center justify-center">
+                                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
                                                 </div>
-                                                <p class="text-xs font-medium text-gray-600 dark:text-gray-300">Sin película seleccionada</p>
-                                                <p class="text-[11px] text-gray-400 dark:text-gray-500 mt-0.5">Usa el autocompletado y añade torrents para ver la ficha en vivo</p>
+                                                <div class="min-w-0">
+                                                    <p class="text-xs font-medium text-gray-600 dark:text-gray-300">Sin vista previa</p>
+                                                    <p class="text-[11px] text-gray-400 dark:text-gray-500 truncate">Importa o añade torrents</p>
+                                                </div>
                                             </div>
                                         ');
                                     }
@@ -839,7 +858,7 @@ class MovieForm
                                     $posterHtml = '';
                                     if ($posterUrl) {
                                         $posterHtml = '
-                                            <div class="w-20 shrink-0 overflow-hidden rounded-lg border border-gray-200/80 dark:border-gray-800 bg-gray-950 shadow-sm">
+                                            <div class="w-12 shrink-0 overflow-hidden rounded-md border border-gray-200/80 dark:border-gray-800 bg-gray-950 shadow-sm">
                                                 <img src="'.e($posterUrl).'" alt="'.e($title).'" class="w-full aspect-[2/3] object-cover" />
                                             </div>
                                         ';
