@@ -895,9 +895,16 @@ class MovieForm
 
                                     $badgesSection = '';
                                     if ($qualityBadgesHtml || $sizeBadgesHtml || $langBadgesHtml || $genreBadgesHtml) {
+                                        $cellStyle = 'display:flex;flex-direction:column;gap:4px;min-width:0;';
+                                        $labelStyle = 'font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;opacity:0.55;';
+                                        $groupStyle = 'display:flex;flex-wrap:wrap;gap:4px;';
+
                                         $badgesSection = '
-                                            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px;">
-                                                '.$qualityBadgesHtml.$sizeBadgesHtml.$langBadgesHtml.$genreBadgesHtml.'
+                                            <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.08);">
+                                                '.($qualityBadgesHtml ? '<div style="'.$cellStyle.'"><span style="'.$labelStyle.'">Calidad</span><div style="'.$groupStyle.'">'.$qualityBadgesHtml.'</div></div>' : '').'
+                                                '.($sizeBadgesHtml ? '<div style="'.$cellStyle.'"><span style="'.$labelStyle.'">Peso</span><div style="'.$groupStyle.'">'.$sizeBadgesHtml.'</div></div>' : '').'
+                                                '.($langBadgesHtml ? '<div style="'.$cellStyle.'"><span style="'.$labelStyle.'">Audio</span><div style="'.$groupStyle.'">'.$langBadgesHtml.'</div></div>' : '').'
+                                                '.($genreBadgesHtml ? '<div style="'.$cellStyle.'"><span style="'.$labelStyle.'">Géneros</span><div style="'.$groupStyle.'">'.$genreBadgesHtml.'</div></div>' : '').'
                                             </div>
                                         ';
                                     }
