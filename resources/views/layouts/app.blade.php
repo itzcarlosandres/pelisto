@@ -84,20 +84,7 @@
                                 <li><a href="{{ route('account.list') }}">Mi lista</a></li>
                                 <li><a href="{{ route('account.recommendations') }}">Para ti</a></li>
                                 <li><a href="{{ route('account.requests.create') }}">Solicitar título</a></li>
-                            </ul>
-                        </div>
-                    </div>
-                    <div class="site-footer__col" :class="{ 'is-open': openSection === 'platform' }">
-                        <h2>Plataforma</h2>
-                        <button type="button" class="site-footer__accordion-btn" @click="openSection = openSection === 'platform' ? null : 'platform'" :aria-expanded="openSection === 'platform'" aria-controls="footer-col-platform">
-                            <span>Plataforma</span>
-                            <x-heroicon-o-chevron-down class="size-4 site-footer__chevron" />
-                        </button>
-                        <div id="footer-col-platform" class="site-footer__panel">
-                            <ul>
-                                <li><a href="{{ url('/admin') }}">Administración</a></li>
                                 <li><a href="{{ route('membership.index') }}">Membresía</a></li>
-                                <li><a href="{{ route('seo.sitemap') }}" target="_blank" rel="noopener">Mapa del sitio</a></li>
                             </ul>
                         </div>
                     </div>

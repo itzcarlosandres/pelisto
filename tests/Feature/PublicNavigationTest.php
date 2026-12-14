@@ -27,14 +27,15 @@ class PublicNavigationTest extends TestCase
         return new DOMXPath($document);
     }
 
-    public function test_home_navigation_keeps_admin_in_the_footer_only(): void
+    public function test_home_navigation_hides_admin_and_sitemap_from_public_header_and_footer(): void
     {
         Movie::factory()->create();
         $response = $this->get('/')->assertOk();
         $document = $this->document($response->getContent());
 
         $this->assertSame(0, $document->query('//header//a[@href="'.url('/admin').'"]')->length);
-        $this->assertSame(1, $document->query('//footer//a[@href="'.url('/admin').'"]')->length);
+        $this->assertSame(0, $document->query('//footer//a[@href="'.url('/admin').'"]')->length);
+        $this->assertSame(0, $document->query('//footer//a[@href="'.route('seo.sitemap').'"]')->length);
         $this->assertSame('Descubrir', trim($document->query('//nav[@aria-label="Navegación principal"]/a[@aria-current="page"]')->item(0)->textContent));
         $response->assertSee('id="site-mobile-navigation"', false)->assertSee('id="nav-genres"', false)->assertSee('id="nav-qualities"', false);
         $response->assertSee('<title>'.config('site.home_title').'</title>', false);
