@@ -229,29 +229,67 @@ class MovieForm
                                 ->columnSpanFull(),
                         ]),
 
-                    Section::make('Imágenes y Carátulas')
-                        ->description('Sube el póster o fondo manualmente si no se importó desde TMDb.')
-                        ->icon(Heroicon::OutlinedPhoto)
+                    Section::make('Saga e Identificadores Técnicos')
+                        ->description('Franquicia cinematográfica, URL amigable e IDs de TMDb / IMDb.')
+                        ->icon(Heroicon::OutlinedLink)
                         ->compact()
                         ->extraAttributes(['class' => 'movie-form-section'])
                         ->schema([
                             Grid::make(['default' => 1, 'md' => 2])
                                 ->schema([
-                                    FileUpload::make('poster_path')
-                                        ->label('Póster vertical (2:3)')
-                                        ->disk('public')
-                                        ->directory('movies')
-                                        ->image()
-                                        ->imageEditor()
-                                        ->maxSize(5120),
+                                    Select::make('franchise_id')
+                                        ->label('Saga / Colección')
+                                        ->relationship('franchise', 'name')
+                                        ->searchable()
+                                        ->preload()
+                                        ->createOptionForm([
+                                            TextInput::make('name')
+                                                ->label('Nombre de la saga')
+                                                ->placeholder('Ej. Saga Dune, El Señor de los Anillos')
+                                                ->required()
+                                                ->maxLength(255),
+                                            Textarea::make('overview')
+                                                ->label('Descripción / Sinopsis de la saga')
+                                                ->rows(2),
+                                        ])
+                                        ->createOptionUsing(fn (array $data): Franchise => Franchise::create([
+                                            'name' => $data['name'],
+                                            'slug' => Str::slug($data['name']),
+                                            'overview' => $data['overview'] ?? null,
+                                        ]))
+                                        ->helperText('Muestra las demás películas de la saga en la ficha pública.'),
 
-                                    FileUpload::make('backdrop_path')
-                                        ->label('Fondo horizontal (Backdrop)')
-                                        ->disk('public')
-                                        ->directory('movies')
-                                        ->image()
-                                        ->imageEditor()
-                                        ->maxSize(5120),
+                                    TextInput::make('slug')
+                                        ->label('Slug URL')
+                                        ->placeholder('el-origen-2010')
+                                        ->maxLength(255)
+                                        ->unique(table: Movie::class, column: 'slug', ignoreRecord: true, modifyRuleUsing: fn ($rule) => $rule->whereNull('deleted_at'))
+                                        ->prefixIcon(Heroicon::OutlinedHashtag)
+                                        ->validationMessages([
+                                            'unique' => 'Este slug URL ya está en uso por otra película.',
+                                        ])
+                                        ->helperText('Se auto-genera si se deja vacío.'),
+
+                                    TextInput::make('imdb_id')
+                                        ->label('IMDb ID')
+                                        ->placeholder('tt1375666')
+                                        ->prefixIcon(Heroicon::OutlinedIdentification)
+                                        ->maxLength(20)
+                                        ->unique(table: Movie::class, column: 'imdb_id', ignoreRecord: true, modifyRuleUsing: fn ($rule) => $rule->whereNull('deleted_at'))
+                                        ->validationMessages([
+                                            'unique' => 'Ya existe una película con este IMDb ID en el catálogo.',
+                                        ]),
+
+                                    TextInput::make('tmdb_id')
+                                        ->label('TMDb ID')
+                                        ->placeholder('27205')
+                                        ->numeric()
+                                        ->prefixIcon(Heroicon::OutlinedIdentification)
+                                        ->maxValue(9999999)
+                                        ->unique(table: Movie::class, column: 'tmdb_id', ignoreRecord: true, modifyRuleUsing: fn ($rule) => $rule->whereNull('deleted_at'))
+                                        ->validationMessages([
+                                            'unique' => 'Ya existe una película con este TMDb ID en el catálogo.',
+                                        ]),
                                 ]),
                         ]),
 
@@ -692,6 +730,32 @@ class MovieForm
                                 ->minValue(0),
                         ]),
 
+                    Section::make('Imágenes y Carátulas')
+                        ->description('Sube el póster o fondo manualmente si no se importó desde TMDb.')
+                        ->icon(Heroicon::OutlinedPhoto)
+                        ->compact()
+                        ->extraAttributes(['class' => 'movie-form-section'])
+                        ->schema([
+                            Grid::make(['default' => 1, 'sm' => 2])
+                                ->schema([
+                                    FileUpload::make('poster_path')
+                                        ->label('Póster (2:3)')
+                                        ->disk('public')
+                                        ->directory('movies')
+                                        ->image()
+                                        ->imageEditor()
+                                        ->maxSize(5120),
+
+                                    FileUpload::make('backdrop_path')
+                                        ->label('Backdrop')
+                                        ->disk('public')
+                                        ->directory('movies')
+                                        ->image()
+                                        ->imageEditor()
+                                        ->maxSize(5120),
+                                ]),
+                        ]),
+
                     Section::make('Ficha y Vista Previa')
                         ->description('Resumen en vivo con badges automáticos de calidad, peso e idioma.')
                         ->icon(Heroicon::OutlinedEye)
@@ -862,77 +926,6 @@ class MovieForm
                                 ]))
                                 ->helperText('Puedes añadir o quitar géneros manualmente.')
                                 ->columnSpanFull(),
-                        ]),
-
-                    Section::make('Saga o Colección')
-                        ->description('Agrupa títulos de la misma franquicia cinematográfica.')
-                        ->icon(Heroicon::OutlinedSparkles)
-                        ->compact()
-                        ->extraAttributes(['class' => 'movie-form-section'])
-                        ->schema([
-                            Select::make('franchise_id')
-                                ->label('Saga / Colección')
-                                ->relationship('franchise', 'name')
-                                ->searchable()
-                                ->preload()
-                                ->createOptionForm([
-                                    TextInput::make('name')
-                                        ->label('Nombre de la saga')
-                                        ->placeholder('Ej. Saga Dune, El Señor de los Anillos')
-                                        ->required()
-                                        ->maxLength(255),
-                                    Textarea::make('overview')
-                                        ->label('Descripción / Sinopsis de la saga')
-                                        ->rows(2),
-                                ])
-                                ->createOptionUsing(fn (array $data): Franchise => Franchise::create([
-                                    'name' => $data['name'],
-                                    'slug' => Str::slug($data['name']),
-                                    'overview' => $data['overview'] ?? null,
-                                ]))
-                                ->helperText('Muestra las demás películas de la saga en la ficha pública.')
-                                ->columnSpanFull(),
-                        ]),
-
-                    Section::make('Identificadores Técnicos')
-                        ->description('IDs de servicios externos y URL amigable.')
-                        ->icon(Heroicon::OutlinedLink)
-                        ->compact()
-                        ->collapsible()
-                        ->collapsed()
-                        ->extraAttributes(['class' => 'movie-form-section'])
-                        ->schema([
-                            TextInput::make('slug')
-                                ->label('Slug URL')
-                                ->placeholder('el-origen-2010')
-                                ->maxLength(255)
-                                ->unique(table: Movie::class, column: 'slug', ignoreRecord: true, modifyRuleUsing: fn ($rule) => $rule->whereNull('deleted_at'))
-                                ->prefixIcon(Heroicon::OutlinedHashtag)
-                                ->validationMessages([
-                                    'unique' => 'Este slug URL ya está en uso por otra película.',
-                                ])
-                                ->helperText('Se auto-genera si se deja vacío.'),
-
-                            TextInput::make('imdb_id')
-                                ->label('IMDb ID')
-                                ->placeholder('tt1375666')
-                                ->prefixIcon(Heroicon::OutlinedIdentification)
-                                ->maxLength(20)
-                                ->unique(table: Movie::class, column: 'imdb_id', ignoreRecord: true, modifyRuleUsing: fn ($rule) => $rule->whereNull('deleted_at'))
-                                ->validationMessages([
-                                    'unique' => 'Ya existe una película con este IMDb ID en el catálogo.',
-                                ]),
-
-                            TextInput::make('tmdb_id')
-                                ->label('TMDb ID')
-                                ->placeholder('27205')
-                                ->numeric()
-                                ->prefixIcon(Heroicon::OutlinedIdentification)
-                                ->maxValue(9999999)
-                                ->unique(table: Movie::class, column: 'tmdb_id', ignoreRecord: true, modifyRuleUsing: fn ($rule) => $rule->whereNull('deleted_at'))
-                                ->validationMessages([
-                                    'unique' => 'Ya existe una película con este TMDb ID en el catálogo.',
-                                ]),
                         ]),
                 ])->columnSpan(['default' => 1, 'lg' => 1]),
 
