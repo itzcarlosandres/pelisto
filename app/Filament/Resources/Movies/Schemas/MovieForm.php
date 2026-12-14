@@ -3,6 +3,8 @@
 namespace App\Filament\Resources\Movies\Schemas;
 
 use App\Filament\Resources\Movies\MovieResource;
+use App\Filament\Resources\Movies\Pages\EditMovie;
+use App\Filament\Resources\Movies\RelationManagers\TorrentsRelationManager;
 use App\Filament\SeoFields;
 use App\Models\Franchise;
 use App\Models\Genre;
@@ -25,6 +27,7 @@ use Filament\Forms\Components\ToggleButtons;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Group;
+use Filament\Schemas\Components\Livewire;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
@@ -293,7 +296,180 @@ class MovieForm
                                 ]),
                         ]),
 
-                    // Sección Multienlace de Torrents (solo en creación; en edición se gestiona desde la pestaña inferior Torrents)
+                    // Sección Reproductor Online y Streaming
+                    Section::make('Streaming y Videos Online')
+                        ->description('Añade servidores de video (Streamwish, Filemoon, Voe, Doodstream, YouTube o MP4) para ver la película online directamente.')
+                        ->icon(Heroicon::OutlinedPlay)
+                        ->compact()
+                        ->collapsed()
+                        ->collapsible()
+                        ->extraAttributes(['class' => 'movie-form-section'])
+                        ->schema([
+                            Repeater::make('videos')
+                                ->relationship('videos')
+                                ->label('Servidores de video en streaming')
+                                ->addActionLabel('Añadir servidor de video online')
+                                ->itemLabel(fn (array $state): ?string => ($state['server_name'] ?? 'Video')
+                                    .(filled($state['language'] ?? null) ? ' · '.$state['language'] : '')
+                                    .(filled($state['quality'] ?? null) ? ' · '.$state['quality'] : '')
+                                    .(filled($state['title'] ?? null) ? ' ('.$state['title'].')' : '')
+                                )
+                                ->collapsible()
+                                ->cloneable()
+                                ->defaultItems(0)
+                                ->schema([
+                                    Grid::make(['default' => 1, 'md' => 12])
+                                        ->schema([
+                                            Select::make('server_name')
+                                                ->label('Servidor')
+                                                ->options([
+                                                    'Streamwish' => 'Streamwish',
+                                                    'Filemoon' => 'Filemoon',
+                                                    'Voe' => 'Voe',
+                                                    'Doodstream' => 'Doodstream',
+                                                    'Streamtape' => 'Streamtape',
+                                                    'YouTube' => 'YouTube',
+                                                    'Directo MP4 / HLS' => 'Directo MP4 / HLS',
+                                                    'Embed' => 'Embed externo',
+                                                ])
+                                                ->default('Streamwish')
+                                                ->required()
+                                                ->native(false)
+                                                ->columnSpan(['default' => 12, 'md' => 4]),
+
+                                            TextInput::make('title')
+                                                ->label('Etiqueta / Opción')
+                                                ->placeholder('Ej. Opción 1 (Rápido)')
+                                                ->maxLength(100)
+                                                ->columnSpan(['default' => 12, 'md' => 4]),
+
+                                            Select::make('language')
+                                                ->label('Audio / Idioma')
+                                                ->options([
+                                                    'Latino' => '🇲🇽 Español Latino',
+                                                    'Castellano' => '🇪🇸 Castellano',
+                                                    'Subtitulado' => '💬 Subtitulado',
+                                                    'Inglés' => '🇺🇸 Inglés',
+                                                ])
+                                                ->default('Latino')
+                                                ->required()
+                                                ->native(false)
+                                                ->columnSpan(['default' => 12, 'md' => 2]),
+
+                                            Select::make('quality')
+                                                ->label('Calidad')
+                                                ->options([
+                                                    '1080p' => '1080p Full HD',
+                                                    '720p' => '720p HD',
+                                                    '2160p 4K' => '2160p 4K',
+                                                    'SD' => 'SD 480p',
+                                                ])
+                                                ->default('1080p')
+                                                ->required()
+                                                ->native(false)
+                                                ->columnSpan(['default' => 12, 'md' => 2]),
+
+                                            TextInput::make('embed_url')
+                                                ->label('URL de reproducción / Embed (iframe o video)')
+                                                ->placeholder('https://streamwish.to/e/... o https://filemoon.sx/e/...')
+                                                ->required()
+                                                ->columnSpan(['default' => 12, 'md' => 10]),
+
+                                            Toggle::make('is_active')
+                                                ->label('Activo')
+                                                ->default(true)
+                                                ->columnSpan(['default' => 12, 'md' => 2]),
+                                        ]),
+                                ])
+                                ->columnSpanFull(),
+                        ]),
+
+                    // Sección Descargas Directas Fuera de Torrent
+                    Section::make('Descargas Directas (Servidores Cloud)')
+                        ->description('Enlaces directos a servidores en la nube como Mega, Mediafire, Google Drive, 1Fichier, etc.')
+                        ->icon(Heroicon::OutlinedCloudArrowDown)
+                        ->compact()
+                        ->collapsed()
+                        ->collapsible()
+                        ->extraAttributes(['class' => 'movie-form-section'])
+                        ->schema([
+                            Repeater::make('downloadLinks')
+                                ->relationship('downloadLinks')
+                                ->label('Servidores de descarga directa')
+                                ->addActionLabel('Añadir enlace de descarga directa (DDL)')
+                                ->itemLabel(fn (array $state): ?string => ($state['server'] ?? 'Descarga')
+                                    .(filled($state['quality'] ?? null) ? ' · '.$state['quality'] : '')
+                                    .(filled($state['file_size'] ?? null) ? ' · '.$state['file_size'] : '')
+                                )
+                                ->collapsible()
+                                ->cloneable()
+                                ->defaultItems(0)
+                                ->schema([
+                                    Grid::make(['default' => 1, 'md' => 12])
+                                        ->schema([
+                                            Select::make('server')
+                                                ->label('Servidor')
+                                                ->options([
+                                                    'Mega' => 'Mega.nz',
+                                                    'Mediafire' => 'Mediafire',
+                                                    'Google Drive' => 'Google Drive',
+                                                    '1Fichier' => '1Fichier',
+                                                    'Qiwi' => 'Qiwi',
+                                                    'Terabox' => 'Terabox',
+                                                    'Pixeldrain' => 'Pixeldrain',
+                                                    'Rapidgator' => 'Rapidgator',
+                                                    'Otro' => 'Otro servidor',
+                                                ])
+                                                ->default('Mega')
+                                                ->required()
+                                                ->native(false)
+                                                ->columnSpan(['default' => 12, 'md' => 3]),
+
+                                            TextInput::make('url')
+                                                ->label('Enlace de descarga')
+                                                ->placeholder('https://mega.nz/file/...')
+                                                ->required()
+                                                ->columnSpan(['default' => 12, 'md' => 6]),
+
+                                            Select::make('quality')
+                                                ->label('Calidad')
+                                                ->options([
+                                                    '1080p' => '1080p',
+                                                    '2160p 4K' => '2160p 4K',
+                                                    '720p' => '720p',
+                                                    'MicroHD' => 'MicroHD',
+                                                    'DVDRip' => 'DVDRip',
+                                                ])
+                                                ->default('1080p')
+                                                ->native(false)
+                                                ->columnSpan(['default' => 12, 'md' => 3]),
+
+                                            TextInput::make('file_size')
+                                                ->label('Tamaño')
+                                                ->placeholder('Ej. 2.4 GB')
+                                                ->columnSpan(['default' => 12, 'md' => 3]),
+
+                                            TextInput::make('password')
+                                                ->label('Contraseña (opcional)')
+                                                ->placeholder('Ej. peliculastorrent.org')
+                                                ->columnSpan(['default' => 12, 'md' => 3]),
+
+                                            TextInput::make('parts_count')
+                                                ->label('Número de partes')
+                                                ->numeric()
+                                                ->default(1)
+                                                ->columnSpan(['default' => 12, 'md' => 3]),
+
+                                            Toggle::make('is_active')
+                                                ->label('Activo')
+                                                ->default(true)
+                                                ->columnSpan(['default' => 12, 'md' => 3]),
+                                        ]),
+                                ])
+                                ->columnSpanFull(),
+                        ]),
+
+                    // Sección Multienlace de Torrents (solo en creación)
                     Section::make('Enlaces Torrent y Descargas (Multienlace)')
                         ->description('Sube archivos .torrent para extraer automáticamente el magnet link, hash y tamaño por calidad, o añade enlaces magnet directamente.')
                         ->icon(Heroicon::OutlinedArrowDownTray)
@@ -518,178 +694,12 @@ class MovieForm
                                 ->columnSpanFull(),
                         ]),
 
-                    // Sección Reproductor Online y Streaming
-                    Section::make('Streaming y Videos Online')
-                        ->description('Añade servidores de video (Streamwish, Filemoon, Voe, Doodstream, YouTube o MP4) para ver la película online directamente.')
-                        ->icon(Heroicon::OutlinedPlay)
-                        ->compact()
-                        ->collapsed()
-                        ->collapsible()
-                        ->extraAttributes(['class' => 'movie-form-section'])
-                        ->schema([
-                            Repeater::make('videos')
-                                ->relationship('videos')
-                                ->label('Servidores de video en streaming')
-                                ->addActionLabel('Añadir servidor de video online')
-                                ->itemLabel(fn (array $state): ?string => ($state['server_name'] ?? 'Video')
-                                    .(filled($state['language'] ?? null) ? ' · '.$state['language'] : '')
-                                    .(filled($state['quality'] ?? null) ? ' · '.$state['quality'] : '')
-                                    .(filled($state['title'] ?? null) ? ' ('.$state['title'].')' : '')
-                                )
-                                ->collapsible()
-                                ->cloneable()
-                                ->defaultItems(0)
-                                ->schema([
-                                    Grid::make(['default' => 1, 'md' => 12])
-                                        ->schema([
-                                            Select::make('server_name')
-                                                ->label('Servidor')
-                                                ->options([
-                                                    'Streamwish' => 'Streamwish',
-                                                    'Filemoon' => 'Filemoon',
-                                                    'Voe' => 'Voe',
-                                                    'Doodstream' => 'Doodstream',
-                                                    'Streamtape' => 'Streamtape',
-                                                    'YouTube' => 'YouTube',
-                                                    'Directo MP4 / HLS' => 'Directo MP4 / HLS',
-                                                    'Embed' => 'Embed externo',
-                                                ])
-                                                ->default('Streamwish')
-                                                ->required()
-                                                ->native(false)
-                                                ->columnSpan(['default' => 12, 'md' => 4]),
-
-                                            TextInput::make('title')
-                                                ->label('Etiqueta / Opción')
-                                                ->placeholder('Ej. Opción 1 (Rápido)')
-                                                ->maxLength(100)
-                                                ->columnSpan(['default' => 12, 'md' => 4]),
-
-                                            Select::make('language')
-                                                ->label('Audio / Idioma')
-                                                ->options([
-                                                    'Latino' => '🇲🇽 Español Latino',
-                                                    'Castellano' => '🇪🇸 Castellano',
-                                                    'Subtitulado' => '💬 Subtitulado',
-                                                    'Inglés' => '🇺🇸 Inglés',
-                                                ])
-                                                ->default('Latino')
-                                                ->required()
-                                                ->native(false)
-                                                ->columnSpan(['default' => 12, 'md' => 2]),
-
-                                            Select::make('quality')
-                                                ->label('Calidad')
-                                                ->options([
-                                                    '1080p' => '1080p Full HD',
-                                                    '720p' => '720p HD',
-                                                    '2160p 4K' => '2160p 4K',
-                                                    'SD' => 'SD 480p',
-                                                ])
-                                                ->default('1080p')
-                                                ->required()
-                                                ->native(false)
-                                                ->columnSpan(['default' => 12, 'md' => 2]),
-
-                                            TextInput::make('embed_url')
-                                                ->label('URL de reproducción / Embed (iframe o video)')
-                                                ->placeholder('https://streamwish.to/e/... o https://filemoon.sx/e/...')
-                                                ->required()
-                                                ->columnSpan(['default' => 12, 'md' => 10]),
-
-                                            Toggle::make('is_active')
-                                                ->label('Activo')
-                                                ->default(true)
-                                                ->columnSpan(['default' => 12, 'md' => 2]),
-                                        ]),
-                                ])
-                                ->columnSpanFull(),
-                        ]),
-
-                    // Sección Descargas Directas Fuera de Torrent
-                    Section::make('Descargas Directas (Servidores Cloud)')
-                        ->description('Enlaces directos a servidores en la nube como Mega, Mediafire, Google Drive, 1Fichier, etc.')
-                        ->icon(Heroicon::OutlinedCloudArrowDown)
-                        ->compact()
-                        ->collapsed()
-                        ->collapsible()
-                        ->extraAttributes(['class' => 'movie-form-section'])
-                        ->schema([
-                            Repeater::make('downloadLinks')
-                                ->relationship('downloadLinks')
-                                ->label('Servidores de descarga directa')
-                                ->addActionLabel('Añadir enlace de descarga directa (DDL)')
-                                ->itemLabel(fn (array $state): ?string => ($state['server'] ?? 'Descarga')
-                                    .(filled($state['quality'] ?? null) ? ' · '.$state['quality'] : '')
-                                    .(filled($state['file_size'] ?? null) ? ' · '.$state['file_size'] : '')
-                                )
-                                ->collapsible()
-                                ->cloneable()
-                                ->defaultItems(0)
-                                ->schema([
-                                    Grid::make(['default' => 1, 'md' => 12])
-                                        ->schema([
-                                            Select::make('server')
-                                                ->label('Servidor')
-                                                ->options([
-                                                    'Mega' => 'Mega.nz',
-                                                    'Mediafire' => 'Mediafire',
-                                                    'Google Drive' => 'Google Drive',
-                                                    '1Fichier' => '1Fichier',
-                                                    'Qiwi' => 'Qiwi',
-                                                    'Terabox' => 'Terabox',
-                                                    'Pixeldrain' => 'Pixeldrain',
-                                                    'Rapidgator' => 'Rapidgator',
-                                                    'Otro' => 'Otro servidor',
-                                                ])
-                                                ->default('Mega')
-                                                ->required()
-                                                ->native(false)
-                                                ->columnSpan(['default' => 12, 'md' => 3]),
-
-                                            TextInput::make('url')
-                                                ->label('Enlace de descarga')
-                                                ->placeholder('https://mega.nz/file/...')
-                                                ->required()
-                                                ->columnSpan(['default' => 12, 'md' => 6]),
-
-                                            Select::make('quality')
-                                                ->label('Calidad')
-                                                ->options([
-                                                    '1080p' => '1080p',
-                                                    '2160p 4K' => '2160p 4K',
-                                                    '720p' => '720p',
-                                                    'MicroHD' => 'MicroHD',
-                                                    'DVDRip' => 'DVDRip',
-                                                ])
-                                                ->default('1080p')
-                                                ->native(false)
-                                                ->columnSpan(['default' => 12, 'md' => 3]),
-
-                                            TextInput::make('file_size')
-                                                ->label('Tamaño')
-                                                ->placeholder('Ej. 2.4 GB')
-                                                ->columnSpan(['default' => 12, 'md' => 3]),
-
-                                            TextInput::make('password')
-                                                ->label('Contraseña (opcional)')
-                                                ->placeholder('Ej. peliculastorrent.org')
-                                                ->columnSpan(['default' => 12, 'md' => 3]),
-
-                                            TextInput::make('parts_count')
-                                                ->label('Número de partes')
-                                                ->numeric()
-                                                ->default(1)
-                                                ->columnSpan(['default' => 12, 'md' => 3]),
-
-                                            Toggle::make('is_active')
-                                                ->label('Activo')
-                                                ->default(true)
-                                                ->columnSpan(['default' => 12, 'md' => 3]),
-                                        ]),
-                                ])
-                                ->columnSpanFull(),
-                        ]),
+                    Livewire::make(TorrentsRelationManager::class, fn (Movie $record): array => [
+                        'ownerRecord' => $record,
+                        'pageClass' => EditMovie::class,
+                    ])
+                        ->key('movie-torrents-relation-manager')
+                        ->visible(fn (?Movie $record): bool => (bool) $record?->exists),
                 ])->columnSpan(['default' => 1, 'lg' => 2]),
 
                 // Columna lateral (1/3 del ancho en pantallas grandes)
