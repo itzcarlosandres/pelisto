@@ -701,22 +701,6 @@ class MovieForm
                     ])
                         ->key('movie-torrents-relation-manager')
                         ->visible(fn (?Movie $record): bool => (bool) $record?->exists),
-
-                    Section::make('Reparto y Equipo (People)')
-                        ->description('Actores, directores y equipo técnico asociados a esta película.')
-                        ->icon(Heroicon::OutlinedUsers)
-                        ->compact()
-                        ->collapsible()
-                        ->collapsed()
-                        ->visible(fn (?Movie $record): bool => (bool) $record?->exists)
-                        ->extraAttributes(['class' => 'movie-form-section'])
-                        ->schema([
-                            Livewire::make(PeopleRelationManager::class, fn (Movie $record): array => [
-                                'ownerRecord' => $record,
-                                'pageClass' => EditMovie::class,
-                            ])
-                                ->key('movie-people-relation-manager'),
-                        ]),
                 ])->columnSpan(['default' => 1, 'lg' => 2]),
 
                 // Columna lateral (1/3 del ancho en pantallas grandes)
@@ -858,7 +842,7 @@ class MovieForm
                                     $posterHtml = '';
                                     if ($posterUrl) {
                                         $posterHtml = '
-                                            <div class="w-20 shrink-0 overflow-hidden rounded-lg border border-gray-200/80 dark:border-gray-800 bg-gray-950 shadow-sm">
+                                            <div class="w-14 shrink-0 overflow-hidden rounded-md border border-gray-200/80 dark:border-gray-800 bg-gray-950 shadow-sm">
                                                 <img src="'.e($posterUrl).'" alt="'.e($title).'" class="w-full aspect-[2/3] object-cover" />
                                             </div>
                                         ';
@@ -953,9 +937,26 @@ class MovieForm
                                 ->helperText('Puedes añadir o quitar géneros manualmente.')
                                 ->columnSpanFull(),
                         ]),
-                ])->columnSpan(['default' => 1, 'lg' => 1]),
 
-                SeoFields::section(),
+                    Section::make('Reparto y Equipo (People)')
+                        ->icon(Heroicon::OutlinedUsers)
+                        ->compact()
+                        ->collapsible()
+                        ->collapsed()
+                        ->visible(fn (?Movie $record): bool => (bool) $record?->exists)
+                        ->extraAttributes(['class' => 'movie-form-section'])
+                        ->schema([
+                            Livewire::make(PeopleRelationManager::class, fn (Movie $record): array => [
+                                'ownerRecord' => $record,
+                                'pageClass' => EditMovie::class,
+                            ])
+                                ->key('movie-people-relation-manager'),
+                        ]),
+
+                    SeoFields::section()
+                        ->compact()
+                        ->columnSpanFull(),
+                ])->columnSpan(['default' => 1, 'lg' => 1]),
             ]);
     }
 
