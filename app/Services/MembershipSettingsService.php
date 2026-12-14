@@ -31,6 +31,7 @@ class MembershipSettingsService
      */
     public function all(): array
     {
+        $defaults = $this->defaults();
         $stored = [];
 
         try {
@@ -39,7 +40,18 @@ class MembershipSettingsService
             // Sin base de datos (instalación limpia) se usan los valores por defecto.
         }
 
-        return array_replace_recursive($this->defaults(), is_array($stored) ? $stored : []);
+        if (! is_array($stored)) {
+            return $defaults;
+        }
+
+        foreach (['plans', 'payment_methods', 'tiers', 'benefits'] as $collectionKey) {
+            if (array_key_exists($collectionKey, $stored) && is_array($stored[$collectionKey])) {
+                $defaults[$collectionKey] = $stored[$collectionKey];
+                unset($stored[$collectionKey]);
+            }
+        }
+
+        return array_replace_recursive($defaults, $stored);
     }
 
     /**

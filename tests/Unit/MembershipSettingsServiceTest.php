@@ -50,4 +50,25 @@ class MembershipSettingsServiceTest extends TestCase
         $this->assertSame('Paga a la cuenta 123.', $result['payment_methods'][array_key_first($result['payment_methods'])]['instructions']);
         $this->assertCount(count(config('membership.tiers')), $result['tiers']);
     }
+
+    public function test_deleted_payment_methods_and_plans_do_not_reappear_from_defaults(): void
+    {
+        $service = app(MembershipSettingsService::class);
+        $form = $service->toForm();
+
+        $form['payment_methods'] = array_values(array_filter(
+            $form['payment_methods'],
+            fn (array $method): bool => $method['key'] !== 'transfer'
+        ));
+        $form['plans'] = array_values(array_filter(
+            $form['plans'],
+            fn (array $plan): bool => $plan['key'] !== 'supporter-1m'
+        ));
+
+        $service->save($service->fromForm($form));
+        $result = $service->all();
+
+        $this->assertArrayNotHasKey('transfer', $result['payment_methods']);
+        $this->assertArrayNotHasKey('supporter-1m', $result['plans']);
+    }
 }
