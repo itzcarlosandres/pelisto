@@ -81,7 +81,7 @@ class SeoController extends Controller
     /** @param callable(string, ?string): void $emit */
     private function emitBasePages(callable $emit): void
     {
-        foreach (['home', 'movies.index', 'series.index', 'membership.index'] as $name) {
+        foreach (['home', 'discover', 'movies.index', 'series.index', 'membership.index'] as $name) {
             $emit(route($name));
         }
     }
