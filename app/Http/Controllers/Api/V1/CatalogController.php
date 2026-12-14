@@ -1,0 +1,280 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Http\Controllers\Controller;
+use App\Models\Genre;
+use App\Models\Language;
+use App\Models\Movie;
+use App\Models\Quality;
+use App\Models\Series;
+use App\Models\Torrent;
+use App\Services\CardTorrentMetadataService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+
+class CatalogController extends Controller
+{
+    public function __construct(
+        protected CardTorrentMetadataService $cardMetadata,
+    ) {}
+
+    public function home(): JsonResponse
+    {
+        $languages = Language::query()->get()->keyBy('code');
+        $priorities = Quality::query()->pluck('sort_order', 'name')->all();
+
+        $featuredMovies = Movie::published()
+            ->with(['genres:id,name,slug', 'torrents'])
+            ->where('is_featured', true)
+            ->latest('id')
+            ->limit(6)
+            ->get();
+
+        if ($featuredMovies->isEmpty()) {
+            $featuredMovies = Movie::published()
+                ->with(['genres:id,name,slug', 'torrents'])
+                ->latest('id')
+                ->limit(6)
+                ->get();
+        }
+
+        $recentMovies = Movie::published()
+            ->with(['genres:id,name,slug', 'torrents'])
+            ->latest('id')
+            ->limit(16)
+            ->get();
+
+        $recentSeries = Series::published()
+            ->with(['genres:id,name,slug', 'torrents'])
+            ->latest('id')
+            ->limit(16)
+            ->get();
+
+        $topDownloads = Movie::published()
+            ->with(['genres:id,name,slug', 'torrents'])
+            ->orderByDesc('views_count')
+            ->limit(12)
+            ->get();
+
+        return response()->json([
+            'hero' => $featuredMovies->map(fn (Movie $movie): array => $this->serializeMovieCard($movie, $languages, $priorities))->values(),
+            'recent_movies' => $recentMovies->map(fn (Movie $movie): array => $this->serializeMovieCard($movie, $languages, $priorities))->values(),
+            'recent_series' => $recentSeries->map(fn (Series $series): array => $this->serializeSeriesCard($series, $languages, $priorities))->values(),
+            'popular_movies' => $topDownloads->map(fn (Movie $movie): array => $this->serializeMovieCard($movie, $languages, $priorities))->values(),
+            'qualities' => Quality::query()->where('is_active', true)->orderBy('sort_order')->pluck('name')->values(),
+            'genres' => Genre::query()->orderBy('name')->get(['id', 'name', 'slug'])->values(),
+            'counts' => [
+                'movies' => Movie::published()->count(),
+                'series' => Series::published()->count(),
+            ],
+        ]);
+    }
+
+    public function index(Request $request): JsonResponse
+    {
+        $type = $request->string('type', 'all')->toString();
+        $q = trim($request->string('q', '')->toString());
+        $genre = trim($request->string('genre', '')->toString());
+        $quality = trim($request->string('quality', '')->toString());
+        $sort = $request->string('sort', 'latest')->toString();
+
+        $languages = Language::query()->get()->keyBy('code');
+        $priorities = Quality::query()->pluck('sort_order', 'name')->all();
+
+        $items = collect();
+
+        if (in_array($type, ['all', 'movies', 'movie'], true)) {
+            $movieQuery = Movie::published()->with(['genres:id,name,slug', 'torrents']);
+            if ($q !== '') {
+                $movieQuery->where(function ($sub) use ($q): void {
+                    $sub->where('title', 'like', "%{$q}%")->orWhere('original_title', 'like', "%{$q}%");
+                });
+            }
+            if ($genre !== '') {
+                $movieQuery->whereHas('genres', fn ($sub) => $sub->where('slug', $genre));
+            }
+            if ($quality !== '') {
+                $movieQuery->whereHas('torrents', fn ($sub) => $sub->where('quality', $quality));
+            }
+            $movieQuery = $sort === 'popular' ? $movieQuery->orderByDesc('views_count') : $movieQuery->latest('id');
+
+            $items = $items->concat(
+                $movieQuery->limit(40)->get()->map(fn (Movie $m): array => $this->serializeMovieCard($m, $languages, $priorities))
+            );
+        }
+
+        if (in_array($type, ['all', 'series'], true)) {
+            $seriesQuery = Series::published()->with(['genres:id,name,slug', 'torrents']);
+            if ($q !== '') {
+                $seriesQuery->where(function ($sub) use ($q): void {
+                    $sub->where('title', 'like', "%{$q}%")->orWhere('original_title', 'like', "%{$q}%");
+                });
+            }
+            if ($genre !== '') {
+                $seriesQuery->whereHas('genres', fn ($sub) => $sub->where('slug', $genre));
+            }
+            if ($quality !== '') {
+                $seriesQuery->whereHas('torrents', fn ($sub) => $sub->where('quality', $quality));
+            }
+            $seriesQuery = $sort === 'popular' ? $seriesQuery->orderByDesc('views_count') : $seriesQuery->latest('id');
+
+            $items = $items->concat(
+                $seriesQuery->limit(40)->get()->map(fn (Series $s): array => $this->serializeSeriesCard($s, $languages, $priorities))
+            );
+        }
+
+        return response()->json([
+            'items' => $items->values(),
+        ]);
+    }
+
+    public function movie(string $slug): JsonResponse
+    {
+        $movie = Movie::published()
+            ->with(['genres:id,name,slug', 'actors', 'directors', 'torrents', 'activeVideos'])
+            ->where('slug', $slug)
+            ->firstOrFail();
+
+        $languages = Language::query()->get()->keyBy('code');
+        $priorities = Quality::query()->pluck('sort_order', 'name')->all();
+
+        return response()->json([
+            'media' => [
+                ...$this->serializeMovieCard($movie, $languages, $priorities),
+                'synopsis' => $movie->synopsis,
+                'editorial_content' => $movie->editorial_content,
+                'trailer_youtube_id' => $movie->trailer_youtube_id,
+                'imdb_rating' => $movie->imdb_rating,
+                'rating_tmdb' => $movie->rating_tmdb,
+                'cast' => $movie->actors->take(10)->map(fn ($p): array => [
+                    'name' => $p->name,
+                    'character' => $p->pivot?->character_name,
+                    'photo_url' => $p->photo_url,
+                ])->values(),
+                'torrents' => $movie->torrents->map(fn (Torrent $t): array => $this->serializeTorrent($t))->values(),
+                'videos' => $movie->activeVideos->map(fn ($v): array => [
+                    'id' => $v->id,
+                    'server_name' => $v->server_name,
+                    'title' => $v->title,
+                    'language' => $v->language,
+                    'quality' => $v->quality,
+                    'embed_url' => $v->embed_url,
+                ])->values(),
+            ],
+        ]);
+    }
+
+    public function series(string $slug): JsonResponse
+    {
+        $series = Series::published()
+            ->with(['genres:id,name,slug', 'actors', 'torrents', 'seasons.episodes.torrents', 'seasons.torrents'])
+            ->where('slug', $slug)
+            ->firstOrFail();
+
+        $languages = Language::query()->get()->keyBy('code');
+        $priorities = Quality::query()->pluck('sort_order', 'name')->all();
+
+        return response()->json([
+            'media' => [
+                ...$this->serializeSeriesCard($series, $languages, $priorities),
+                'synopsis' => $series->synopsis,
+                'editorial_content' => $series->editorial_content,
+                'trailer_youtube_id' => $series->trailer_youtube_id,
+                'imdb_rating' => $series->imdb_rating,
+                'rating_tmdb' => $series->rating_tmdb,
+                'number_of_seasons' => $series->number_of_seasons,
+                'number_of_episodes' => $series->number_of_episodes,
+                'seasons' => $series->seasons->map(fn ($season): array => [
+                    'id' => $season->id,
+                    'season_number' => $season->season_number,
+                    'name' => $season->name ?: 'Temporada '.$season->season_number,
+                    'torrents' => $season->torrents->whereNull('episode_id')->map(fn (Torrent $t): array => $this->serializeTorrent($t))->values(),
+                    'episodes' => $season->episodes->map(fn ($ep): array => [
+                        'id' => $ep->id,
+                        'episode_number' => $ep->episode_number,
+                        'title' => $ep->title ?: 'Capítulo '.$ep->episode_number,
+                        'overview' => $ep->overview,
+                        'still_url' => $ep->still_url,
+                        'torrents' => $ep->torrents->map(fn (Torrent $t): array => $this->serializeTorrent($t))->values(),
+                    ])->values(),
+                ])->values(),
+            ],
+        ]);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function serializeMovieCard(Movie $movie, $languages, array $priorities): array
+    {
+        $meta = $this->cardMetadata->for($movie, $languages, $priorities);
+
+        return [
+            'id' => $movie->id,
+            'type' => 'movie',
+            'slug' => $movie->slug,
+            'title' => $movie->title,
+            'original_title' => $movie->original_title,
+            'year' => $movie->release_year,
+            'duration_minutes' => $movie->duration_minutes,
+            'synopsis_short' => str($movie->synopsis ?? '')->limit(160)->toString(),
+            'poster_url' => $movie->poster_url,
+            'backdrop_url' => $movie->backdrop_url,
+            'rating' => $movie->imdb_rating ?: $movie->rating_tmdb,
+            'genres' => $movie->genres->map(fn ($g): array => ['name' => $g->name, 'slug' => $g->slug])->values(),
+            'quality' => $meta['quality'] ?? null,
+            'size' => $meta['size'] ?? null,
+            'languages' => isset($meta['languages'])
+                ? $meta['languages']->map(fn ($l): array => ['code' => $l->code, 'name' => $l->name, 'flag' => $l->flag])->values()
+                : [],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function serializeSeriesCard(Series $series, $languages, array $priorities): array
+    {
+        $meta = $this->cardMetadata->for($series, $languages, $priorities);
+
+        return [
+            'id' => $series->id,
+            'type' => 'series',
+            'slug' => $series->slug,
+            'title' => $series->title,
+            'original_title' => $series->original_title,
+            'year' => $series->first_air_year,
+            'duration_minutes' => null,
+            'synopsis_short' => str($series->synopsis ?? '')->limit(160)->toString(),
+            'poster_url' => $series->poster_url,
+            'backdrop_url' => $series->backdrop_url,
+            'rating' => $series->imdb_rating ?: $series->rating_tmdb,
+            'genres' => $series->genres->map(fn ($g): array => ['name' => $g->name, 'slug' => $g->slug])->values(),
+            'quality' => $meta['quality'] ?? null,
+            'size' => $meta['size'] ?? null,
+            'languages' => isset($meta['languages'])
+                ? $meta['languages']->map(fn ($l): array => ['code' => $l->code, 'name' => $l->name, 'flag' => $l->flag])->values()
+                : [],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function serializeTorrent(Torrent $torrent): array
+    {
+        return [
+            'id' => $torrent->id,
+            'quality' => $torrent->quality,
+            'codec' => $torrent->codec,
+            'file_size' => $torrent->file_size,
+            'audio_languages' => $torrent->audio_languages ?? [],
+            'subtitles' => $torrent->subtitles ?? [],
+            'seeders_count' => $torrent->seeders_count,
+            'is_verified' => (bool) $torrent->is_verified,
+            'has_magnet' => filled($torrent->safe_magnet_link),
+            'has_file' => filled($torrent->torrent_file_path),
+        ];
+    }
+}
