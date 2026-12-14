@@ -238,11 +238,10 @@ class Settings extends Page
                             Select::make('deepseek_model')
                                 ->label('Modelo de DeepSeek')
                                 ->options([
-                                    'DeepSeek-V4.1-Flash-1017' => 'DeepSeek V4.1 Flash (1017)',
-                                    'deepseek-chat' => 'DeepSeek Chat',
-                                    'deepseek-reasoner' => 'DeepSeek Reasoner',
+                                    'deepseek-flash' => 'DeepSeek Flash (rápido y económico)',
+                                    'deepseek-v4-pro' => 'DeepSeek V4 Pro (máxima calidad)',
                                 ])
-                                ->default('DeepSeek-V4.1-Flash-1017')
+                                ->default('deepseek-flash')
                                 ->native(false),
                             Actions::make([
                                 Action::make('test_deepseek')
@@ -489,7 +488,7 @@ class Settings extends Page
         $deepseekKey = trim((string) ($data['deepseek_api_key'] ?? ''));
         $deepseekEnabled = ! empty($data['deepseek_enabled']) ? '1' : '0';
         $deepseekAutoSeo = ! empty($data['deepseek_auto_seo']) ? '1' : '0';
-        $deepseekModel = trim((string) ($data['deepseek_model'] ?? 'DeepSeek-V4.1-Flash-1017')) ?: 'DeepSeek-V4.1-Flash-1017';
+        $deepseekModel = trim((string) ($data['deepseek_model'] ?? 'deepseek-flash')) ?: 'deepseek-flash';
         $site = array_intersect_key($data, config('site'));
         $site['home_sections'] = array_values($site['home_sections'] ?? []);
         $hasDiscoverySection = false;

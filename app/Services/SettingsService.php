@@ -91,7 +91,7 @@ class SettingsService
         $site['deepseek_enabled'] = (bool) ((int) $this->get('deepseek_enabled', '0'));
         $site['deepseek_auto_seo'] = (bool) ((int) $this->get('deepseek_auto_seo', '1'));
         $site['deepseek_model'] = trim((string) $this->get('deepseek_model', ''))
-            ?: (string) config('services.deepseek.model', 'DeepSeek-V4.1-Flash-1017');
+            ?: (string) config('services.deepseek.model', 'deepseek-flash');
 
         return $site;
     }

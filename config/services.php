@@ -57,7 +57,7 @@ return [
 
     'deepseek' => [
         'base_url' => env('DEEPSEEK_BASE_URL', 'https://api.deepseek.com'),
-        'model' => env('DEEPSEEK_MODEL', 'DeepSeek-V4.1-Flash-1017'),
+        'model' => env('DEEPSEEK_MODEL', 'deepseek-flash'),
     ],
 
 ];
