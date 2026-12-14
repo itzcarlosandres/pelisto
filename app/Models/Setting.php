@@ -23,6 +23,7 @@ class Setting extends Model
     protected array $encrypted = [
         'tmdb_api_key',
         'scraper_proxy_list',
+        'deepseek_api_key',
     ];
 
     public function setValueAttribute(?string $value): void

@@ -827,6 +827,13 @@ summary::-webkit-details-marker { display: none; }
 @keyframes home-telegram-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
 @keyframes home-telegram-ring { 0% { opacity: 0.75; transform: scale(1); } 75%, 100% { opacity: 0; transform: scale(1.12, 1.35); } }
 @media (max-width: 767px) { .home-telegram-fab { display: none; } }
+.media-editorial-section { margin-top: 28px; }
+.media-editorial-content { margin-top: 16px; color: rgba(226, 232, 240, 0.9); font-size: 14.5px; line-height: 1.7; }
+.media-editorial-content h3, .media-editorial-content h4 { margin: 18px 0 8px; color: #ffffff; font-size: 16px; font-weight: 700; }
+.media-editorial-content p { margin: 0 0 12px; }
+.media-editorial-content ul, .media-editorial-content ol { margin: 8px 0 14px; padding-left: 20px; display: grid; gap: 6px; }
+.media-editorial-content a { color: #7dd3fc; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; transition: color .15s ease; }
+.media-editorial-content a:hover { color: #bae6fd; }
 .detail-torrent-metadata__primary, .detail-torrent-metadata__languages, .detail-torrent-metadata__languages > span { display: flex; align-items: center; }
 .detail-torrent-metadata__primary { gap: 6px; min-width: 0; }
 .detail-torrent-metadata__primary svg { color: #bdb6ff; }

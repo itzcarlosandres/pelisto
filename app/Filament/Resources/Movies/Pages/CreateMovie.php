@@ -3,7 +3,9 @@
 namespace App\Filament\Resources\Movies\Pages;
 
 use App\Filament\Resources\Movies\MovieResource;
+use App\Jobs\EnrichMediaWithAiJob;
 use App\Models\Movie;
+use App\Services\DeepSeekService;
 use App\Services\MovieMetadataService;
 use Filament\Resources\Pages\CreateRecord;
 use Filament\Support\Enums\Width;
@@ -40,6 +42,10 @@ class CreateMovie extends CreateRecord
         $movie = parent::handleRecordCreation($data);
 
         $this->applyCastPayload($movie);
+
+        if ($movie->ai_enriched_at === null && app(DeepSeekService::class)->shouldAutoEnrich()) {
+            EnrichMediaWithAiJob::dispatch('movie', $movie->id);
+        }
 
         return $movie;
     }

@@ -88,6 +88,10 @@ class SettingsService
         $site['telegram_channel_url'] = trim((string) $this->get('telegram_channel_url', ''));
         $site['telegram_button_text'] = trim((string) $this->get('telegram_button_text', ''))
             ?: TelegramPublisherService::defaultButtonText();
+        $site['deepseek_enabled'] = (bool) ((int) $this->get('deepseek_enabled', '0'));
+        $site['deepseek_auto_seo'] = (bool) ((int) $this->get('deepseek_auto_seo', '1'));
+        $site['deepseek_model'] = trim((string) $this->get('deepseek_model', ''))
+            ?: (string) config('services.deepseek.model', 'deepseek-chat');
 
         return $site;
     }

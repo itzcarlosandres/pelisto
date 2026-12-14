@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Series\Pages;
 
 use App\Filament\Resources\Series\SeriesResource;
 use App\Models\Series;
+use App\Services\DeepSeekService;
 use App\Services\SeriesMetadataService;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
@@ -27,6 +28,31 @@ class EditSeries extends EditRecord
                 ->color('gray')
                 ->url(fn (): string => route('series.show', $this->record))
                 ->openUrlInNewTab(),
+            Action::make('enrich_ai')
+                ->label('Generar con DeepSeek')
+                ->icon('heroicon-o-sparkles')
+                ->color('info')
+                ->visible(fn (): bool => app(DeepSeekService::class)->isConfigured())
+                ->requiresConfirmation()
+                ->modalHeading('¿Generar contenido SEO con DeepSeek?')
+                ->modalDescription('Se generará una sinopsis original, texto editorial con enlaces internos y metadatos SEO.')
+                ->action(function (Series $record): void {
+                    try {
+                        app(DeepSeekService::class)->enrich($record, true);
+                        $this->refreshFormData(['synopsis', 'editorial_content', 'seo_title', 'seo_description']);
+
+                        Notification::make()
+                            ->title('Contenido generado con DeepSeek')
+                            ->success()
+                            ->send();
+                    } catch (\Throwable $e) {
+                        Notification::make()
+                            ->title('Error al generar con DeepSeek')
+                            ->body($e->getMessage())
+                            ->danger()
+                            ->send();
+                    }
+                }),
             Action::make('sync_seasons')
                 ->label('Sincronizar episodios')
                 ->icon(Heroicon::OutlinedArrowPath)

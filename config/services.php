@@ -55,4 +55,9 @@ return [
         'sandbox_url' => env('NOWPAYMENTS_SANDBOX_URL', 'https://api-sandbox.nowpayments.io/v1'),
     ],
 
+    'deepseek' => [
+        'base_url' => env('DEEPSEEK_BASE_URL', 'https://api.deepseek.com'),
+        'model' => env('DEEPSEEK_MODEL', 'deepseek-chat'),
+    ],
+
 ];

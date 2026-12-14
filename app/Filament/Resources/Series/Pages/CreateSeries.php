@@ -3,8 +3,10 @@
 namespace App\Filament\Resources\Series\Pages;
 
 use App\Filament\Resources\Series\SeriesResource;
+use App\Jobs\EnrichMediaWithAiJob;
 use App\Models\Person;
 use App\Models\Series;
+use App\Services\DeepSeekService;
 use App\Services\SeriesMetadataService;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\CreateRecord;
@@ -48,6 +50,10 @@ class CreateSeries extends CreateRecord
     {
         /** @var Series $series */
         $series = $this->record;
+
+        if ($series->ai_enriched_at === null && app(DeepSeekService::class)->shouldAutoEnrich()) {
+            EnrichMediaWithAiJob::dispatch('series', $series->id);
+        }
 
         // Sincronizar reparto y creadores si vienen en la carga útil
         if ($this->pendingCastPayload) {

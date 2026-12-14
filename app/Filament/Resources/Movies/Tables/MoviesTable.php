@@ -2,13 +2,17 @@
 
 namespace App\Filament\Resources\Movies\Tables;
 
+use App\Jobs\EnrichMediaWithAiJob;
 use App\Models\Movie;
+use App\Services\DeepSeekService;
 use Filament\Actions\Action;
+use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ForceDeleteBulkAction;
 use Filament\Actions\RestoreBulkAction;
+use Filament\Notifications\Notification;
 use Filament\Support\Enums\FontFamily;
 use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
@@ -17,6 +21,7 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 
 class MoviesTable
 {
@@ -142,6 +147,20 @@ class MoviesTable
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
+                    BulkAction::make('enrich_ai')
+                        ->label('Enriquecer con IA (DeepSeek)')
+                        ->icon('heroicon-o-sparkles')
+                        ->color('info')
+                        ->visible(fn (): bool => app(DeepSeekService::class)->isConfigured())
+                        ->requiresConfirmation()
+                        ->action(function (Collection $records): void {
+                            $records->each(fn (Movie $movie) => EnrichMediaWithAiJob::dispatch('movie', $movie->id, true));
+                            Notification::make()
+                                ->title($records->count().' películas enviadas a la cola de DeepSeek')
+                                ->success()
+                                ->send();
+                        })
+                        ->deselectRecordsAfterCompletion(),
                     DeleteBulkAction::make(),
                     ForceDeleteBulkAction::make(),
                     RestoreBulkAction::make(),

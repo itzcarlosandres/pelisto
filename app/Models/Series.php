@@ -22,6 +22,7 @@ class Series extends Model
         'original_title',
         'slug',
         'synopsis',
+        'editorial_content',
         'first_air_year',
         'end_year',
         'status',
@@ -36,6 +37,7 @@ class Series extends Model
         'number_of_episodes',
         'views_count',
         'is_featured',
+        'ai_enriched_at',
     ];
 
     protected $casts = [
@@ -49,6 +51,7 @@ class Series extends Model
         'views_count' => 'integer',
         'is_featured' => 'boolean',
         'telegram_sent_at' => 'datetime',
+        'ai_enriched_at' => 'datetime',
     ];
 
     protected static function booted(): void

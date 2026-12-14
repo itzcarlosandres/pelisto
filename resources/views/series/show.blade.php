@@ -100,6 +100,12 @@
             @empty
                 <div class="series-empty"><x-heroicon-o-rectangle-stack class="size-8" /><h3>Próximamente</h3><p>Las temporadas de esta serie todavía no están disponibles.</p></div>
             @endforelse
+            @if(! empty($series->editorial_content))
+                <div class="movie-overview media-editorial-section">
+                    <div class="section-heading"><h2>Análisis y detalles</h2></div>
+                    <div class="media-editorial-content">{!! $series->editorial_content !!}</div>
+                </div>
+            @endif
         </section>
         <aside class="series-about" aria-labelledby="about-heading" x-data="{ aboutOpen: true, castOpen: false }">
             <div class="series-about__card" :class="{ 'is-open': aboutOpen }">

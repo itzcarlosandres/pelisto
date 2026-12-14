@@ -174,6 +174,13 @@ class MovieForm
                                 ->placeholder('Sinopsis o descripción del argumento…')
                                 ->rows(4)
                                 ->columnSpanFull(),
+
+                            Textarea::make('editorial_content')
+                                ->label('Contenido editorial enriquecido (HTML / IA)')
+                                ->placeholder('Se genera automáticamente con DeepSeek (<h3>, <p>, <ul>, <li> y enlaces internos)…')
+                                ->rows(5)
+                                ->helperText('Opcional. Permite etiquetas editoriales seguras y enlaces internos del catálogo.')
+                                ->columnSpanFull(),
                         ]),
 
                     Section::make('Ficha Técnica & Calificaciones')

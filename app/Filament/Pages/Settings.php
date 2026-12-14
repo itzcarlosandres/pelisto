@@ -6,6 +6,7 @@ use App\Models\Movie;
 use App\Models\Quality;
 use App\Models\Series;
 use App\Services\BrandIconCatalog;
+use App\Services\DeepSeekService;
 use App\Services\HomeLayoutService;
 use App\Services\SettingsService;
 use App\Services\TmdbService;
@@ -113,7 +114,11 @@ class Settings extends Page
                 return;
             }
         }
-        $this->form->fill([...$settings->site(), 'tmdb_api_key' => $settings->get('tmdb_api_key', '')]);
+        $this->form->fill([
+            ...$settings->site(),
+            'tmdb_api_key' => $settings->get('tmdb_api_key', ''),
+            'deepseek_api_key' => $settings->get('deepseek_api_key', ''),
+        ]);
         $this->rememberData();
     }
 
@@ -210,6 +215,42 @@ class Settings extends Page
                         TextInput::make('tmdb_api_key')->validationMessages($this->messages())->label('API key de TMDB')->password()->revealable()->maxLength(255)->autocomplete(false),
                         Actions::make([Action::make('test')->label('Probar conexión')->icon('heroicon-o-signal')->color('gray')->action(fn () => $this->testConnection())]),
                     ]),
+                    Section::make('Inteligencia Artificial (DeepSeek)')
+                        ->description('Genera sinopsis originales, contenido editorial enriquecido con enlaces internos y metadatos SEO al crear o importar películas y series.')
+                        ->columns(2)
+                        ->schema([
+                            Toggle::make('deepseek_enabled')
+                                ->label('Generación automática con DeepSeek al crear / importar')
+                                ->helperText('Si está activo, cada película o serie nueva se enriquecerá en segundo plano.')
+                                ->default(false),
+                            Toggle::make('deepseek_auto_seo')
+                                ->label('Generar también Título y Descripción SEO')
+                                ->helperText('Rellena automáticamente seo_title y seo_description.')
+                                ->default(true),
+                            TextInput::make('deepseek_api_key')
+                                ->validationMessages($this->messages())
+                                ->label('API key de DeepSeek')
+                                ->password()
+                                ->revealable()
+                                ->maxLength(255)
+                                ->autocomplete(false)
+                                ->helperText('Se guarda cifrada en la base de datos.'),
+                            Select::make('deepseek_model')
+                                ->label('Modelo de DeepSeek')
+                                ->options([
+                                    'deepseek-chat' => 'DeepSeek Chat (V3 · rápido y económico)',
+                                    'deepseek-reasoner' => 'DeepSeek Reasoner (R1)',
+                                ])
+                                ->default('deepseek-chat')
+                                ->native(false),
+                            Actions::make([
+                                Action::make('test_deepseek')
+                                    ->label('Probar conexión DeepSeek')
+                                    ->icon('heroicon-o-sparkles')
+                                    ->color('gray')
+                                    ->action(fn () => $this->testDeepSeekConnection()),
+                            ])->columnSpanFull(),
+                        ]),
                     Section::make('Código personalizado en el encabezado (<head>)')
                         ->description('Inserta etiquetas <meta>, Google Analytics, Google Tag Manager, AdSense o scripts de verificación en la cabecera de la web pública.')
                         ->schema([
@@ -422,11 +463,32 @@ class Settings extends Page
         Notification::make()->title($result['valid'] ? 'Conexión correcta' : 'Conexión fallida')->body($result['valid'] ? 'API key válida.' : $result['message'])->status($result['valid'] ? 'success' : 'danger')->send();
     }
 
+    public function testDeepSeekConnection(): void
+    {
+        abort_unless(static::canAccess(), 403);
+        $key = trim((string) ($this->data['deepseek_api_key'] ?? ''));
+        if ($key === '') {
+            Notification::make()->title('Introduce una API key de DeepSeek')->warning()->send();
+
+            return;
+        }
+        $result = app(DeepSeekService::class)->validateApiKey($key);
+        Notification::make()
+            ->title($result['valid'] ? 'Conexión DeepSeek correcta' : 'Conexión DeepSeek fallida')
+            ->body($result['valid'] ? 'API key válida y lista para generar contenido.' : $result['message'])
+            ->status($result['valid'] ? 'success' : 'danger')
+            ->send();
+    }
+
     public function save(): void
     {
         abort_unless(static::canAccess(), 403);
         $data = $this->form->getState();
         $key = trim((string) ($data['tmdb_api_key'] ?? ''));
+        $deepseekKey = trim((string) ($data['deepseek_api_key'] ?? ''));
+        $deepseekEnabled = ! empty($data['deepseek_enabled']) ? '1' : '0';
+        $deepseekAutoSeo = ! empty($data['deepseek_auto_seo']) ? '1' : '0';
+        $deepseekModel = trim((string) ($data['deepseek_model'] ?? 'deepseek-chat')) ?: 'deepseek-chat';
         $site = array_intersect_key($data, config('site'));
         $site['home_sections'] = array_values($site['home_sections'] ?? []);
         $hasDiscoverySection = false;
@@ -450,7 +512,14 @@ class Settings extends Page
         unset($section);
         $site['slider_items'] = array_values($site['slider_items'] ?? []);
         try {
-            app(SettingsService::class)->setMany(['site' => json_encode($site, JSON_THROW_ON_ERROR), 'tmdb_api_key' => $key === '' ? null : $key]);
+            app(SettingsService::class)->setMany([
+                'site' => json_encode($site, JSON_THROW_ON_ERROR),
+                'tmdb_api_key' => $key === '' ? null : $key,
+                'deepseek_api_key' => $deepseekKey === '' ? null : $deepseekKey,
+                'deepseek_enabled' => $deepseekEnabled,
+                'deepseek_auto_seo' => $deepseekAutoSeo,
+                'deepseek_model' => $deepseekModel,
+            ]);
         } catch (\Throwable $exception) {
             report($exception);
             Notification::make()->title('No se pudo guardar')->body('No se aplicaron los cambios. Tus datos se conservan; vuelve a intentarlo.')->danger()->send();

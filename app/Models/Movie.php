@@ -14,10 +14,10 @@ class Movie extends Model
 
     protected $fillable = [
         'seo_title', 'seo_description', 'seo_image',
-        'title', 'original_title', 'slug', 'synopsis', 'release_year',
+        'title', 'original_title', 'slug', 'synopsis', 'editorial_content', 'release_year',
         'duration_minutes', 'tmdb_id', 'imdb_id', 'poster_path', 'backdrop_path',
         'trailer_youtube_id', 'rating_tmdb', 'imdb_rating', 'views_count', 'is_featured', 'status',
-        'franchise_id',
+        'franchise_id', 'ai_enriched_at',
     ];
 
     protected $casts = [
@@ -30,6 +30,7 @@ class Movie extends Model
         'views_count' => 'integer',
         'is_featured' => 'boolean',
         'telegram_sent_at' => 'datetime',
+        'ai_enriched_at' => 'datetime',
     ];
 
     protected static function booted(): void

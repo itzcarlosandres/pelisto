@@ -2,12 +2,14 @@
 
 namespace App\Services\Scraper;
 
+use App\Jobs\EnrichMediaWithAiJob;
 use App\Models\Episode;
 use App\Models\Movie;
 use App\Models\Quality;
 use App\Models\Season;
 use App\Models\Series;
 use App\Models\Torrent;
+use App\Services\DeepSeekService;
 use App\Services\ImageService;
 use App\Services\MediaNormalizer;
 use App\Services\MovieMetadataService;
@@ -174,6 +176,10 @@ class MejortorrentImporter
                     ]
                 );
             }
+        }
+
+        if ($movie->ai_enriched_at === null && app(DeepSeekService::class)->shouldAutoEnrich()) {
+            EnrichMediaWithAiJob::dispatch('movie', $movie->id);
         }
 
         return $movie;
@@ -354,6 +360,10 @@ class MejortorrentImporter
         $series->number_of_seasons = count($seasonsFound) ?: 1;
         $series->number_of_episodes = Episode::where('series_id', $series->id)->count();
         $series->save();
+
+        if ($series->ai_enriched_at === null && app(DeepSeekService::class)->shouldAutoEnrich()) {
+            EnrichMediaWithAiJob::dispatch('series', $series->id);
+        }
 
         return $series;
     }

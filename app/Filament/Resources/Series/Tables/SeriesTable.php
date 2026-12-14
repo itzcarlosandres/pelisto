@@ -2,18 +2,23 @@
 
 namespace App\Filament\Resources\Series\Tables;
 
+use App\Jobs\EnrichMediaWithAiJob;
 use App\Models\Series;
+use App\Services\DeepSeekService;
+use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ForceDeleteBulkAction;
 use Filament\Actions\RestoreBulkAction;
+use Filament\Notifications\Notification;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
+use Illuminate\Support\Collection;
 
 class SeriesTable
 {
@@ -104,6 +109,20 @@ class SeriesTable
             ])
             ->bulkActions([
                 BulkActionGroup::make([
+                    BulkAction::make('enrich_ai')
+                        ->label('Enriquecer con IA (DeepSeek)')
+                        ->icon('heroicon-o-sparkles')
+                        ->color('info')
+                        ->visible(fn (): bool => app(DeepSeekService::class)->isConfigured())
+                        ->requiresConfirmation()
+                        ->action(function (Collection $records): void {
+                            $records->each(fn (Series $series) => EnrichMediaWithAiJob::dispatch('series', $series->id, true));
+                            Notification::make()
+                                ->title($records->count().' series enviadas a la cola de DeepSeek')
+                                ->success()
+                                ->send();
+                        })
+                        ->deselectRecordsAfterCompletion(),
                     DeleteBulkAction::make(),
                     RestoreBulkAction::make(),
                     ForceDeleteBulkAction::make(),
