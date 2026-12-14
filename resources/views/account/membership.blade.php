@@ -77,33 +77,21 @@
     @endif
 </section>
 
-@if(! empty($nowpaymentsEnabled))
-<section class="membership-purchase" aria-labelledby="membership-nowpayments-title">
-    <h2 id="membership-nowpayments-title">Pago automático con criptomonedas (NOWPayments)</h2>
-    <p>Paga con USDT, BTC u otras criptomonedas y tu membresía se activará automáticamente al confirmarse el pago.</p>
-    <form class="account-form" method="POST" action="{{ route('account.membership.nowpayments') }}">
-        @csrf
-        <div class="membership-redeem__row">
-            <div style="flex:1;min-width:220px">
-                <label for="nowpayments-plan">Plan</label>
-                <select id="nowpayments-plan" name="plan" required>
-                    @foreach(config('membership.plans', []) as $key => $plan)
-                        <option value="{{ $key }}" @selected(old('plan') === $key)>{{ $plan['label'] }} · {{ config('membership.currency_symbol', '$') }}{{ number_format($plan['price'], 2) }}</option>
-                    @endforeach
-                </select>
-                @include('account.error', ['field' => 'plan'])
-            </div>
-            <button class="series-button series-button--primary" type="submit">Pagar con NOWPayments</button>
-        </div>
-    </form>
-</section>
-@endif
+@php
+    $manualMethods = config('membership.payment_methods', []);
+    $defaultMethod = old('method', ! empty($nowpaymentsEnabled) ? 'nowpayments' : array_key_first($manualMethods));
+@endphp
 
-@if(count(config('membership.payment_methods', [])) > 0)
+@if(! empty($nowpaymentsEnabled) || count($manualMethods) > 0)
 <section class="membership-purchase" aria-labelledby="membership-purchase-title">
-    <h2 id="membership-purchase-title">{{ ! empty($nowpaymentsEnabled) ? 'Pago manual alternativo' : 'Adquirir membresía' }}</h2>
-    <p>Elige un plan y un método de pago. El pago se hace por fuera y el equipo confirma tu solicitud antes de activarla.</p>
-    <form class="account-form" method="POST" action="{{ route('account.membership.payment.store') }}" enctype="multipart/form-data" x-data="{ method: @js(old('method', array_key_first(config('membership.payment_methods')))) }">
+    <h2 id="membership-purchase-title">Adquirir membresía</h2>
+    <p>Elige un plan y el método de pago que prefieras.</p>
+    <form class="account-form"
+          method="POST"
+          action="{{ $defaultMethod === 'nowpayments' ? route('account.membership.nowpayments') : route('account.membership.payment.store') }}"
+          :action="method === 'nowpayments' ? '{{ route('account.membership.nowpayments') }}' : '{{ route('account.membership.payment.store') }}'"
+          enctype="multipart/form-data"
+          x-data="{ method: @js($defaultMethod) }">
         @csrf
         <div class="account-form__pair">
             <div>
@@ -118,30 +106,46 @@
             <div>
                 <label for="membership-method">Método de pago</label>
                 <select id="membership-method" name="method" x-model="method" required>
-                    @foreach(config('membership.payment_methods', []) as $key => $method)
+                    @if(! empty($nowpaymentsEnabled))
+                        <option value="nowpayments">NOWPayments (Cripto · activación automática)</option>
+                    @endif
+                    @foreach($manualMethods as $key => $method)
                         <option value="{{ $key }}">{{ $method['label'] }}</option>
                     @endforeach
                 </select>
                 @include('account.error', ['field' => 'method'])
             </div>
         </div>
-        @foreach(config('membership.payment_methods', []) as $key => $method)
-            <p class="account-hint" x-show="method === '{{ $key }}'" @if(! $loop->first) x-cloak @endif>{{ $method['instructions'] }}</p>
+
+        @if(! empty($nowpaymentsEnabled))
+            <p class="account-hint" x-show="method === 'nowpayments'" @if($defaultMethod !== 'nowpayments') x-cloak @endif>
+                Paga con USDT, BTC u otras criptomonedas en NOWPayments. Tu membresía se activará automáticamente al confirmarse el pago.
+            </p>
+        @endif
+
+        @foreach($manualMethods as $key => $method)
+            <p class="account-hint" x-show="method === '{{ $key }}'" @if($defaultMethod !== $key) x-cloak @endif>{{ $method['instructions'] }}</p>
         @endforeach
 
-        <label for="membership-reference">Referencia del pago <span class="account-hint">(opcional)</span></label>
-        <input id="membership-reference" name="reference" value="{{ old('reference') }}" maxlength="120" placeholder="ID de transacción, número de comprobante…">
-        @include('account.error', ['field' => 'reference'])
+        <div x-show="method !== 'nowpayments'" @if($defaultMethod === 'nowpayments') x-cloak @endif>
+            <label for="membership-reference">Referencia del pago <span class="account-hint">(opcional)</span></label>
+            <input id="membership-reference" name="reference" value="{{ old('reference') }}" maxlength="120" placeholder="ID de transacción, número de comprobante…" :disabled="method === 'nowpayments'">
+            @include('account.error', ['field' => 'reference'])
 
-        <label for="membership-proof">Comprobante <span class="account-hint">(opcional, JPG/PNG/WebP/PDF, máx. 5 MB)</span></label>
-        <input id="membership-proof" name="proof" type="file" accept=".jpg,.jpeg,.png,.webp,.pdf">
-        @include('account.error', ['field' => 'proof'])
+            <label for="membership-proof">Comprobante <span class="account-hint">(opcional, JPG/PNG/WebP/PDF, máx. 5 MB)</span></label>
+            <input id="membership-proof" name="proof" type="file" accept=".jpg,.jpeg,.png,.webp,.pdf" :disabled="method === 'nowpayments'">
+            @include('account.error', ['field' => 'proof'])
 
-        <label for="membership-note">Nota para el equipo <span class="account-hint">(opcional)</span></label>
-        <textarea id="membership-note" name="note" rows="3" maxlength="500">{{ old('note') }}</textarea>
-        @include('account.error', ['field' => 'note'])
+            <label for="membership-note">Nota para el equipo <span class="account-hint">(opcional)</span></label>
+            <textarea id="membership-note" name="note" rows="3" maxlength="500" :disabled="method === 'nowpayments'">{{ old('note') }}</textarea>
+            @include('account.error', ['field' => 'note'])
+        </div>
 
-        <div><button class="series-button series-button--primary" type="submit">Enviar solicitud de pago</button></div>
+        <div style="display:flex;justify-content:center;padding-top:4px;">
+            <button class="series-button series-button--primary" type="submit" x-text="method === 'nowpayments' ? 'Pagar con NOWPayments' : 'Enviar solicitud de pago'">
+                {{ $defaultMethod === 'nowpayments' ? 'Pagar con NOWPayments' : 'Enviar solicitud de pago' }}
+            </button>
+        </div>
     </form>
 </section>
 @endif
