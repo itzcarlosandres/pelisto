@@ -729,16 +729,19 @@ class MovieForm
                                 ->fullWidth()
                                 ->required(),
 
-                            Toggle::make('is_featured')
-                                ->label('Destacada en portada')
-                                ->helperText('Aparecerá en el carrusel principal.'),
+                            Grid::make(['default' => 1, 'sm' => 2])
+                                ->schema([
+                                    Toggle::make('is_featured')
+                                        ->label('Destacada en portada')
+                                        ->helperText('En carrusel principal.'),
 
-                            TextInput::make('views_count')
-                                ->label('Visualizaciones')
-                                ->prefixIcon(Heroicon::OutlinedEye)
-                                ->numeric()
-                                ->default(0)
-                                ->minValue(0),
+                                    TextInput::make('views_count')
+                                        ->label('Visualizaciones')
+                                        ->prefixIcon(Heroicon::OutlinedEye)
+                                        ->numeric()
+                                        ->default(0)
+                                        ->minValue(0),
+                                ]),
                         ]),
 
                     Section::make('Imágenes y Carátulas')
@@ -842,7 +845,7 @@ class MovieForm
                                     $posterHtml = '';
                                     if ($posterUrl) {
                                         $posterHtml = '
-                                            <div style="width:78px;height:117px;flex-shrink:0;overflow:hidden;border-radius:8px;border:1px solid rgba(255,255,255,0.12);background:#09090b;">
+                                            <div style="width:84px;height:126px;overflow:hidden;border-radius:8px;border:1px solid rgba(255,255,255,0.12);background:#09090b;">
                                                 <img src="'.e($posterUrl).'" alt="'.e($title).'" style="width:100%;height:100%;object-fit:cover;display:block;" />
                                             </div>
                                         ';
@@ -899,10 +902,12 @@ class MovieForm
                                         ';
                                     }
 
+                                    $gridCols = $posterHtml ? '84px minmax(0,1fr)' : 'minmax(0,1fr)';
+
                                     return new HtmlString('
-                                        <div class="movie-summary-card" style="display:flex;flex-direction:row;align-items:flex-start;gap:14px;">
+                                        <div style="display:grid;grid-template-columns:'.$gridCols.';gap:14px;align-items:start;">
                                             '.$posterHtml.'
-                                            <div style="min-width:0;flex:1 1 0%;">
+                                            <div style="min-width:0;">
                                                 '.$headerHtml.'
                                                 '.$badgesSection.'
                                             </div>
