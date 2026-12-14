@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\CheckMaintenanceMode;
 use App\Http\Middleware\EnsureMembershipBenefit;
 use App\Http\Middleware\EnsureNotInstalled;
 use App\Http\Middleware\EnsureUserIsAdmin;
@@ -21,6 +22,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->trustProxies(at: '*');
         $middleware->prepend(InstallerSession::class);
         $middleware->append(SecurityHeaders::class);
+        $middleware->web(append: [CheckMaintenanceMode::class]);
         $middleware->alias([
             'admin' => EnsureUserIsAdmin::class,
             'membership' => EnsureMembershipBenefit::class,

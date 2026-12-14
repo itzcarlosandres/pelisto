@@ -80,6 +80,12 @@ class CatalogController extends Controller
                 'logo_alt' => $site['logo_alt'] ?? ($site['name'] ?? 'PelisMaratón'),
                 'favicon_url' => ! empty($site['favicon']) ? asset('storage/'.$site['favicon']) : null,
             ],
+            'maintenance' => [
+                'enabled' => (bool) ($site['maintenance_enabled'] ?? false),
+                'title' => (string) ($site['maintenance_title'] ?? 'Estamos mejorando la plataforma'),
+                'message' => (string) ($site['maintenance_message'] ?? 'Realizamos tareas de mantenimiento para ofrecerte un catálogo más rápido y estable.'),
+                'eta' => trim((string) ($site['maintenance_eta'] ?? '')),
+            ],
         ]);
     }
 

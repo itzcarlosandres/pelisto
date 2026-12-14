@@ -58,6 +58,10 @@ return [
     'theme_text_color' => '#f3f4f8',
     'admin_primary_color' => '#6366f1',
     'custom_head_code' => '',
+    'maintenance_enabled' => false,
+    'maintenance_title' => 'Estamos mejorando la plataforma',
+    'maintenance_message' => 'Realizamos tareas de mantenimiento para ofrecerte un catálogo más rápido y estable. Volveremos en unos minutos.',
+    'maintenance_eta' => '',
     'home_sections' => [
         $section('latest_movies', 'Lo último en películas', 14),
         $section('latest_series', 'Una historia, muchos capítulos'),

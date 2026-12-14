@@ -108,7 +108,7 @@ class Settings extends Page
         $requestedTab = request()->query('tab');
         if (is_string($requestedTab) && str_contains($requestedTab, '::')) {
             $tab = Str::before($requestedTab, '::');
-            if (in_array($tab, ['identidad', 'seo', 'inicio', 'bienvenida', 'slider', 'peliculas', 'series', 'integraciones', 'descargas'], true)) {
+            if (in_array($tab, ['identidad', 'seo', 'inicio', 'bienvenida', 'slider', 'peliculas', 'series', 'integraciones', 'descargas', 'mantenimiento'], true)) {
                 $this->redirectRoute('filament.admin.pages.settings', ['tab' => $tab]);
 
                 return;
@@ -277,6 +277,33 @@ class Settings extends Page
                         Toggle::make('downloads_show_verified')->label('Estado de verificación'),
                         Toggle::make('downloads_allow_reports')->label('Permitir reportar enlaces')->helperText('Los reportes llegan a Moderación → Reports.'),
                     ]),
+                ]),
+                Tab::make('Mantenimiento')->key('mantenimiento', isInheritable: false)->icon('heroicon-o-wrench-screwdriver')->schema([
+                    Section::make('Modo mantenimiento')
+                        ->description('Activa una pantalla moderna de mantenimiento en la web pública y en el launcher. Los administradores siguen accediendo con normalidad.')
+                        ->columns(2)
+                        ->schema([
+                            Toggle::make('maintenance_enabled')
+                                ->label('Activar modo mantenimiento')
+                                ->helperText('Bloquea temporalmente el catálogo público con estado HTTP 503.')
+                                ->columnSpanFull(),
+                            TextInput::make('maintenance_title')
+                                ->label('Título principal')
+                                ->required()
+                                ->maxLength(120)
+                                ->validationMessages($this->messages()),
+                            TextInput::make('maintenance_eta')
+                                ->label('Tiempo estimado (opcional)')
+                                ->placeholder('Ej. Volvemos en ~15 minutos')
+                                ->maxLength(100)
+                                ->validationMessages($this->messages()),
+                            Textarea::make('maintenance_message')
+                                ->label('Mensaje para los visitantes')
+                                ->rows(3)
+                                ->maxLength(600)
+                                ->validationMessages($this->messages())
+                                ->columnSpanFull(),
+                        ]),
                 ]),
             ]),
         ])->statePath('data');
