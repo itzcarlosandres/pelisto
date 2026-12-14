@@ -10,6 +10,7 @@ use App\Models\Quality;
 use App\Models\Series;
 use App\Models\Torrent;
 use App\Services\CardTorrentMetadataService;
+use App\Services\SettingsService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -17,10 +18,13 @@ class CatalogController extends Controller
 {
     public function __construct(
         protected CardTorrentMetadataService $cardMetadata,
+        protected SettingsService $settings,
     ) {}
 
     public function home(): JsonResponse
     {
+        $site = $this->settings->site();
+        $logoPath = $site['logo_dark'] ?: $site['logo_light'];
         $languages = Language::query()->get()->keyBy('code');
         $priorities = Quality::query()->pluck('sort_order', 'name')->all();
 
@@ -67,6 +71,14 @@ class CatalogController extends Controller
             'counts' => [
                 'movies' => Movie::published()->count(),
                 'series' => Series::published()->count(),
+            ],
+            'brand' => [
+                'name' => $site['name'] ?? 'PelisMaratón',
+                'brand_mode' => $site['brand_mode'] ?? 'text',
+                'brand_text' => $site['brand_text'] ?? 'PelisMaratón',
+                'logo_url' => filled($logoPath) ? asset('storage/'.$logoPath) : null,
+                'logo_alt' => $site['logo_alt'] ?? ($site['name'] ?? 'PelisMaratón'),
+                'favicon_url' => ! empty($site['favicon']) ? asset('storage/'.$site['favicon']) : null,
             ],
         ]);
     }
