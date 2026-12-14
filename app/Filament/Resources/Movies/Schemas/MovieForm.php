@@ -42,13 +42,14 @@ class MovieForm
         return $schema
             ->columns(['default' => 1, 'lg' => 3])
             ->components([
-                SeoFields::section(),
                 // Columna principal (2/3 del ancho en pantallas grandes)
                 Group::make([
                     Section::make('Autocompletado Inteligente')
                         ->description('Escribe el título para importar automáticamente datos, carátula, géneros y reparto desde TMDb o IMDb.')
                         ->icon(Heroicon::OutlinedSparkles)
                         ->compact()
+                        ->collapsible()
+                        ->collapsed(fn (?Movie $record): bool => (bool) $record?->exists)
                         ->extraAttributes(['class' => 'movie-form-section movie-form-search'])
                         ->schema([
                             Select::make('search_reference')
@@ -226,6 +227,32 @@ class MovieForm
                                 ->maxLength(20)
                                 ->helperText('Solo el ID del vídeo (ej. cdx31ak4KbQ).')
                                 ->columnSpanFull(),
+                        ]),
+
+                    Section::make('Imágenes y Carátulas')
+                        ->description('Sube el póster o fondo manualmente si no se importó desde TMDb.')
+                        ->icon(Heroicon::OutlinedPhoto)
+                        ->compact()
+                        ->extraAttributes(['class' => 'movie-form-section'])
+                        ->schema([
+                            Grid::make(['default' => 1, 'md' => 2])
+                                ->schema([
+                                    FileUpload::make('poster_path')
+                                        ->label('Póster vertical (2:3)')
+                                        ->disk('public')
+                                        ->directory('movies')
+                                        ->image()
+                                        ->imageEditor()
+                                        ->maxSize(5120),
+
+                                    FileUpload::make('backdrop_path')
+                                        ->label('Fondo horizontal (Backdrop)')
+                                        ->disk('public')
+                                        ->directory('movies')
+                                        ->image()
+                                        ->imageEditor()
+                                        ->maxSize(5120),
+                                ]),
                         ]),
 
                     // Sección Multienlace de Torrents (solo en creación; en edición se gestiona desde la pestaña inferior Torrents)
@@ -665,29 +692,6 @@ class MovieForm
                                 ->minValue(0),
                         ]),
 
-                    Section::make('Imágenes y Carátulas')
-                        ->description('Sube el póster o fondo manualmente si no se importó desde TMDb.')
-                        ->icon(Heroicon::OutlinedPhoto)
-                        ->compact()
-                        ->extraAttributes(['class' => 'movie-form-section'])
-                        ->schema([
-                            FileUpload::make('poster_path')
-                                ->label('Póster vertical (2:3)')
-                                ->disk('public')
-                                ->directory('movies')
-                                ->image()
-                                ->imageEditor()
-                                ->maxSize(5120),
-
-                            FileUpload::make('backdrop_path')
-                                ->label('Fondo horizontal (Backdrop)')
-                                ->disk('public')
-                                ->directory('movies')
-                                ->image()
-                                ->imageEditor()
-                                ->maxSize(5120),
-                        ]),
-
                     Section::make('Ficha y Vista Previa')
                         ->description('Resumen en vivo con badges automáticos de calidad, peso e idioma.')
                         ->icon(Heroicon::OutlinedEye)
@@ -761,15 +765,19 @@ class MovieForm
                                     $posterHtml = '';
                                     if ($posterUrl) {
                                         $posterHtml = '
-                                            <div class="relative overflow-hidden rounded-xl border border-gray-200/80 dark:border-gray-800 bg-gray-950 shadow-sm mb-3">
+                                            <div class="w-20 shrink-0 overflow-hidden rounded-lg border border-gray-200/80 dark:border-gray-800 bg-gray-950 shadow-sm">
                                                 <img src="'.e($posterUrl).'" alt="'.e($title).'" class="w-full aspect-[2/3] object-cover" />
-                                                <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-gray-950/95 via-gray-950/60 to-transparent p-3.5 text-white">
-                                                    <p class="text-sm font-semibold truncate leading-tight">'.e($title).'</p>
-                                                    <p class="text-[11px] text-gray-300 font-medium mt-0.5">'.e(implode(' · ', array_filter([$year, $duration ? $duration.' min' : null]))).'</p>
-                                                </div>
                                             </div>
                                         ';
                                     }
+
+                                    $metaLine = implode(' · ', array_filter([$year, $duration ? $duration.' min' : null]));
+                                    $headerHtml = '
+                                        <div class="min-w-0 flex-1">
+                                            <p class="text-sm font-semibold text-gray-900 dark:text-white truncate leading-snug">'.e($title).'</p>
+                                            '.($metaLine ? '<p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">'.e($metaLine).'</p>' : '').'
+                                        </div>
+                                    ';
 
                                     // Generar badges de calidad
                                     $qualityBadgesHtml = '';
@@ -818,8 +826,11 @@ class MovieForm
                                     }
 
                                     return new HtmlString('
-                                        <div class="movie-summary-card">
-                                            '.$posterHtml.'
+                                        <div class="movie-summary-card space-y-3">
+                                            <div class="flex items-start gap-3.5">
+                                                '.$posterHtml.'
+                                                '.$headerHtml.'
+                                            </div>
                                             '.$badgesSection.'
                                         </div>
                                     ');
@@ -924,6 +935,8 @@ class MovieForm
                                 ]),
                         ]),
                 ])->columnSpan(['default' => 1, 'lg' => 1]),
+
+                SeoFields::section(),
             ]);
     }
 
