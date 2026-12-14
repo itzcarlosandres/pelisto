@@ -842,17 +842,17 @@ class MovieForm
                                     $posterHtml = '';
                                     if ($posterUrl) {
                                         $posterHtml = '
-                                            <div class="w-14 shrink-0 overflow-hidden rounded-md border border-gray-200/80 dark:border-gray-800 bg-gray-950 shadow-sm">
-                                                <img src="'.e($posterUrl).'" alt="'.e($title).'" class="w-full aspect-[2/3] object-cover" />
+                                            <div style="width:56px;height:84px;flex-shrink:0;overflow:hidden;border-radius:8px;border:1px solid rgba(255,255,255,0.1);background:#09090b;">
+                                                <img src="'.e($posterUrl).'" alt="'.e($title).'" style="width:100%;height:100%;object-fit:cover;display:block;" />
                                             </div>
                                         ';
                                     }
 
                                     $metaLine = implode(' · ', array_filter([$year, $duration ? $duration.' min' : null]));
                                     $headerHtml = '
-                                        <div class="min-w-0 flex-1">
-                                            <p class="text-sm font-semibold text-gray-900 dark:text-white truncate leading-snug">'.e($title).'</p>
-                                            '.($metaLine ? '<p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">'.e($metaLine).'</p>' : '').'
+                                        <div style="min-width:0;">
+                                            <p style="margin:0;font-size:13.5px;font-weight:600;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">'.e($title).'</p>
+                                            '.($metaLine ? '<p style="margin:2px 0 0;font-size:11.5px;opacity:0.65;">'.e($metaLine).'</p>' : '').'
                                         </div>
                                     ';
 
@@ -893,16 +893,16 @@ class MovieForm
                                     $badgesSection = '';
                                     if ($qualityBadgesHtml || $sizeBadgesHtml || $langBadgesHtml || $genreBadgesHtml) {
                                         $badgesSection = '
-                                            <div class="flex flex-wrap items-center gap-1.5 pt-1.5">
+                                            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px;">
                                                 '.$qualityBadgesHtml.$sizeBadgesHtml.$langBadgesHtml.$genreBadgesHtml.'
                                             </div>
                                         ';
                                     }
 
                                     return new HtmlString('
-                                        <div class="movie-summary-card flex items-start gap-3">
+                                        <div class="movie-summary-card" style="display:flex;align-items:flex-start;gap:12px;">
                                             '.$posterHtml.'
-                                            <div class="min-w-0 flex-1">
+                                            <div style="min-width:0;flex:1 1 0%;">
                                                 '.$headerHtml.'
                                                 '.$badgesSection.'
                                             </div>
