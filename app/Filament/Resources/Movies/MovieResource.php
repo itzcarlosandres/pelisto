@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Movies;
 use App\Filament\Resources\Movies\Pages\CreateMovie;
 use App\Filament\Resources\Movies\Pages\EditMovie;
 use App\Filament\Resources\Movies\Pages\ListMovies;
+use App\Filament\Resources\Movies\RelationManagers\TorrentsRelationManager;
 use App\Filament\Resources\Movies\Schemas\MovieForm;
 use App\Filament\Resources\Movies\Tables\MoviesTable;
 use App\Models\Movie;
@@ -45,7 +46,9 @@ class MovieResource extends Resource
 
     public static function getRelations(): array
     {
-        return [];
+        return [
+            TorrentsRelationManager::class,
+        ];
     }
 
     public static function getPages(): array

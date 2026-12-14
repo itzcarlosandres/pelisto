@@ -5,7 +5,6 @@ namespace App\Filament\Resources\Movies\Schemas;
 use App\Filament\Resources\Movies\MovieResource;
 use App\Filament\Resources\Movies\Pages\EditMovie;
 use App\Filament\Resources\Movies\RelationManagers\PeopleRelationManager;
-use App\Filament\Resources\Movies\RelationManagers\TorrentsRelationManager;
 use App\Filament\SeoFields;
 use App\Models\Franchise;
 use App\Models\Genre;
@@ -694,13 +693,6 @@ class MovieForm
                                 ])
                                 ->columnSpanFull(),
                         ]),
-
-                    Livewire::make(TorrentsRelationManager::class, fn (Movie $record): array => [
-                        'ownerRecord' => $record,
-                        'pageClass' => EditMovie::class,
-                    ])
-                        ->key('movie-torrents-relation-manager')
-                        ->visible(fn (?Movie $record): bool => (bool) $record?->exists),
                 ])->columnSpan(['default' => 1, 'lg' => 2]),
 
                 // Columna lateral (1/3 del ancho en pantallas grandes)
