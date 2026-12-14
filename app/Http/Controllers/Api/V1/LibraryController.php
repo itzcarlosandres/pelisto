@@ -77,7 +77,26 @@ class LibraryController extends Controller
             ->contentRequests()
             ->latest()
             ->limit(25)
-            ->get(['id', 'title', 'type', 'year', 'poster_path', 'status', 'created_at']);
+            ->get(['id', 'title', 'type', 'year', 'tmdb_id', 'poster_path', 'note', 'status', 'available_id', 'created_at'])
+            ->map(function (ContentRequest $item): array {
+                $availableSlug = null;
+                if ($item->status === 'available' && $item->available_id) {
+                    $availableSlug = MediaCatalog::query($item->type)->whereKey($item->available_id)->value('slug');
+                }
+
+                return [
+                    'id' => $item->id,
+                    'title' => $item->title,
+                    'type' => $item->type,
+                    'year' => $item->year,
+                    'tmdb_id' => $item->tmdb_id,
+                    'poster_path' => $item->poster_path,
+                    'note' => $item->note,
+                    'status' => $item->status,
+                    'available_slug' => $availableSlug,
+                    'created_at' => $item->created_at?->toIso8601String(),
+                ];
+            });
 
         return response()->json(['items' => $requests]);
     }
@@ -99,19 +118,31 @@ class LibraryController extends Controller
                 ->get()
                 ->keyBy('tmdb_id');
 
-            $items = collect($results)->take(12)->map(function (array $item) use ($published, $data): array {
+            $activeRequests = $request->user()
+                ->contentRequests()
+                ->where('type', $data['type'])
+                ->whereIn('status', ['pending', 'reviewing'])
+                ->get(['tmdb_id', 'title', 'status'])
+                ->keyBy(fn (ContentRequest $req): string => $req->tmdb_id ? 'tmdb:'.$req->tmdb_id : 'title:'.strtolower(trim($req->title)));
+
+            $items = collect($results)->take(12)->map(function (array $item) use ($published, $activeRequests, $data): array {
                 $media = $published->get($item['id']);
+                $title = (string) ($item['title'] ?? $item['name'] ?? '');
+                $existingRequest = $activeRequests->get('tmdb:'.$item['id'])
+                    ?? $activeRequests->get('title:'.strtolower(trim($title)));
 
                 return [
                     'tmdb_id' => $item['id'],
                     'type' => $data['type'],
-                    'title' => $item['title'] ?? $item['name'] ?? '',
+                    'title' => $title,
                     'year' => substr($item['release_date'] ?? $item['first_air_date'] ?? '', 0, 4) ?: null,
                     'poster_path' => $item['poster_path'] ?? null,
                     'poster_url' => ! empty($item['poster_path'])
                         ? rtrim((string) config('services.tmdb.image_base_url'), '/').'/w342'.$item['poster_path']
                         : null,
                     'available_slug' => $media?->slug,
+                    'already_requested' => $existingRequest !== null,
+                    'request_status' => $existingRequest?->status,
                 ];
             })->values();
 

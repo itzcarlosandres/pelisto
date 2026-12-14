@@ -4,12 +4,14 @@ namespace App\Filament\Resources\ContentRequests\Schemas;
 
 use App\Models\ContentRequest;
 use App\Services\MediaCatalog;
+use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Text;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
+use Illuminate\Support\HtmlString;
 
 class ContentRequestForm
 {
@@ -18,7 +20,13 @@ class ContentRequestForm
         return $schema
             ->components([
                 Section::make('Solicitud')->schema([
-                    Text::make(fn (ContentRequest $record): string => $record->title.' · '.($record->year ?: 'Sin año').' · '.($record->type === 'movie' ? 'Película' : 'Serie')),
+                    Placeholder::make('poster_preview')
+                        ->hiddenLabel()
+                        ->visible(fn (ContentRequest $record): bool => filled($record->poster_path))
+                        ->content(fn (ContentRequest $record): HtmlString => new HtmlString(
+                            '<img src="https://image.tmdb.org/t/p/w185'.e($record->poster_path).'" alt="'.e($record->title).'" style="width:92px;border-radius:8px;" />'
+                        )),
+                    Text::make(fn (ContentRequest $record): string => $record->title.' · '.($record->year ?: 'Sin año').' · '.($record->type === 'movie' ? 'Película' : 'Serie').($record->tmdb_id ? ' · TMDb #'.$record->tmdb_id : '')),
                     Text::make(fn (ContentRequest $record): string => 'Solicitado por '.$record->user->name.' ('.$record->user->email.')'),
                     Text::make(fn (ContentRequest $record): string => $record->note ?: 'Sin nota adicional.'),
                 ])->columnSpanFull(),
