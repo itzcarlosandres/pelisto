@@ -28,6 +28,7 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
         Route::delete('/account/library/{type}/{mediaId}', [LibraryController::class, 'destroy'])->name('library.destroy');
 
         Route::get('/account/requests', [LibraryController::class, 'requests'])->name('requests.index');
+        Route::get('/account/requests/search', [LibraryController::class, 'searchRequests'])->name('requests.search');
         Route::post('/account/requests', [LibraryController::class, 'storeRequest'])->name('requests.store');
     });
 });
