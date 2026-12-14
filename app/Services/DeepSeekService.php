@@ -178,8 +178,8 @@ class DeepSeekService
             'REGLAS ESTRICTAS:',
             '1. Usa SOLO los datos reales proporcionados en el JSON de entrada. No inventes actores, directores, años ni premios.',
             '2. Devuelve ÚNICAMENTE un objeto JSON válido con estas 4 claves: "synopsis", "editorial_html", "seo_title", "seo_description".',
-            '3. "synopsis": 1 o 2 párrafos en texto plano (120-200 palabras), sin spoilers ni HTML.',
-            '4. "editorial_html": contenido HTML enriquecido (220-350 palabras) usando SOLO las etiquetas <h3>, <p>, <ul>, <li>, <strong>, <em> y <a href="...">. Incluye secciones como "¿Por qué verla?" y "Ambientación y estilo", y enlaza de forma natural a 1-3 URLs internas proporcionadas en "generos" o "catalogo_url" (nunca enlaces externos).',
+            '3. "synopsis": 1 solo párrafo corto y directo (50-80 palabras, máximo 3 líneas), en texto plano, sin spoilers ni HTML.',
+            '4. "editorial_html": texto breve y concreto (100-140 palabras máximo) usando SOLO <h3>, <p>, <ul>, <li>, <strong>, <em> y <a href="...">. Incluye un <h3> corto ("¿Por qué verla?"), 1 párrafo breve y 3 viñetas cortas con 1-2 enlaces internos naturales a las URLs de "generos" o "catalogo_url" (nunca enlaces externos).',
             '5. "seo_title": máximo 60 caracteres, claro y atractivo para Google.',
             '6. "seo_description": máximo 155 caracteres, invita al clic sin relleno artificial.',
         ]);
