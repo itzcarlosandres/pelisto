@@ -13,6 +13,9 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
     Route::get('/catalog', [CatalogController::class, 'index'])->name('catalog');
     Route::get('/movies/{slug}', [CatalogController::class, 'movie'])->name('movies.show');
     Route::get('/series/{slug}', [CatalogController::class, 'series'])->name('series.show');
+    Route::get('/torrents/{torrent}/file', [DownloadController::class, 'file'])
+        ->middleware('signed')
+        ->name('torrents.file');
 
     Route::middleware('auth:sanctum')->group(function (): void {
         Route::get('/auth/me', [AuthController::class, 'me'])->name('auth.me');
