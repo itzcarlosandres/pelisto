@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
-#[Fillable(['name', 'email', 'avatar_path', 'password', 'is_admin', 'personalized_recommendations', 'membership_tier', 'membership_expires_at', 'free_downloads_used'])]
+#[Fillable(['name', 'email', 'avatar_path', 'password', 'is_admin', 'personalized_recommendations', 'membership_tier', 'membership_expires_at', 'free_downloads_used', 'free_downloads_reset_date'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable implements FilamentUser
 {
@@ -37,6 +37,7 @@ class User extends Authenticatable implements FilamentUser
             'personalized_recommendations' => 'boolean',
             'membership_expires_at' => 'datetime',
             'free_downloads_used' => 'integer',
+            'free_downloads_reset_date' => 'date',
         ];
     }
 

@@ -94,4 +94,38 @@ class DownloadQuotaTest extends TestCase
                 ->assertJsonPath('quota.mode', 'unlimited');
         }
     }
+
+    public function test_free_user_daily_download_quota_resets_the_next_day(): void
+    {
+        $user = User::factory()->create([
+            'membership_tier' => 'free',
+            'free_downloads_used' => 0,
+        ]);
+        $movie = Movie::factory()->create(['status' => 'published']);
+        $torrent = Torrent::factory()->create(['movie_id' => $movie->id, 'is_verified' => true]);
+
+        for ($i = 1; $i <= 5; $i++) {
+            $this->actingAs($user)
+                ->postJson(route('torrents.track', $torrent))
+                ->assertOk();
+        }
+
+        $this->actingAs($user)
+            ->postJson(route('torrents.track', $torrent))
+            ->assertForbidden()
+            ->assertJsonPath('requires_membership', true);
+
+        $this->travel(1)->days();
+
+        $this->actingAs($user)
+            ->get(route('downloads.movie', $movie))
+            ->assertOk()
+            ->assertSee('5 de 5 descargas disponibles hoy');
+
+        $this->actingAs($user)
+            ->postJson(route('torrents.track', $torrent))
+            ->assertOk()
+            ->assertJsonPath('quota.used', 1)
+            ->assertJsonPath('quota.remaining', 4);
+    }
 }

@@ -47,6 +47,7 @@ class DownloadQuotaService
         }
 
         if ($user) {
+            $this->resetFreeDownloadsIfNewDay($user);
             $used = max(0, (int) $user->free_downloads_used);
             $remaining = max(0, self::FREE_USER_LIMIT - $used);
 
@@ -102,7 +103,10 @@ class DownloadQuotaService
         }
 
         if ($status['mode'] === 'free_user' && $user) {
-            $user->increment('free_downloads_used');
+            $user->forceFill([
+                'free_downloads_used' => $user->free_downloads_used + 1,
+                'free_downloads_reset_date' => now()->toDateString(),
+            ])->save();
 
             return $this->status($request, $user->fresh());
         }
@@ -123,6 +127,26 @@ class DownloadQuotaService
             'requires_login' => $remaining === 0,
             'requires_membership' => false,
         ];
+    }
+
+    /**
+     * Reinicia el contador diario de descargas gratuitas si cambió el día.
+     */
+    private function resetFreeDownloadsIfNewDay(User $user): void
+    {
+        $lastReset = $user->free_downloads_reset_date;
+        $needsReset = $lastReset !== null
+            ? ! $lastReset->isToday()
+            : ($user->free_downloads_used > 0 && $user->updated_at !== null && ! $user->updated_at->isToday());
+
+        if (! $needsReset) {
+            return;
+        }
+
+        $user->forceFill([
+            'free_downloads_used' => 0,
+            'free_downloads_reset_date' => now()->toDateString(),
+        ])->save();
     }
 
     /**

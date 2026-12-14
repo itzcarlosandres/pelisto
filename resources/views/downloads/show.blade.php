@@ -75,11 +75,11 @@
                             <strong>Descarga de prueba utilizada</strong>
                             <p>Ya utilizaste tu descarga de prueba. <strong>Inicia sesión o regístrate gratis</strong> para desbloquear <strong>5 descargas adicionales</strong>.</p>
                         @elseif($quota['mode'] === 'free_user' && $canDownload)
-                            <strong>Plan gratuito · {{ $quota['remaining'] }} de {{ $quota['limit'] }} descargas disponibles</strong>
-                            <p>Te {{ $quota['remaining'] === 1 ? 'queda' : 'quedan' }} <strong>{{ $quota['remaining'] }} de {{ $quota['limit'] }} descargas</strong>. ¿Quieres descargar sin límites y ver online sin restricciones? <strong>Compra una membresía</strong>.</p>
+                            <strong>Plan gratuito · {{ $quota['remaining'] }} de {{ $quota['limit'] }} descargas disponibles hoy</strong>
+                            <p>Te {{ $quota['remaining'] === 1 ? 'queda' : 'quedan' }} <strong>{{ $quota['remaining'] }} de {{ $quota['limit'] }} descargas</strong> para hoy (se reinician cada día). ¿Quieres descargar sin límites y ver online sin restricciones? <strong>Compra una membresía</strong>.</p>
                         @else
                             <strong>Límite de descargas alcanzado ({{ $quota['limit'] }}/{{ $quota['limit'] }})</strong>
-                            <p>Has alcanzado el límite de <strong>{{ $quota['limit'] }} descargas</strong> de tu plan gratuito. <strong>Actualiza a una membresía</strong> para seguir descargando sin límites y disfrutar de todo el catálogo.</p>
+                            <p>Has alcanzado el límite de <strong>{{ $quota['limit'] }} descargas diarias</strong> de tu plan gratuito (se reinicia mañana). <strong>Actualiza a una membresía</strong> para seguir descargando sin límites y disfrutar de todo el catálogo.</p>
                         @endif
                     </div>
                 </div>
