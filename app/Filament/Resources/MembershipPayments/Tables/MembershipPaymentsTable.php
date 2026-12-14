@@ -41,7 +41,8 @@ class MembershipPaymentsTable
 
                 TextColumn::make('method')
                     ->label('Método')
-                    ->formatStateUsing(fn (MembershipPayment $record): string => $record->methodLabel()),
+                    ->formatStateUsing(fn (MembershipPayment $record): string => $record->methodLabel())
+                    ->description(fn (MembershipPayment $record): ?string => $record->gateway === MembershipPayment::GATEWAY_NOWPAYMENTS && $record->gateway_status ? 'Estado pasarela: '.$record->gateway_status : null),
 
                 TextColumn::make('status')
                     ->label('Estado')
@@ -81,7 +82,7 @@ class MembershipPaymentsTable
 
                 SelectFilter::make('method')
                     ->label('Método')
-                    ->options(fn (): array => collect(config('membership.payment_methods', []))->map(fn (array $method): string => $method['label'])->all()),
+                    ->options(fn (): array => ['nowpayments' => 'NOWPayments (Cripto)'] + collect(config('membership.payment_methods', []))->map(fn (array $method): string => $method['label'])->all()),
 
                 SelectFilter::make('tier')
                     ->label('Nivel')

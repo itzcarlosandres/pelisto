@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use Illuminate\Support\Facades\Crypt;
+
 /**
  * Lee y guarda la configuración de membresías, combinando los valores por
  * defecto de config/membership.php con los cambios hechos desde el panel.
@@ -89,6 +91,10 @@ class MembershipSettingsService
         return [
             'currency' => $all['currency'] ?? 'USD',
             'currency_symbol' => $all['currency_symbol'] ?? '$',
+            'nowpayments_enabled' => (bool) ($all['nowpayments']['enabled'] ?? false),
+            'nowpayments_sandbox' => (bool) ($all['nowpayments']['sandbox'] ?? false),
+            'nowpayments_api_key' => $this->decryptSecret($all['nowpayments']['api_key'] ?? null),
+            'nowpayments_ipn_secret' => $this->decryptSecret($all['nowpayments']['ipn_secret'] ?? null),
             'plans' => collect($all['plans'] ?? [])->map(fn (array $plan, string $key): array => ['key' => $key] + $plan)->values()->all(),
             'payment_methods' => collect($all['payment_methods'] ?? [])->map(fn (array $method, string $key): array => ['key' => $key] + $method)->values()->all(),
             'tiers' => collect($all['tiers'] ?? [])->map(fn (array $tier, string $key): array => ['key' => $key] + $tier)->values()->all(),
@@ -108,6 +114,12 @@ class MembershipSettingsService
 
         $settings['currency'] = strtoupper(trim((string) ($form['currency'] ?? 'USD')) ?: 'USD');
         $settings['currency_symbol'] = trim((string) ($form['currency_symbol'] ?? '$')) ?: '$';
+        $settings['nowpayments'] = [
+            'enabled' => (bool) ($form['nowpayments_enabled'] ?? false),
+            'sandbox' => (bool) ($form['nowpayments_sandbox'] ?? false),
+            'api_key' => $this->encryptSecret($form['nowpayments_api_key'] ?? null),
+            'ipn_secret' => $this->encryptSecret($form['nowpayments_ipn_secret'] ?? null),
+        ];
 
         $settings['plans'] = collect($form['plans'] ?? [])
             ->filter(fn (array $plan): bool => filled($plan['key'] ?? null))
@@ -142,5 +154,44 @@ class MembershipSettingsService
             ->all();
 
         return $settings;
+    }
+
+    /**
+     * Devuelve la configuración efectiva y descifrada de NOWPayments.
+     *
+     * @return array{enabled: bool, sandbox: bool, api_key: string, ipn_secret: string}
+     */
+    public function nowpaymentsConfig(): array
+    {
+        $config = $this->all()['nowpayments'] ?? [];
+
+        return [
+            'enabled' => (bool) ($config['enabled'] ?? false),
+            'sandbox' => (bool) ($config['sandbox'] ?? false),
+            'api_key' => $this->decryptSecret($config['api_key'] ?? null),
+            'ipn_secret' => $this->decryptSecret($config['ipn_secret'] ?? null),
+        ];
+    }
+
+    private function encryptSecret(?string $value): string
+    {
+        $trimmed = trim((string) $value);
+
+        return $trimmed !== '' ? Crypt::encryptString($trimmed) : '';
+    }
+
+    private function decryptSecret(?string $value): string
+    {
+        $raw = trim((string) $value);
+
+        if ($raw === '') {
+            return '';
+        }
+
+        try {
+            return Crypt::decryptString($raw);
+        } catch (\Throwable) {
+            return $raw;
+        }
     }
 }

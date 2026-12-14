@@ -50,4 +50,9 @@ return [
         ],
     ],
 
+    'nowpayments' => [
+        'base_url' => env('NOWPAYMENTS_BASE_URL', 'https://api.nowpayments.io/v1'),
+        'sandbox_url' => env('NOWPAYMENTS_SANDBOX_URL', 'https://api-sandbox.nowpayments.io/v1'),
+    ],
+
 ];

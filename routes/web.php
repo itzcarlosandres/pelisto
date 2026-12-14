@@ -11,6 +11,7 @@ use App\Http\Controllers\InstallController;
 use App\Http\Controllers\MediaRatingController;
 use App\Http\Controllers\MembershipController;
 use App\Http\Controllers\MovieController;
+use App\Http\Controllers\NowPaymentsWebhookController;
 use App\Http\Controllers\SavedTitleController;
 use App\Http\Controllers\SeoController;
 use App\Http\Controllers\SeriesController;
@@ -38,6 +39,7 @@ Route::middleware(['auth', PrivateAccountResponse::class])->group(function (): v
         Route::get('/membresia', [AccountController::class, 'membership'])->name('membership');
         Route::post('/membresia/canjear', [AccountController::class, 'redeemMembership'])->middleware('throttle:account-membership')->name('membership.redeem');
         Route::post('/membresia/pagos', [AccountController::class, 'storeMembershipPayment'])->middleware('throttle:account-membership')->name('membership.payment.store');
+        Route::post('/membresia/nowpayments', [AccountController::class, 'startNowPaymentsCheckout'])->middleware('throttle:account-membership')->name('membership.nowpayments');
         Route::get('/recomendaciones', [AccountController::class, 'recommendations'])->name('recommendations');
         Route::patch('/recomendaciones/preferencias', [AccountController::class, 'updateRecommendationPreferences'])->name('recommendations.preferences');
         Route::delete('/recomendaciones/historial', [AccountController::class, 'destroyRecommendationHistory'])->name('recommendations.history.destroy');
@@ -82,6 +84,7 @@ Route::get('/descargas/enlace/{torrent}/archivo', [DownloadController::class, 'f
 
 Route::post('/torrents/{torrent}/track', [TorrentController::class, 'track'])->middleware('throttle:torrent-track')->name('torrents.track');
 Route::post('/torrents/{torrent}/report', [TorrentController::class, 'report'])->middleware('throttle:torrent-report')->name('torrents.report');
+Route::post('/webhooks/nowpayments', NowPaymentsWebhookController::class)->name('webhooks.nowpayments');
 
 Route::middleware(['auth', 'admin', 'throttle:admin-scraper'])->prefix('admin/api/mejortorrent')->name('admin.api.mejortorrent.')->group(function (): void {
     Route::get('/movies', [MejortorrentApiController::class, 'getMovies'])->name('movies');

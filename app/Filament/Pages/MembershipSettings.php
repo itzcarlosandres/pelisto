@@ -10,6 +10,7 @@ use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Actions;
@@ -76,6 +77,32 @@ class MembershipSettings extends Page
                 ->schema([
                     TextInput::make('currency')->label('Código de moneda')->required()->maxLength(3)->placeholder('USD'),
                     TextInput::make('currency_symbol')->label('Símbolo')->required()->maxLength(5)->placeholder('$'),
+                ]),
+
+            Section::make('NOWPayments (Pagos automáticos)')
+                ->description('Activa el pago automático con criptomonedas. Cuando NOWPayments confirme el pago vía IPN, la membresía se activará al instante.')
+                ->columns(2)
+                ->collapsible()
+                ->schema([
+                    Toggle::make('nowpayments_enabled')
+                        ->label('Habilitar pagos automáticos con NOWPayments')
+                        ->default(false),
+                    Toggle::make('nowpayments_sandbox')
+                        ->label('Modo Sandbox (Pruebas)')
+                        ->helperText('Actívalo solo para probar con credenciales de api-sandbox.nowpayments.io.')
+                        ->default(false),
+                    TextInput::make('nowpayments_api_key')
+                        ->label('API Key')
+                        ->password()
+                        ->revealable()
+                        ->maxLength(255)
+                        ->helperText('Se guarda cifrada en base de datos.'),
+                    TextInput::make('nowpayments_ipn_secret')
+                        ->label('IPN Secret Key')
+                        ->password()
+                        ->revealable()
+                        ->maxLength(255)
+                        ->helperText('URL del Webhook IPN: '.route('webhooks.nowpayments')),
                 ]),
 
             Section::make('Planes y precios')

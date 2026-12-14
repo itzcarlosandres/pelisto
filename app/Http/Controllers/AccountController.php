@@ -7,6 +7,7 @@ use App\Models\Movie;
 use App\Models\Series;
 use App\Services\AdminNotificationService;
 use App\Services\MembershipService;
+use App\Services\NowPaymentsService;
 use App\Services\RecommendationService;
 use Filament\Notifications\Notification;
 use Illuminate\Http\RedirectResponse;
@@ -96,7 +97,62 @@ class AccountController extends Controller
             $celebration->forceFill(['celebrated_at' => now()])->save();
         }
 
-        return view('account.membership', compact('grants', 'payments', 'celebration'));
+        $nowpaymentsEnabled = app(NowPaymentsService::class)->isEnabled();
+
+        return view('account.membership', compact('grants', 'payments', 'celebration', 'nowpaymentsEnabled'));
+    }
+
+    public function startNowPaymentsCheckout(Request $request, NowPaymentsService $nowPayments): RedirectResponse
+    {
+        $plans = config('membership.plans', []);
+
+        $data = $request->validate([
+            'plan' => ['required', 'string', Rule::in(array_keys($plans))],
+        ]);
+
+        if (! $nowPayments->isEnabled()) {
+            return back()->withErrors(['plan' => 'NOWPayments no está habilitado en este momento.']);
+        }
+
+        $plan = $plans[$data['plan']];
+
+        $payment = $request->user()->membershipPayments()->create([
+            'tier' => $plan['tier'],
+            'plan_key' => $data['plan'],
+            'amount' => $plan['price'],
+            'currency' => config('membership.currency', 'USD'),
+            'duration_days' => $plan['days'],
+            'method' => MembershipPayment::GATEWAY_NOWPAYMENTS,
+            'gateway' => MembershipPayment::GATEWAY_NOWPAYMENTS,
+            'gateway_status' => 'creating',
+            'status' => MembershipPayment::STATUS_PENDING,
+        ]);
+
+        try {
+            $invoice = $nowPayments->createInvoice(
+                $payment,
+                route('account.membership', ['payment' => 'success']),
+                route('account.membership', ['payment' => 'cancelled']),
+                route('webhooks.nowpayments'),
+            );
+
+            $payment->forceFill([
+                'external_id' => $invoice['id'],
+                'checkout_url' => $invoice['invoice_url'],
+                'gateway_status' => 'waiting',
+                'reference' => $invoice['id'],
+            ])->save();
+
+            return redirect()->away($invoice['invoice_url']);
+        } catch (\Throwable $e) {
+            $payment->forceFill([
+                'status' => MembershipPayment::STATUS_REJECTED,
+                'gateway_status' => 'error',
+                'admin_note' => $e->getMessage(),
+            ])->save();
+
+            return back()->withErrors(['plan' => 'No se pudo iniciar el pago con NOWPayments: '.$e->getMessage()]);
+        }
     }
 
     public function storeMembershipPayment(Request $request): RedirectResponse

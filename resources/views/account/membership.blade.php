@@ -42,6 +42,18 @@
     <a class="series-button series-button--secondary" href="{{ route('membership.index') }}">Ver niveles</a>
 </div>
 
+@if(request('payment') === 'success')
+    <div class="account-status" role="status">
+        @if($isDefaultTier)
+            Tu pago está siendo confirmado en la red. En cuanto NOWPayments envíe la confirmación final, tu membresía se activará automáticamente.
+        @else
+            ¡Pago confirmado! Tu membresía ya está activa.
+        @endif
+    </div>
+@elseif(request('payment') === 'cancelled')
+    <div class="account-hint" role="status">Has cancelado el pago en NOWPayments. Puedes intentarlo nuevamente cuando quieras.</div>
+@endif
+
 <section class="membership-status" aria-labelledby="membership-status-title">
     <div class="membership-status__head">
         <h2 id="membership-status-title">{{ $tier['label'] ?? ucfirst($badge['tier']) }}</h2>
@@ -65,8 +77,31 @@
     @endif
 </section>
 
+@if(! empty($nowpaymentsEnabled))
+<section class="membership-purchase" aria-labelledby="membership-nowpayments-title">
+    <h2 id="membership-nowpayments-title">Pago automático con criptomonedas (NOWPayments)</h2>
+    <p>Paga con USDT, BTC u otras criptomonedas y tu membresía se activará automáticamente al confirmarse el pago.</p>
+    <form class="account-form" method="POST" action="{{ route('account.membership.nowpayments') }}">
+        @csrf
+        <div class="membership-redeem__row">
+            <div style="flex:1;min-width:220px">
+                <label for="nowpayments-plan">Plan</label>
+                <select id="nowpayments-plan" name="plan" required>
+                    @foreach(config('membership.plans', []) as $key => $plan)
+                        <option value="{{ $key }}" @selected(old('plan') === $key)>{{ $plan['label'] }} · {{ config('membership.currency_symbol', '$') }}{{ number_format($plan['price'], 2) }}</option>
+                    @endforeach
+                </select>
+                @include('account.error', ['field' => 'plan'])
+            </div>
+            <button class="series-button series-button--primary" type="submit">Pagar con NOWPayments</button>
+        </div>
+    </form>
+</section>
+@endif
+
+@if(count(config('membership.payment_methods', [])) > 0)
 <section class="membership-purchase" aria-labelledby="membership-purchase-title">
-    <h2 id="membership-purchase-title">Adquirir membresía</h2>
+    <h2 id="membership-purchase-title">{{ ! empty($nowpaymentsEnabled) ? 'Pago manual alternativo' : 'Adquirir membresía' }}</h2>
     <p>Elige un plan y un método de pago. El pago se hace por fuera y el equipo confirma tu solicitud antes de activarla.</p>
     <form class="account-form" method="POST" action="{{ route('account.membership.payment.store') }}" enctype="multipart/form-data" x-data="{ method: @js(old('method', array_key_first(config('membership.payment_methods')))) }">
         @csrf
@@ -109,6 +144,7 @@
         <div><button class="series-button series-button--primary" type="submit">Enviar solicitud de pago</button></div>
     </form>
 </section>
+@endif
 
 @if($payments->isNotEmpty())
 <section aria-labelledby="membership-payments-title">
@@ -121,8 +157,14 @@
                     <span class="membership-history__meta">· {{ $payment->formattedAmount() }} · {{ $payment->methodLabel() }}</span>
                 </div>
                 <div class="membership-history__meta">
+                    @if($payment->gateway_status)
+                        <span>{{ $payment->gateway_status }}</span> ·
+                    @endif
                     <span class="membership-payment-status membership-payment-status--{{ $payment->status }}">{{ match ($payment->status) { 'approved' => 'Aprobada', 'rejected' => 'Rechazada', default => 'Pendiente' } }}</span>
                     {{ $payment->created_at->translatedFormat('d M Y') }}
+                    @if($payment->isPending() && $payment->checkout_url)
+                        · <a href="{{ $payment->checkout_url }}" target="_blank" rel="noopener noreferrer">Continuar pago</a>
+                    @endif
                 </div>
             </div>
             @if($payment->admin_note)<p class="account-hint">{{ $payment->admin_note }}</p>@endif
@@ -157,7 +199,7 @@
                 <div class="membership-history__row">
                     <div>
                         <strong>{{ config('membership.tiers.'.$grant->tier.'.label', $grant->tier) }}</strong>
-                        <span class="membership-history__meta">· {{ match ($grant->source) { 'code' => 'Código', 'payment' => 'Pago', default => 'Equipo' } }}</span>
+                        <span class="membership-history__meta">· {{ match ($grant->source) { 'code' => 'Código', 'payment' => 'Pago', 'nowpayments' => 'NOWPayments', default => 'Equipo' } }}</span>
                     </div>
                     <div class="membership-history__meta">
                         {{ $grant->starts_at->translatedFormat('d M Y') }} →
