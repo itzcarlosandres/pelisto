@@ -161,7 +161,9 @@ class SeriesMetadataService
             'genres' => ! empty($tmdb['genres']) ? $this->pickGenres($tmdb) : ($imdb['genres'] ?? []),
             'cast' => ! empty($tmdb['credits']['cast']) ? $this->pickCast($tmdb) : array_map(fn ($name) => ['name' => $name, 'character' => null, 'profile_path' => null], $imdb['cast'] ?? []),
             'creators' => ! empty($tmdb['created_by']) ? $this->pickCreators($tmdb) : array_map(fn ($name) => ['name' => $name, 'profile_path' => null], $imdb['creators'] ?? []),
-            'poster_url' => $this->tmdb->posterUrl($tmdb['poster_path'] ?? null) ?? $imdb['poster_url'] ?? null,
+            'poster_url' => ! empty($tmdb['poster_path'])
+                ? rtrim((string) config('services.tmdb.image_base_url'), '/').'/w780'.$tmdb['poster_path']
+                : ($imdb['poster_url'] ?? null),
             'backdrop_url' => ! empty($tmdb['backdrop_path'])
                 ? rtrim((string) config('services.tmdb.image_base_url'), '/').'/original'.$tmdb['backdrop_path']
                 : ($imdb['backdrop_url'] ?? null),
@@ -248,6 +250,14 @@ class SeriesMetadataService
      */
     public function syncSeasonsAndEpisodes(Series $series, bool $includeEpisodes = true): void
     {
+        if ($this->tmdb->hasApiKey() && empty($series->tmdb_id) && ! empty($series->imdb_id)) {
+            $found = $this->tmdb->findTvByImdbId($series->imdb_id);
+            if (! empty($found['id'])) {
+                $series->tmdb_id = (int) $found['id'];
+                $series->saveQuietly();
+            }
+        }
+
         // 1. Si TMDb está disponible con clave y hay tmdb_id
         if ($this->tmdb->hasApiKey() && ! empty($series->tmdb_id)) {
             $details = $this->tmdb->getTvDetails((int) $series->tmdb_id);
@@ -281,6 +291,12 @@ class SeriesMetadataService
 
                 if ($includeEpisodes) {
                     $seasonDetails = $this->tmdb->getSeasonDetails((int) $series->tmdb_id, $seasonNum);
+                    if (empty($season->poster_path) && ! empty($seasonDetails['poster_path'])) {
+                        $seasonPosterAttrs = $this->downloadImageAttributes($seasonDetails['poster_path'], 'poster_path', 'series/seasons', true);
+                        if (! empty($seasonPosterAttrs)) {
+                            $season->update($seasonPosterAttrs);
+                        }
+                    }
                     $episodes = $seasonDetails['episodes'] ?? [];
 
                     foreach ($episodes as $ep) {

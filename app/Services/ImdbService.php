@@ -56,7 +56,7 @@ class ImdbService
                 'imdb_id' => $item['id'],
                 'title' => $item['l'],
                 'year' => isset($item['y']) ? (int) $item['y'] : null,
-                'poster' => $item['i']['imageUrl'] ?? null,
+                'poster' => $this->upgradeImageUrl($item['i']['imageUrl'] ?? null),
                 'cast' => $item['s'] ?? null,
                 'type' => $item['q'] ?? 'feature',
             ])
@@ -107,7 +107,7 @@ class ImdbService
                 'imdb_id' => $item['id'],
                 'title' => $item['l'],
                 'year' => isset($item['y']) ? (int) $item['y'] : null,
-                'poster' => $item['i']['imageUrl'] ?? null,
+                'poster' => $this->upgradeImageUrl($item['i']['imageUrl'] ?? null),
                 'cast' => $item['s'] ?? null,
                 'type' => 'series',
             ])
@@ -176,8 +176,8 @@ class ImdbService
                 'genres' => array_values(array_filter($meta['genres'] ?? $meta['genre'] ?? [])),
                 'cast' => array_values(array_filter($meta['cast'] ?? [])),
                 'creators' => array_values(array_filter($meta['writer'] ?? [])),
-                'poster_url' => $meta['poster'] ?? null,
-                'backdrop_url' => $meta['background'] ?? null,
+                'poster_url' => $this->upgradeImageUrl($meta['poster'] ?? "https://images.metahub.space/poster/large/{$imdbId}/img"),
+                'backdrop_url' => $this->upgradeImageUrl($meta['background'] ?? "https://images.metahub.space/background/large/{$imdbId}/img"),
                 'videos' => $videos,
             ];
         });
@@ -235,8 +235,8 @@ class ImdbService
                 'writers' => array_values(array_filter($meta['writer'] ?? [])),
                 'awards' => $meta['awards'] ?? null,
                 'country' => $meta['country'] ?? null,
-                'poster_url' => $meta['poster'] ?? null,
-                'backdrop_url' => $meta['background'] ?? null,
+                'poster_url' => $this->upgradeImageUrl($meta['poster'] ?? "https://images.metahub.space/poster/large/{$imdbId}/img"),
+                'backdrop_url' => $this->upgradeImageUrl($meta['background'] ?? "https://images.metahub.space/background/large/{$imdbId}/img"),
             ];
         });
     }
@@ -282,5 +282,26 @@ class ImdbService
     public function movieUrl(string $imdbId): string
     {
         return 'https://www.imdb.com/title/'.$imdbId.'/';
+    }
+
+    /**
+     * Mejora la resolución de URLs de pósters/fondos procedentes de IMDb o Metahub.
+     */
+    public function upgradeImageUrl(?string $url): ?string
+    {
+        $url = trim((string) $url);
+        if ($url === '') {
+            return null;
+        }
+
+        if (str_contains($url, 'images.metahub.space')) {
+            return str_replace(['/small/', '/medium/'], '/large/', $url);
+        }
+
+        if (str_contains($url, 'media-amazon.com/images/') && str_contains($url, '_V1_')) {
+            return (string) preg_replace('/\._V1_[^.]*\.(jpg|jpeg|png|webp)$/i', '._V1_FMjpg_UX1000_.$1', $url);
+        }
+
+        return $url;
     }
 }
