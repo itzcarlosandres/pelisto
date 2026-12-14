@@ -858,7 +858,7 @@ class MovieForm
                                     $posterHtml = '';
                                     if ($posterUrl) {
                                         $posterHtml = '
-                                            <div class="w-12 shrink-0 overflow-hidden rounded-md border border-gray-200/80 dark:border-gray-800 bg-gray-950 shadow-sm">
+                                            <div class="w-20 shrink-0 overflow-hidden rounded-lg border border-gray-200/80 dark:border-gray-800 bg-gray-950 shadow-sm">
                                                 <img src="'.e($posterUrl).'" alt="'.e($title).'" class="w-full aspect-[2/3] object-cover" />
                                             </div>
                                         ';
@@ -909,22 +909,19 @@ class MovieForm
                                     $badgesSection = '';
                                     if ($qualityBadgesHtml || $sizeBadgesHtml || $langBadgesHtml || $genreBadgesHtml) {
                                         $badgesSection = '
-                                            <div class="space-y-2 pt-1 border-t border-gray-100 dark:border-gray-800">
-                                                '.($qualityBadgesHtml ? '<div class="movie-badge-group"><span class="text-[10px] uppercase font-bold text-gray-400 dark:text-gray-500 mr-1">Calidad:</span>'.$qualityBadgesHtml.'</div>' : '').'
-                                                '.($sizeBadgesHtml ? '<div class="movie-badge-group"><span class="text-[10px] uppercase font-bold text-gray-400 dark:text-gray-500 mr-1">Peso:</span>'.$sizeBadgesHtml.'</div>' : '').'
-                                                '.($langBadgesHtml ? '<div class="movie-badge-group"><span class="text-[10px] uppercase font-bold text-gray-400 dark:text-gray-500 mr-1">Audio:</span>'.$langBadgesHtml.'</div>' : '').'
-                                                '.($genreBadgesHtml ? '<div class="movie-badge-group"><span class="text-[10px] uppercase font-bold text-gray-400 dark:text-gray-500 mr-1">Géneros:</span>'.$genreBadgesHtml.'</div>' : '').'
+                                            <div class="flex flex-wrap items-center gap-1.5 pt-1.5">
+                                                '.$qualityBadgesHtml.$sizeBadgesHtml.$langBadgesHtml.$genreBadgesHtml.'
                                             </div>
                                         ';
                                     }
 
                                     return new HtmlString('
-                                        <div class="movie-summary-card space-y-3">
-                                            <div class="flex items-start gap-3.5">
-                                                '.$posterHtml.'
+                                        <div class="movie-summary-card flex items-start gap-3">
+                                            '.$posterHtml.'
+                                            <div class="min-w-0 flex-1">
                                                 '.$headerHtml.'
+                                                '.$badgesSection.'
                                             </div>
-                                            '.$badgesSection.'
                                         </div>
                                     ');
                                 }),
