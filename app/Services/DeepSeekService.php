@@ -47,7 +47,7 @@ class DeepSeekService
 
     public function model(): string
     {
-        return trim((string) ($this->settings->site()['deepseek_model'] ?? config('services.deepseek.model', 'deepseek-chat'))) ?: 'deepseek-chat';
+        return trim((string) ($this->settings->site()['deepseek_model'] ?? config('services.deepseek.model', 'DeepSeek-V4.1-Flash-1017'))) ?: 'DeepSeek-V4.1-Flash-1017';
     }
 
     /**
