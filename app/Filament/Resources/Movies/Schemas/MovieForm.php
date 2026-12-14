@@ -842,7 +842,7 @@ class MovieForm
                                     $posterHtml = '';
                                     if ($posterUrl) {
                                         $posterHtml = '
-                                            <div style="width:56px;height:84px;flex-shrink:0;overflow:hidden;border-radius:8px;border:1px solid rgba(255,255,255,0.1);background:#09090b;">
+                                            <div style="width:78px;height:117px;flex-shrink:0;overflow:hidden;border-radius:8px;border:1px solid rgba(255,255,255,0.12);background:#09090b;">
                                                 <img src="'.e($posterUrl).'" alt="'.e($title).'" style="width:100%;height:100%;object-fit:cover;display:block;" />
                                             </div>
                                         ';
@@ -900,7 +900,7 @@ class MovieForm
                                     }
 
                                     return new HtmlString('
-                                        <div class="movie-summary-card" style="display:flex;align-items:flex-start;gap:12px;">
+                                        <div class="movie-summary-card" style="display:flex;flex-direction:row;align-items:flex-start;gap:14px;">
                                             '.$posterHtml.'
                                             <div style="min-width:0;flex:1 1 0%;">
                                                 '.$headerHtml.'
