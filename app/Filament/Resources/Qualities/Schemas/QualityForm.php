@@ -66,6 +66,7 @@ class QualityForm
                                             'info' => 'Azul Celeste / Cyan (Recomendado 720p HD)',
                                             'primary' => 'Azul Índigo (Recomendado WEB-DL)',
                                             'purple' => 'Morado / Violeta (Recomendado HDR / Remux)',
+                                            'orange' => 'Naranja Cálido (Recomendado HDRip)',
                                             'gray' => 'Gris Neutro (Recomendado BDRip)',
                                             'danger' => 'Rojo Carmesí (Recomendado CAM / TS)',
                                             'rose' => 'Rosa / Fucsia',

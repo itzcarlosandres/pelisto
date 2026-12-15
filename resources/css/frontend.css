@@ -807,15 +807,25 @@ summary::-webkit-details-marker { display: none; }
 .poster-card__torrent-primary { gap: 5px; min-width: 0; }
 .poster-card__torrent-primary svg { color: #c9c4ff; flex-shrink: 0; }
 .poster-card__torrent-primary strong { display: inline-flex; align-items: center; padding: 2px 6px; border-radius: 5px; background: rgba(24, 28, 52, 0.92); border: 1px solid rgba(222, 218, 255, 0.4); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45); color: #f5f3ff; font-size: 9.5px; font-weight: 800; letter-spacing: .01em; line-height: 1.15; white-space: nowrap; flex-shrink: 0; }
+.poster-card__torrent-primary strong.poster-card__quality--color-warning,
 .poster-card__torrent-primary strong.poster-card__quality--2160p-4k,
 .poster-card__torrent-primary strong.poster-card__quality--4k { background: rgba(54, 34, 8, 0.92); border-color: rgba(251, 191, 36, 0.55); color: #fde68a; }
+.poster-card__torrent-primary strong.poster-card__quality--color-primary,
 .poster-card__torrent-primary strong.poster-card__quality--1080p { background: rgba(28, 30, 68, 0.92); border-color: rgba(129, 140, 248, 0.55); color: #e0e7ff; }
+.poster-card__torrent-primary strong.poster-card__quality--color-info,
 .poster-card__torrent-primary strong.poster-card__quality--720p { background: rgba(8, 39, 58, 0.92); border-color: rgba(56, 189, 248, 0.52); color: #bae6fd; }
+.poster-card__torrent-primary strong.poster-card__quality--color-success,
 .poster-card__torrent-primary strong.poster-card__quality--web-dl { background: rgba(6, 46, 34, 0.92); border-color: rgba(52, 211, 153, 0.52); color: #a7f3d0; }
+.poster-card__torrent-primary strong.poster-card__quality--color-purple,
 .poster-card__torrent-primary strong.poster-card__quality--bdrip { background: rgba(44, 18, 62, 0.92); border-color: rgba(192, 132, 252, 0.52); color: #e9d5ff; }
+.poster-card__torrent-primary strong.poster-card__quality--color-orange,
 .poster-card__torrent-primary strong.poster-card__quality--hdrip { background: rgba(54, 26, 12, 0.92); border-color: rgba(251, 146, 60, 0.52); color: #fed7aa; }
+.poster-card__torrent-primary strong.poster-card__quality--color-rose,
 .poster-card__torrent-primary strong.poster-card__quality--dvdrip { background: rgba(54, 16, 30, 0.92); border-color: rgba(244, 114, 182, 0.52); color: #fbcfe8; }
+.poster-card__torrent-primary strong.poster-card__quality--color-teal,
 .poster-card__torrent-primary strong.poster-card__quality--hdtv { background: rgba(10, 44, 46, 0.92); border-color: rgba(45, 212, 191, 0.52); color: #99f6e4; }
+.poster-card__torrent-primary strong.poster-card__quality--color-danger { background: rgba(58, 14, 18, 0.92); border-color: rgba(248, 113, 113, 0.55); color: #fecaca; }
+.poster-card__torrent-primary strong.poster-card__quality--color-gray { background: rgba(30, 35, 48, 0.92); border-color: rgba(148, 163, 184, 0.45); color: #e2e8f0; }
 .poster-card__torrent-primary > span:last-child { padding-left: 2px; color: #d5dbe7; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .poster-card__torrent-languages { flex-wrap: wrap; gap: 4px 7px; color: #e7ebf2; }
 .poster-card__torrent-languages > span { gap: 3px; white-space: nowrap; }

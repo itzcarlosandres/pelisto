@@ -40,8 +40,12 @@
                 @if($torrentMetadata)
                     @php
                         $qualitySlug = Str::slug((string) $torrentMetadata['quality']);
+                        $qualityColor = ($cardQualityColors ?? [])[$torrentMetadata['quality']] ?? null;
+                        $qualityClass = $qualityColor
+                            ? 'poster-card__quality--color-'.Str::slug((string) $qualityColor)
+                            : 'poster-card__quality--'.$qualitySlug;
                     @endphp
-                    <span class="poster-card__torrent-primary"><x-heroicon-o-speaker-wave class="size-3" /><strong class="poster-card__quality poster-card__quality--{{ $qualitySlug }}">{{ $torrentMetadata['quality'] }}</strong>@if($torrentMetadata['size'])<span>{{ $torrentMetadata['size'] }}</span>@endif</span>
+                    <span class="poster-card__torrent-primary"><x-heroicon-o-speaker-wave class="size-3" /><strong class="poster-card__quality {{ $qualityClass }}">{{ $torrentMetadata['quality'] }}</strong>@if($torrentMetadata['size'])<span>{{ $torrentMetadata['size'] }}</span>@endif</span>
                     @if($torrentMetadata['languages']->isNotEmpty())<span class="poster-card__torrent-languages">@foreach($torrentMetadata['languages'] as $language)<span title="{{ $language->name }}"><span aria-hidden="true" @class(['poster-card__flag', 'poster-card__flag--mx' => $language->code === 'lat', 'poster-card__flag--es' => $language->code === 'cas', 'poster-card__flag--us' => $language->code === 'eng'])>@unless(in_array($language->code, ['lat', 'cas', 'eng'], true)){{ $language->flag }}@endunless</span><b>{{ Str::upper($language->code) }}</b></span>@endforeach</span>@endif
                 @endif
             </div>

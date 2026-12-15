@@ -52,10 +52,12 @@ class AppServiceProvider extends ServiceProvider
         Quality::saved(function (): void {
             Cache::forget('catalog.nav_qualities');
             Cache::forget('catalog.quality_priorities');
+            Cache::forget('catalog.quality_colors');
         });
         Quality::deleted(function (): void {
             Cache::forget('catalog.nav_qualities');
             Cache::forget('catalog.quality_priorities');
+            Cache::forget('catalog.quality_colors');
         });
         Language::saved(fn () => Cache::forget('catalog.languages'));
         Language::deleted(fn () => Cache::forget('catalog.languages'));
@@ -70,11 +72,13 @@ class AppServiceProvider extends ServiceProvider
         View::composer(['home', 'movies.*', 'series.*', 'downloads.*', 'account.list', 'account.recommendations'], function ($view): void {
             $languages = Language::orderBy('sort_order')->orderBy('name')->get();
             $priorities = Cache::remember('catalog.quality_priorities', 300, fn (): array => Quality::orderBy('sort_order')->orderBy('id')->pluck('sort_order', 'name')->map(fn (int $priority): int => $priority)->all());
+            $qualityColors = Cache::remember('catalog.quality_colors', 300, fn (): array => Quality::pluck('badge_color', 'name')->filter()->all());
 
             $view->with([
                 'cardLanguages' => $languages->keyBy('code'),
                 'catalogLanguages' => $languages->where('is_active', true)->values(),
                 'cardQualityPriorities' => $priorities,
+                'cardQualityColors' => $qualityColors,
             ]);
         });
         View::composer('layouts.app', function ($view): void {

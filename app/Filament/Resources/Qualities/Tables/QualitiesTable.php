@@ -48,6 +48,7 @@ class QualitiesTable
                         'info' => 'Celeste (720p)',
                         'primary' => 'Azul Índigo (WEB-DL)',
                         'purple' => 'Morado / HDR',
+                        'orange' => 'Naranja (HDRip)',
                         'danger' => 'Rojo (CAM)',
                         'rose' => 'Rosa',
                         'teal' => 'Teal',

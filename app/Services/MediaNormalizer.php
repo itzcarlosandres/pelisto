@@ -61,9 +61,20 @@ class MediaNormalizer
      */
     public static function qualityAttributes(string $name): array
     {
+        $defaultColor = match ($name) {
+            '2160p 4K', 'HDRip' => 'warning',
+            '1080p' => 'primary',
+            '720p' => 'info',
+            'WEB-DL' => 'success',
+            'BDRip' => 'purple',
+            'DVDRip' => 'rose',
+            'HDTV' => 'teal',
+            default => 'info',
+        };
+
         return [
             'slug' => Str::slug($name),
-            'badge_color' => 'info',
+            'badge_color' => $defaultColor,
             'resolution' => 'Variable',
             'description' => null,
             'sort_order' => self::QUALITY_SORT_ORDER[$name] ?? 100,
