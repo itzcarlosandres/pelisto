@@ -38,7 +38,10 @@
                     <span class="poster-card__seasons" title="{{ $item->number_of_seasons }} {{ $item->number_of_seasons === 1 ? 'temporada' : 'temporadas' }}"><x-heroicon-o-rectangle-stack class="size-3" />{{ $item->number_of_seasons }} {{ $item->number_of_seasons === 1 ? 'Temporada' : 'Temporadas' }}</span>
                 @endif
                 @if($torrentMetadata)
-                    <span class="poster-card__torrent-primary"><x-heroicon-o-speaker-wave class="size-3" /><strong>{{ $torrentMetadata['quality'] }}</strong>@if($torrentMetadata['size'])<span>{{ $torrentMetadata['size'] }}</span>@endif</span>
+                    @php
+                        $qualitySlug = Str::slug((string) $torrentMetadata['quality']);
+                    @endphp
+                    <span class="poster-card__torrent-primary"><x-heroicon-o-speaker-wave class="size-3" /><strong class="poster-card__quality poster-card__quality--{{ $qualitySlug }}">{{ $torrentMetadata['quality'] }}</strong>@if($torrentMetadata['size'])<span>{{ $torrentMetadata['size'] }}</span>@endif</span>
                     @if($torrentMetadata['languages']->isNotEmpty())<span class="poster-card__torrent-languages">@foreach($torrentMetadata['languages'] as $language)<span title="{{ $language->name }}"><span aria-hidden="true" @class(['poster-card__flag', 'poster-card__flag--mx' => $language->code === 'lat', 'poster-card__flag--es' => $language->code === 'cas', 'poster-card__flag--us' => $language->code === 'eng'])>@unless(in_array($language->code, ['lat', 'cas', 'eng'], true)){{ $language->flag }}@endunless</span><b>{{ Str::upper($language->code) }}</b></span>@endforeach</span>@endif
                 @endif
             </div>
