@@ -2,7 +2,8 @@
     $isSeries = $type === 'series';
     $year = $isSeries ? $item->first_air_year : $item->release_year;
     $rating = $item->imdb_rating ?: $item->rating_tmdb;
-    $isHot = (int) $item->views_count >= 2500;
+    $downloadsCount = $item->relationLoaded('torrents') ? (int) $item->torrents->sum('downloads_count') : 0;
+    $isHot = (bool) $item->is_featured || (int) $item->views_count >= 150 || $downloadsCount >= 15;
 
     $communityAvg = $item->ratings_avg_score ? round((float) $item->ratings_avg_score, 1) : null;
     $communityCount = (int) ($item->ratings_count ?? 0);
