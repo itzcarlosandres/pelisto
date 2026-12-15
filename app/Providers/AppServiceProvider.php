@@ -92,10 +92,19 @@ class AppServiceProvider extends ServiceProvider
         View::composer(['layouts.app', 'home', 'welcome'], function ($view) {
             $navGenres = Cache::remember('catalog.nav_genres', 300, fn (): array => Genre::orderBy('name')->get(['name', 'slug'])->map(fn (Genre $genre): array => ['name' => $genre->name, 'slug' => $genre->slug])->all());
             $navQualities = Cache::remember('catalog.nav_qualities', 300, fn (): array => Quality::where('is_active', true)->orderBy('sort_order')->get(['name', 'resolution'])->map(fn (Quality $quality): array => ['name' => $quality->name, 'resolution' => $quality->resolution])->all());
+            $navYears = Cache::remember('catalog.nav_years', 300, function (): array {
+                $movieYears = Movie::published()->whereNotNull('release_year')->distinct()->pluck('release_year')->all();
+                $seriesYears = Series::published()->whereNotNull('first_air_year')->distinct()->pluck('first_air_year')->all();
+                $years = array_values(array_unique(array_map('intval', array_merge($movieYears, $seriesYears))));
+                rsort($years);
+
+                return array_slice(array_map(fn (int $year): array => ['name' => (string) $year, 'slug' => (string) $year], $years), 0, 24);
+            });
 
             $view->with([
                 'navGenres' => collect($navGenres)->map(fn (array $genre): object => (object) $genre),
                 'navQualities' => collect($navQualities)->map(fn (array $quality): object => (object) $quality),
+                'navYears' => collect($navYears)->map(fn (array $year): object => (object) $year),
             ]);
         });
     }
