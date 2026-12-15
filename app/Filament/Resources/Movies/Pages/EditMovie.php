@@ -80,7 +80,7 @@ class EditMovie extends EditRecord
 
         if ($this->pendingCastPayload !== null) {
             app(MovieMetadataService::class)->syncCast($record, $this->pendingCastPayload);
-            $record->save();
+            $record->touch();
         }
 
         $this->pendingCastPayload = null;

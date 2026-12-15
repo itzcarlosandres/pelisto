@@ -8,6 +8,7 @@ use App\Models\Movie;
 use App\Models\Quality;
 use App\Models\Season;
 use App\Models\Series;
+use App\Models\Setting;
 use App\Models\Torrent;
 use App\Services\DeepSeekService;
 use App\Services\ImageService;
@@ -140,9 +141,16 @@ class MejortorrentImporter
             }
         }
 
+        $wasExisting = $movie->exists;
         $movie->status = 'published';
         $this->guardUniqueIdentifiers($movie, Movie::class);
         $movie->save();
+
+        if ($wasExisting) {
+            $movie->touch();
+        }
+
+        $this->recordImportedSource('movie', (int) ($data['content_id'] ?? 0), (int) $movie->id);
 
         // 5. Vincular el registro de Torrent a la película
         if ($torrentInfo) {
@@ -357,9 +365,18 @@ class MejortorrentImporter
         }
 
         // Actualizar contadores en Serie
+        $wasExisting = $series->exists;
         $series->number_of_seasons = count($seasonsFound) ?: 1;
         $series->number_of_episodes = Episode::where('series_id', $series->id)->count();
         $series->save();
+
+        if ($wasExisting) {
+            $series->touch();
+        }
+
+        if (preg_match('/\/serie\/(\d+)/i', $url, $seriesIdMatch)) {
+            $this->recordImportedSource('series', (int) $seriesIdMatch[1], (int) $series->id);
+        }
 
         if ($series->ai_enriched_at === null && app(DeepSeekService::class)->shouldAutoEnrich()) {
             EnrichMediaWithAiJob::dispatch('series', $series->id);
@@ -425,16 +442,32 @@ class MejortorrentImporter
             return [];
         }
 
-        $slugs = array_values(array_filter(array_column($cards, 'slug')));
-        $titles = array_values(array_filter(array_column($cards, 'title')));
+        $sourceMap = $this->importedSourceMap('movie');
+        $mappedMovieIds = [];
+        foreach ($cards as $card) {
+            $cardId = (int) ($card['id'] ?? 0);
+            if ($cardId > 0 && isset($sourceMap[$cardId])) {
+                $mappedMovieIds[] = $sourceMap[$cardId];
+            }
+        }
+
+        $validMappedIds = ! empty($mappedMovieIds)
+            ? Movie::query()->whereIn('id', array_values(array_unique($mappedMovieIds)))->pluck('id')->all()
+            : [];
+        $validMappedSet = array_flip($validMappedIds);
+
+        $slugs = array_values(array_unique(array_filter(array_map(
+            fn (array $card): string => $this->normalizeMatchSlug((string) ($card['slug'] ?? '')),
+            $cards
+        ))));
+        $rawSlugs = array_values(array_unique(array_filter(array_column($cards, 'slug'))));
+        $titles = array_values(array_unique(array_filter(array_column($cards, 'title'))));
 
         $candidates = Movie::query()
-            ->where(function ($query) use ($slugs, $titles): void {
-                if (! empty($slugs)) {
-                    $query->whereIn('slug', $slugs);
-                    foreach ($slugs as $slug) {
-                        $query->orWhere('slug', 'like', $slug.'-%');
-                    }
+            ->where(function ($query) use ($slugs, $rawSlugs, $titles): void {
+                foreach (array_unique(array_merge($rawSlugs, $slugs)) as $slug) {
+                    $query->orWhere('slug', $slug)
+                        ->orWhere('slug', 'like', $slug.'-%');
                 }
                 if (! empty($titles)) {
                     $query->orWhereIn('title', $titles)
@@ -448,19 +481,45 @@ class MejortorrentImporter
 
         foreach ($candidates as $movie) {
             $existingBySlug[$movie->slug] = $movie;
-            $baseSlug = (string) preg_replace('/-\d{4}$/', '', $movie->slug);
-            $existingBySlug[$baseSlug] ??= $movie;
+            $existingBySlug[$this->normalizeMatchSlug($movie->slug)] ??= $movie;
 
-            $existingByTitle[mb_strtolower($movie->title)] = $movie;
+            $titleSlug = Str::slug((string) $movie->title);
+            if ($titleSlug !== '') {
+                $existingBySlug[$titleSlug] ??= $movie;
+                $existingBySlug[$this->normalizeMatchSlug($titleSlug)] ??= $movie;
+                $existingByTitle[mb_strtolower((string) $movie->title)] ??= $movie;
+            }
+
             if (! empty($movie->original_title)) {
-                $existingByTitle[mb_strtolower($movie->original_title)] ??= $movie;
+                $origSlug = Str::slug((string) $movie->original_title);
+                if ($origSlug !== '') {
+                    $existingBySlug[$origSlug] ??= $movie;
+                    $existingBySlug[$this->normalizeMatchSlug($origSlug)] ??= $movie;
+                }
+                $existingByTitle[mb_strtolower((string) $movie->original_title)] ??= $movie;
             }
         }
 
         $results = [];
         foreach ($cards as $card) {
-            $existing = $existingBySlug[$card['slug']]
-                ?? $existingByTitle[mb_strtolower((string) $card['title'])]
+            $cardId = (int) ($card['id'] ?? 0);
+            $mappedId = $cardId > 0 ? ($sourceMap[$cardId] ?? null) : null;
+
+            if ($mappedId !== null && isset($validMappedSet[$mappedId])) {
+                $card['is_imported'] = true;
+                $card['existing_id'] = $mappedId;
+                $results[] = $card;
+
+                continue;
+            }
+
+            $rawSlug = (string) ($card['slug'] ?? '');
+            $normalizedSlug = $this->normalizeMatchSlug($rawSlug);
+            $normalizedTitle = mb_strtolower((string) ($card['title'] ?? ''));
+
+            $existing = $existingBySlug[$rawSlug]
+                ?? $existingBySlug[$normalizedSlug]
+                ?? $existingByTitle[$normalizedTitle]
                 ?? null;
 
             $card['is_imported'] = (bool) $existing;
@@ -520,21 +579,62 @@ class MejortorrentImporter
             return [];
         }
 
+        $sourceMap = $this->importedSourceMap('series');
+        $mappedSeriesIds = [];
+        foreach ($cards as $card) {
+            $cardId = (int) ($card['id'] ?? 0);
+            if ($cardId > 0 && isset($sourceMap[$cardId])) {
+                $mappedSeriesIds[] = $sourceMap[$cardId];
+            }
+        }
+
+        $mappedSeries = ! empty($mappedSeriesIds)
+            ? Series::withCount('episodes')->whereIn('id', array_values(array_unique($mappedSeriesIds)))->get(['id', 'slug', 'title'])->keyBy('id')
+            : collect();
+
         $titles = array_values(array_filter(array_column($cards, 'title')));
+        $slugs = array_values(array_unique(array_filter(array_map(
+            fn (array $card): string => $this->normalizeMatchSlug((string) ($card['slug'] ?? '')),
+            $cards
+        ))));
 
         $existingSeries = Series::withCount('episodes')
-            ->where(function ($q) use ($titles) {
+            ->where(function ($q) use ($titles, $slugs): void {
                 foreach ($titles as $t) {
-                    $q->orWhere('title', 'LIKE', '%'.$t.'%');
+                    $q->orWhere('title', 'LIKE', '%'.$t.'%')
+                        ->orWhere('original_title', 'LIKE', '%'.$t.'%');
+                }
+                foreach ($slugs as $slug) {
+                    $q->orWhere('slug', $slug)
+                        ->orWhere('slug', 'like', $slug.'-%');
                 }
             })
-            ->get(['id', 'slug', 'title']);
+            ->get(['id', 'slug', 'title', 'original_title']);
 
         $results = [];
         foreach ($cards as $card) {
-            $existing = $existingSeries->first(function ($s) use ($card) {
-                return str_contains(strtolower($s->title), strtolower(substr($card['title'], 0, 15)));
-            });
+            $cardId = (int) ($card['id'] ?? 0);
+            $mappedId = $cardId > 0 ? ($sourceMap[$cardId] ?? null) : null;
+            $existing = $mappedId ? $mappedSeries->get($mappedId) : null;
+
+            if (! $existing) {
+                $cardSlug = $this->normalizeMatchSlug((string) ($card['slug'] ?? ''));
+                $cardTitlePrefix = strtolower(substr((string) ($card['title'] ?? ''), 0, 15));
+
+                $existing = $existingSeries->first(function (Series $s) use ($cardSlug, $cardTitlePrefix): bool {
+                    if ($cardSlug !== '' && $this->normalizeMatchSlug((string) $s->slug) === $cardSlug) {
+                        return true;
+                    }
+
+                    if ($cardTitlePrefix !== '' && str_contains(strtolower($s->title), $cardTitlePrefix)) {
+                        return true;
+                    }
+
+                    return ! empty($s->original_title)
+                        && $cardTitlePrefix !== ''
+                        && str_contains(strtolower($s->original_title), $cardTitlePrefix);
+                });
+            }
 
             $results[] = array_merge($card, [
                 'is_imported' => (bool) $existing,
@@ -707,5 +807,116 @@ class MejortorrentImporter
                 $model->slug .= '-'.Str::lower(Str::random(4));
             }
         }
+    }
+
+    /**
+     * Busca si una URL de MejorTorrent ya fue importada (por ID de origen o slug normalizado).
+     */
+    public function findExistingBySourceUrl(string $url, string $type): Movie|Series|null
+    {
+        $modelClass = $type === 'series' ? Series::class : Movie::class;
+
+        if (preg_match('/\/(?:pelicula|serie)\/(\d+)/i', $url, $idMatch)) {
+            $sourceId = (int) $idMatch[1];
+            $map = $this->importedSourceMap($type === 'series' ? 'series' : 'movie');
+            if (isset($map[$sourceId])) {
+                $found = $modelClass::query()->find($map[$sourceId], ['id', 'title', 'slug']);
+                if ($found) {
+                    return $found;
+                }
+            }
+        }
+
+        $path = trim((string) parse_url($url, PHP_URL_PATH), '/');
+        if ($path === '') {
+            return null;
+        }
+
+        $segments = explode('/', $path);
+        $rawSegment = urldecode((string) end($segments));
+        $slug = Str::slug($rawSegment);
+
+        if ($slug === '') {
+            return null;
+        }
+
+        $normalizedSlug = $this->normalizeMatchSlug($slug);
+        $titleGuess = trim(str_replace('-', ' ', $rawSegment));
+
+        return $modelClass::query()
+            ->where(function ($query) use ($slug, $normalizedSlug, $titleGuess): void {
+                $query->where('slug', $slug)
+                    ->orWhere('slug', 'like', $slug.'-%')
+                    ->orWhere('title', $titleGuess)
+                    ->orWhere('original_title', $titleGuess);
+
+                if ($normalizedSlug !== '' && $normalizedSlug !== $slug) {
+                    $query->orWhere('slug', $normalizedSlug)
+                        ->orWhere('slug', 'like', $normalizedSlug.'-%');
+                }
+            })
+            ->first(['id', 'title', 'slug']);
+    }
+
+    protected function recordImportedSource(string $type, ?int $sourceId, int $localId): void
+    {
+        if (! $sourceId || $sourceId <= 0 || $localId <= 0) {
+            return;
+        }
+
+        $key = $type === 'series' ? 'scraper_imported_series_map' : 'scraper_imported_movie_map';
+        $map = $this->importedSourceMap($type);
+        $map[$sourceId] = $localId;
+
+        Setting::updateOrCreate(
+            ['key' => $key],
+            ['value' => json_encode($map)]
+        );
+    }
+
+    /**
+     * @return array<int, int>
+     */
+    protected function importedSourceMap(string $type): array
+    {
+        $key = $type === 'series' ? 'scraper_imported_series_map' : 'scraper_imported_movie_map';
+        $raw = Setting::query()->where('key', $key)->value('value');
+
+        if (! is_string($raw) || $raw === '') {
+            return [];
+        }
+
+        $decoded = json_decode($raw, true);
+        if (! is_array($decoded)) {
+            return [];
+        }
+
+        $result = [];
+        foreach ($decoded as $sourceId => $localId) {
+            $sid = (int) $sourceId;
+            $lid = (int) $localId;
+            if ($sid > 0 && $lid > 0) {
+                $result[$sid] = $lid;
+            }
+        }
+
+        return $result;
+    }
+
+    protected function normalizeMatchSlug(string $slug): string
+    {
+        $normalized = strtolower(trim($slug));
+        if ($normalized === '') {
+            return '';
+        }
+
+        // Quitar año + sufijo aleatorio de 4 chars (ej. -2025-a1b2), año (ej. -2025) y etiquetas de calidad al final
+        $normalized = (string) preg_replace('/-\d{4}-[a-z0-9]{4}$/i', '', $normalized);
+
+        return (string) preg_replace(
+            '/(?:-(?:4k|uhd|2160p|1080p|720p|bluray|microhd|dvdrip|hdrip|bdrip|screener|web-dl|hdr|\d{4}))+$/i',
+            '',
+            $normalized
+        );
     }
 }

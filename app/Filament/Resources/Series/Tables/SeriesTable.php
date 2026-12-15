@@ -90,7 +90,7 @@ class SeriesTable
                     ->boolean()
                     ->alignCenter(),
             ])
-            ->defaultSort('created_at', 'desc')
+            ->defaultSort('updated_at', 'desc')
             ->filters([
                 SelectFilter::make('status')
                     ->label('Estado')

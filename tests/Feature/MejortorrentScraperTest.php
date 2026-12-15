@@ -3,8 +3,10 @@
 namespace Tests\Feature;
 
 use App\Models\Movie;
+use App\Models\Setting;
 use App\Models\Torrent;
 use App\Models\User;
+use App\Services\HomeLayoutService;
 use App\Services\Scraper\MejortorrentClient;
 use App\Services\Scraper\MejortorrentImporter;
 use App\Services\SettingsService;
@@ -136,5 +138,95 @@ class MejortorrentScraperTest extends TestCase
             ->postJson('/admin/api/mejortorrent/test-connection')
             ->assertOk()
             ->assertJsonPath('success', true);
+    }
+
+    public function test_catalog_marks_movies_as_imported_by_normalized_slug_and_source_map(): void
+    {
+        $movieBySlug = Movie::factory()->create([
+            'title' => 'Rescate Implacable',
+            'original_title' => 'A Working Man',
+            'slug' => 'rescate-implacable-2025-a1b2',
+            'status' => 'published',
+        ]);
+
+        $movieByMap = Movie::factory()->create([
+            'title' => 'Título Completamente Distinto',
+            'slug' => 'titulo-completamente-distinto-2026',
+            'status' => 'published',
+        ]);
+
+        Setting::updateOrCreate(
+            ['key' => 'scraper_imported_movie_map'],
+            ['value' => json_encode([99002 => $movieByMap->id])]
+        );
+
+        $importer = app(MejortorrentImporter::class);
+        $method = new \ReflectionMethod($importer, 'annotateMovieCards');
+        $method->setAccessible(true);
+
+        $annotated = $method->invoke($importer, [
+            [
+                'id' => 99001,
+                'title' => 'Rescate Implacable 4k',
+                'url' => 'https://portal.test/pelicula/99001/Rescate-Implacable-4K',
+                'image_url' => '',
+                'quality' => '2160p 4K',
+                'slug' => 'rescate-implacable-4k',
+            ],
+            [
+                'id' => 99002,
+                'title' => 'Nombre Original En Portal',
+                'url' => 'https://portal.test/pelicula/99002/Nombre-Original-En-Portal',
+                'image_url' => '',
+                'quality' => '1080p',
+                'slug' => 'nombre-original-en-portal',
+            ],
+            [
+                'id' => 99003,
+                'title' => 'Pelicula Nueva Sin Importar',
+                'url' => 'https://portal.test/pelicula/99003/Pelicula-Nueva-Sin-Importar',
+                'image_url' => '',
+                'quality' => '1080p',
+                'slug' => 'pelicula-nueva-sin-importar',
+            ],
+        ]);
+
+        $this->assertTrue($annotated[0]['is_imported']);
+        $this->assertSame($movieBySlug->id, $annotated[0]['existing_id']);
+
+        $this->assertTrue($annotated[1]['is_imported']);
+        $this->assertSame($movieByMap->id, $annotated[1]['existing_id']);
+
+        $this->assertFalse($annotated[2]['is_imported']);
+        $this->assertNull($annotated[2]['existing_id']);
+
+        $found = $importer->findExistingBySourceUrl('https://portal.test/pelicula/99002/Nombre-Original-En-Portal', 'movie');
+        $this->assertNotNull($found);
+        $this->assertSame($movieByMap->id, $found->id);
+    }
+
+    public function test_home_slides_and_sections_place_most_recently_updated_movies_first(): void
+    {
+        $olderCreatedButRecentlyUpdated = Movie::factory()->create([
+            'title' => 'Editada Reciente',
+            'status' => 'published',
+            'backdrop_path' => 'movies/backdrops/recent.webp',
+            'is_featured' => false,
+            'created_at' => now()->subDays(10),
+            'updated_at' => now(),
+        ]);
+
+        $newerCreatedNotUpdated = Movie::factory()->create([
+            'title' => 'Creada Antes Sin Editar',
+            'status' => 'published',
+            'backdrop_path' => 'movies/backdrops/older.webp',
+            'is_featured' => false,
+            'created_at' => now()->subDays(2),
+            'updated_at' => now()->subDays(2),
+        ]);
+
+        $slides = app(HomeLayoutService::class)->slides();
+        $this->assertSame($olderCreatedButRecentlyUpdated->id, $slides->first()->id);
+        $this->assertSame($newerCreatedNotUpdated->id, $slides->last()->id);
     }
 }

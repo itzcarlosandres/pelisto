@@ -365,26 +365,6 @@ class MejortorrentApiController extends Controller
      */
     protected function findExistingByUrl(string $url, string $type): Movie|Series|null
     {
-        $path = trim((string) parse_url($url, PHP_URL_PATH), '/');
-        if ($path === '') {
-            return null;
-        }
-
-        $segments = explode('/', $path);
-        $rawSegment = urldecode((string) end($segments));
-        $slug = Str::slug($rawSegment);
-
-        if ($slug === '') {
-            return null;
-        }
-
-        $titleGuess = trim(str_replace('-', ' ', $rawSegment));
-        $modelClass = $type === 'series' ? Series::class : Movie::class;
-
-        return $modelClass::query()
-            ->where('slug', $slug)
-            ->orWhere('slug', 'like', $slug.'-%')
-            ->orWhere('title', $titleGuess)
-            ->first(['id', 'title', 'slug']);
+        return $this->importer->findExistingBySourceUrl($url, $type);
     }
 }

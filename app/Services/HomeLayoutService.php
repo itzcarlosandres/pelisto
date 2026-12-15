@@ -75,10 +75,10 @@ class HomeLayoutService
         if ($site['slider_mode'] === 'manual') {
             return $this->selected($site['slider_items'])->take($limit)->values();
         }
-        $movies = $this->applyCardRelations(Movie::published())->whereNotNull('backdrop_path')->where('backdrop_path', '!=', '')->orderByDesc('is_featured')->latest()->take($limit)->get();
-        $series = $this->applyCardRelations(Series::published())->whereNotNull('backdrop_path')->where('backdrop_path', '!=', '')->orderByDesc('is_featured')->latest()->take($limit)->get();
+        $movies = $this->applyCardRelations(Movie::published())->whereNotNull('backdrop_path')->where('backdrop_path', '!=', '')->orderByDesc('is_featured')->latest('updated_at')->take($limit)->get();
+        $series = $this->applyCardRelations(Series::published())->whereNotNull('backdrop_path')->where('backdrop_path', '!=', '')->orderByDesc('is_featured')->latest('updated_at')->take($limit)->get();
 
-        return $movies->toBase()->concat($series)->sortByDesc('created_at')->sortByDesc('is_featured')->take($limit)->values();
+        return $movies->toBase()->concat($series)->sortByDesc('updated_at')->sortByDesc('is_featured')->take($limit)->values();
     }
 
     /** @param array<int, array{reference: string}> $entries */
