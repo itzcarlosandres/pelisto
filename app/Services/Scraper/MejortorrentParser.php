@@ -209,6 +209,16 @@ class MejortorrentParser
             return null;
         }
 
+        // Limpiar sufijos de temporada/calidad (ej. "NCIS: Origins - 1ª Temporada" -> "NCIS: Origins")
+        $cleanSeriesTitle = trim((string) preg_replace(
+            '/\s*(?:[-–—|]\s*)?(?:\d+[ªa]?\s*Temporada|Temporada\s*\d+|4K|UHD|HDTV|1080p|720p)\s*$/iu',
+            '',
+            $title
+        ));
+        if ($cleanSeriesTitle !== '') {
+            $title = $cleanSeriesTitle;
+        }
+
         // Formato / Calidad
         $format = 'HDTV';
         if (preg_match('/<b class="bold">Formato:<\/b>\s*([^<]+)/i', $html, $m)) {

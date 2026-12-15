@@ -217,13 +217,14 @@ class MejortorrentClient
      *
      * @param  callable(?string): Response  $callback
      */
-    protected function sendWithRetries(callable $callback, string $url): ?Response
+    protected function sendWithRetries(callable $callback, string $url, bool $subRequest = false): ?Response
     {
         $maxAttempts = max(1, (int) $this->settings->get('scraper_max_retries', 3));
         $pauseMs = max(0, (int) $this->settings->get('scraper_request_delay_ms', 2500));
+        $effectivePauseMs = $subRequest ? min($pauseMs, 450) : $pauseMs;
 
-        if ($pauseMs > 0) {
-            usleep($pauseMs * 1000 + random_int(0, 400) * 1000);
+        if ($effectivePauseMs > 0) {
+            usleep($effectivePauseMs * 1000 + random_int(0, $subRequest ? 150 : 400) * 1000);
         }
 
         $refreshedWithFlare = false;
@@ -449,7 +450,8 @@ class MejortorrentClient
                     'content_id' => $contentId,
                     'tabla' => $tabla,
                 ]),
-            $apiUrl
+            $apiUrl,
+            true
         );
 
         if ($response?->successful() && $response->json('success')) {
@@ -498,7 +500,8 @@ class MejortorrentClient
                     'challenge' => $challenge,
                     'nonce' => $nonce,
                 ]),
-            $apiUrl
+            $apiUrl,
+            true
         );
 
         if ($response?->successful() && $response->json('success')) {
@@ -541,7 +544,8 @@ class MejortorrentClient
                 ]))
                 ->timeout(30)
                 ->get($url),
-            $url
+            $url,
+            true
         );
 
         if ($response?->successful()) {

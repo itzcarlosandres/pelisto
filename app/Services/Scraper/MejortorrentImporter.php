@@ -214,8 +214,13 @@ class MejortorrentImporter
      */
     public function importSeriesByUrl(string $url, bool $downloadImages = true): ?Series
     {
+        $this->lastError = null;
+
         $html = $this->client->fetchHtml($url, false);
         if (! $html) {
+            $this->lastError = $this->client->wasCaptchaRequired()
+                ? 'Cloudflare bloqueó el acceso a la ficha de la serie (reto/captcha requerido).'
+                : 'No se pudo obtener el HTML de la serie.';
             Log::error("MejortorrentImporter: No se pudo obtener el HTML de la serie {$url}");
 
             return null;
@@ -223,6 +228,7 @@ class MejortorrentImporter
 
         $data = $this->parser->parseSeriesDetail($html, $url);
         if (! $data) {
+            $this->lastError = 'No se pudieron extraer los datos de la serie (HTML inesperado).';
             Log::warning("MejortorrentImporter: No se pudieron parsear los datos de la serie {$url}");
 
             return null;
@@ -319,6 +325,10 @@ class MejortorrentImporter
 
             $quality = $this->normalizer->normalizeQuality($ep['quality']);
             $this->ensureQuality($quality);
+
+            if ($episode->torrents()->where('quality', $quality)->exists()) {
+                continue;
+            }
 
             // Resolver PoW y descargar el .torrent del episodio
             try {
