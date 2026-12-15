@@ -805,8 +805,9 @@ summary::-webkit-details-marker { display: none; }
 .poster-card__torrent { position: absolute; right: 0; bottom: 0; left: 0; z-index: 2; display: grid; gap: 4px; padding: 18px 9px 8px; color: #f5f7fb; background: linear-gradient(to bottom, transparent, #05070ce8 42%); font-size: 9px; line-height: 1.2; pointer-events: none; }
 .poster-card__torrent-primary, .poster-card__torrent-languages, .poster-card__torrent-languages > span { display: flex; align-items: center; }
 .poster-card__torrent-primary { gap: 5px; min-width: 0; }
-.poster-card__torrent-primary strong { font-size: 10px; font-weight: 750; letter-spacing: -.01em; }
-.poster-card__torrent-primary > span:last-child { padding-left: 5px; margin-left: 1px; border-left: 1px solid #ffffff42; color: #d5dbe7; font-variant-numeric: tabular-nums; }
+.poster-card__torrent-primary svg { color: #c9c4ff; flex-shrink: 0; }
+.poster-card__torrent-primary strong { display: inline-flex; align-items: center; padding: 2px 6px; border-radius: 5px; background: rgba(24, 28, 52, 0.92); border: 1px solid rgba(222, 218, 255, 0.4); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45); color: #f5f3ff; font-size: 9.5px; font-weight: 800; letter-spacing: .01em; line-height: 1.15; white-space: nowrap; flex-shrink: 0; }
+.poster-card__torrent-primary > span:last-child { padding-left: 2px; color: #d5dbe7; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .poster-card__torrent-languages { flex-wrap: wrap; gap: 4px 7px; color: #e7ebf2; }
 .poster-card__torrent-languages > span { gap: 3px; white-space: nowrap; }
 .poster-card__torrent-languages b { font-size: 8px; font-weight: 750; letter-spacing: .04em; }
