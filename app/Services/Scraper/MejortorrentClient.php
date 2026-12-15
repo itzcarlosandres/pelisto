@@ -131,7 +131,10 @@ class MejortorrentClient
                 ->post($flareUrl.'/v1', $payload);
 
             if ($response->successful() && $response->json('status') === 'ok') {
-                $this->captureFlareCookies((array) $response->json('solution.cookies', []));
+                $this->captureFlareCookies(
+                    (array) $response->json('solution.cookies', []),
+                    (string) $response->json('solution.userAgent', '')
+                );
                 $html = $response->json('solution.response');
 
                 return is_string($html) && $html !== '' ? $html : null;
@@ -180,11 +183,13 @@ class MejortorrentClient
      */
     protected function browserHeaders(array $extra = []): array
     {
+        $cfCookie = trim((string) $this->settings->get('mejortorrent_cf_clearance', ''));
+        $pairedUa = $cfCookie !== '' ? Cache::get('mejortorrent_cf_user_agent') : null;
+
         $headers = array_merge([
-            'User-Agent' => $this->getRandomUserAgent(),
+            'User-Agent' => is_string($pairedUa) && $pairedUa !== '' ? $pairedUa : $this->getRandomUserAgent(),
         ], $extra);
 
-        $cfCookie = trim((string) $this->settings->get('mejortorrent_cf_clearance', ''));
         if ($cfCookie !== '') {
             $headers['Cookie'] = 'cf_clearance='.$cfCookie;
         }
@@ -221,6 +226,8 @@ class MejortorrentClient
             usleep($pauseMs * 1000 + random_int(0, 400) * 1000);
         }
 
+        $refreshedWithFlare = false;
+
         for ($attempt = 1; $attempt <= $maxAttempts; $attempt++) {
             $proxy = $this->proxies->forRequest();
 
@@ -232,6 +239,7 @@ class MejortorrentClient
             }
 
             if ($response !== null && $response->successful()) {
+                $this->captchaRequired = false;
                 if ($proxy !== null) {
                     $this->proxies->markWorking($proxy);
                 }
@@ -246,6 +254,11 @@ class MejortorrentClient
             if ($response !== null && $this->isCloudflareChallenge($response)) {
                 $this->captchaRequired = true;
                 $this->clearClearance();
+
+                if (! $refreshedWithFlare && trim((string) $this->settings->get('flaresolverr_url', '')) !== '') {
+                    $refreshedWithFlare = true;
+                    $this->fetchViaFlareSolverr($this->getBaseUrl().'/');
+                }
             }
 
             if ($proxy !== null) {
@@ -308,6 +321,8 @@ class MejortorrentClient
         if ((string) $this->settings->get('mejortorrent_cf_clearance', '') !== '') {
             $this->settings->set('mejortorrent_cf_clearance', '');
         }
+
+        Cache::forget('mejortorrent_cf_user_agent');
     }
 
     protected function flareSession(string $flareUrl): ?string
@@ -360,11 +375,14 @@ class MejortorrentClient
      *
      * @param  array<int, array<string, mixed>>  $cookies
      */
-    protected function captureFlareCookies(array $cookies): void
+    protected function captureFlareCookies(array $cookies, string $userAgent = ''): void
     {
         foreach ($cookies as $cookie) {
             if (($cookie['name'] ?? null) === 'cf_clearance' && ! empty($cookie['value'])) {
                 $this->settings->set('mejortorrent_cf_clearance', (string) $cookie['value']);
+                if ($userAgent !== '') {
+                    Cache::put('mejortorrent_cf_user_agent', $userAgent, now()->addHours(12));
+                }
 
                 return;
             }
