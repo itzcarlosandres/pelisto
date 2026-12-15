@@ -13,9 +13,13 @@ use App\Services\CardTorrentMetadataService;
 use App\Services\SettingsService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 
 class CatalogController extends Controller
 {
+    /** @var array<string, string>|null */
+    private ?array $qualityColorsCache = null;
+
     public function __construct(
         protected CardTorrentMetadataService $cardMetadata,
         protected SettingsService $settings,
@@ -244,6 +248,7 @@ class CatalogController extends Controller
             'rating' => $movie->imdb_rating ?: $movie->rating_tmdb,
             'genres' => $movie->genres->map(fn ($g): array => ['name' => $g->name, 'slug' => $g->slug])->values(),
             'quality' => $meta['quality'] ?? null,
+            'quality_color' => $this->qualityColor($meta['quality'] ?? null),
             'size' => $meta['size'] ?? null,
             'languages' => isset($meta['languages'])
                 ? $meta['languages']->map(fn ($l): array => ['code' => $l->code, 'name' => $l->name, 'flag' => $l->flag])->values()
@@ -272,6 +277,7 @@ class CatalogController extends Controller
             'rating' => $series->imdb_rating ?: $series->rating_tmdb,
             'genres' => $series->genres->map(fn ($g): array => ['name' => $g->name, 'slug' => $g->slug])->values(),
             'quality' => $meta['quality'] ?? null,
+            'quality_color' => $this->qualityColor($meta['quality'] ?? null),
             'size' => $meta['size'] ?? null,
             'languages' => isset($meta['languages'])
                 ? $meta['languages']->map(fn ($l): array => ['code' => $l->code, 'name' => $l->name, 'flag' => $l->flag])->values()
@@ -287,6 +293,7 @@ class CatalogController extends Controller
         return [
             'id' => $torrent->id,
             'quality' => $torrent->quality,
+            'quality_color' => $this->qualityColor($torrent->quality),
             'codec' => $torrent->codec,
             'file_size' => $torrent->file_size,
             'audio_languages' => $torrent->audio_languages ?? [],
@@ -296,5 +303,20 @@ class CatalogController extends Controller
             'has_magnet' => filled($torrent->safe_magnet_link),
             'has_file' => filled($torrent->torrent_file_path),
         ];
+    }
+
+    private function qualityColor(?string $quality): ?string
+    {
+        if (! $quality) {
+            return null;
+        }
+
+        $this->qualityColorsCache ??= Cache::remember(
+            'catalog.quality_colors',
+            300,
+            fn (): array => Quality::pluck('badge_color', 'name')->filter()->all()
+        );
+
+        return $this->qualityColorsCache[$quality] ?? null;
     }
 }
