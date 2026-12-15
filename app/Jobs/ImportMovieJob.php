@@ -43,7 +43,7 @@ class ImportMovieJob implements ShouldQueue
         }
 
         if (! $movie) {
-            $tracker->failed($this->trackingId, 'No se pudo importar la película. Verifica que la URL sea accesible.');
+            $tracker->failed($this->trackingId, $importer->getLastError() ?? 'No se pudo importar la película. Verifica que la URL sea accesible.');
 
             return;
         }

@@ -505,11 +505,16 @@
             <div x-show="showQueueDetails" class="max-h-56 overflow-y-auto space-y-1.5 pt-1.5 pr-1 divide-y divide-gray-100 dark:divide-gray-800">
                 <template x-for="q in importQueue" :key="q.id">
                     <div class="pt-1.5 flex items-center justify-between gap-2 text-xs">
-                        <div class="flex items-center gap-2 truncate">
+                        <div class="flex items-center gap-2 min-w-0">
                             <template x-if="q.imageUrl">
                                 <img :src="q.imageUrl" class="w-5 h-7 object-cover rounded flex-shrink-0">
                             </template>
-                            <span class="truncate text-[11px] text-gray-800 dark:text-gray-200" x-text="q.title"></span>
+                            <div class="min-w-0">
+                                <div class="truncate text-[11px] text-gray-800 dark:text-gray-200" x-text="q.title"></div>
+                                <template x-if="q.status === 'error' && q.error">
+                                    <div class="truncate text-[10px] text-red-500 dark:text-red-400" x-text="q.error" :title="q.error"></div>
+                                </template>
+                            </div>
                         </div>
                         <div class="flex items-center gap-1.5 flex-shrink-0">
                             <template x-if="q.status === 'processing'">

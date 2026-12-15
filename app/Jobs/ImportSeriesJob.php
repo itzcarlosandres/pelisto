@@ -43,7 +43,7 @@ class ImportSeriesJob implements ShouldQueue
         }
 
         if (! $series) {
-            $tracker->failed($this->trackingId, 'No se pudo importar la serie. Verifica que la URL sea accesible.');
+            $tracker->failed($this->trackingId, $importer->getLastError() ?? 'No se pudo importar la serie. Verifica que la URL sea accesible.');
 
             return;
         }

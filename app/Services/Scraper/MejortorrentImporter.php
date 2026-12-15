@@ -24,6 +24,8 @@ use Illuminate\Support\Str;
 
 class MejortorrentImporter
 {
+    protected ?string $lastError = null;
+
     public function __construct(
         protected MejortorrentClient $client,
         protected MejortorrentParser $parser,
@@ -35,13 +37,23 @@ class MejortorrentImporter
         protected MediaNormalizer $normalizer,
     ) {}
 
+    public function getLastError(): ?string
+    {
+        return $this->lastError;
+    }
+
     /**
      * Importa una película completa desde su URL en DonTorrent / MejorTorrent.
      */
     public function importMovieByUrl(string $url, bool $downloadImages = true): ?Movie
     {
+        $this->lastError = null;
+
         $html = $this->client->fetchHtml($url, false);
         if (! $html) {
+            $this->lastError = $this->client->wasCaptchaRequired()
+                ? 'Cloudflare bloqueó el acceso a la ficha (reto/captcha requerido).'
+                : 'No se pudo obtener el HTML de la ficha.';
             Log::error("MejortorrentImporter: No se pudo obtener el HTML de {$url}");
 
             return null;
@@ -49,6 +61,7 @@ class MejortorrentImporter
 
         $data = $this->parser->parseMovieDetail($html, $url);
         if (! $data) {
+            $this->lastError = 'No se pudieron extraer los datos de la ficha (HTML inesperado).';
             Log::warning("MejortorrentImporter: No se pudieron parsear los datos de {$url}");
 
             return null;
@@ -89,6 +102,9 @@ class MejortorrentImporter
 
         // No publicar una película nueva vacía ("Sin enlaces") si falló la descarga del .torrent
         if (! $existing && ! $torrentInfo) {
+            $this->lastError = $this->client->wasCaptchaRequired()
+                ? 'Cloudflare bloqueó la descarga del .torrent (reto/captcha requerido).'
+                : 'No se pudo descargar el archivo .torrent desde el portal.';
             Log::warning("MejortorrentImporter: No se obtuvo archivo .torrent para {$data['title']}; se omite publicación sin enlaces.");
 
             return null;

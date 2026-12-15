@@ -151,18 +151,12 @@ class MejortorrentClient
      */
     protected function fetchDirect(string $url): ?string
     {
-        $headers = [
-            'User-Agent' => $this->getRandomUserAgent(),
+        $headers = $this->browserHeaders([
             'Accept' => 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
             'Accept-Language' => 'es-ES,es;q=0.9,en;q=0.8',
             'Cache-Control' => 'no-cache',
             'Pragma' => 'no-cache',
-        ];
-
-        $cfCookie = (string) $this->settings->get('mejortorrent_cf_clearance', '');
-        if ($cfCookie !== '') {
-            $headers['Cookie'] = 'cf_clearance='.$cfCookie;
-        }
+        ]);
 
         $response = $this->sendWithRetries(
             fn (?string $proxy): Response => $this->http($proxy)->withHeaders($headers)->timeout(25)->get($url),
@@ -176,6 +170,26 @@ class MejortorrentClient
         Log::warning("MejortorrentClient: Falló descarga de {$url} status ".($response?->status() ?? 'sin respuesta'));
 
         return null;
+    }
+
+    /**
+     * Cabeceras comunes de navegador (incluye cf_clearance si está configurado).
+     *
+     * @param  array<string, string>  $extra
+     * @return array<string, string>
+     */
+    protected function browserHeaders(array $extra = []): array
+    {
+        $headers = array_merge([
+            'User-Agent' => $this->getRandomUserAgent(),
+        ], $extra);
+
+        $cfCookie = trim((string) $this->settings->get('mejortorrent_cf_clearance', ''));
+        if ($cfCookie !== '') {
+            $headers['Cookie'] = 'cf_clearance='.$cfCookie;
+        }
+
+        return $headers;
     }
 
     /**
@@ -407,11 +421,10 @@ class MejortorrentClient
 
         $response = $this->sendWithRetries(
             fn (?string $proxy): Response => $this->http($proxy)
-                ->withHeaders([
-                    'User-Agent' => $this->getRandomUserAgent(),
+                ->withHeaders($this->browserHeaders([
                     'Content-Type' => 'application/json',
                     'Referer' => $referer ?: "{$base}/pelicula/{$contentId}/",
-                ])
+                ]))
                 ->timeout(15)
                 ->post($apiUrl, [
                     'action' => 'generate',
@@ -457,11 +470,10 @@ class MejortorrentClient
 
         $response = $this->sendWithRetries(
             fn (?string $proxy): Response => $this->http($proxy)
-                ->withHeaders([
-                    'User-Agent' => $this->getRandomUserAgent(),
+                ->withHeaders($this->browserHeaders([
                     'Content-Type' => 'application/json',
                     'Referer' => $referer ?: "{$base}/pelicula/{$contentId}/",
-                ])
+                ]))
                 ->timeout(15)
                 ->post($apiUrl, [
                     'action' => 'validate',
@@ -505,11 +517,10 @@ class MejortorrentClient
 
         $response = $this->sendWithRetries(
             fn (?string $proxy): Response => $this->http($proxy)
-                ->withHeaders([
-                    'User-Agent' => $this->getRandomUserAgent(),
+                ->withHeaders($this->browserHeaders([
                     'Accept' => '*/*',
                     'Referer' => $referer ?: $this->getBaseUrl().'/',
-                ])
+                ]))
                 ->timeout(30)
                 ->get($url),
             $url
