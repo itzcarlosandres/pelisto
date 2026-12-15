@@ -51,7 +51,7 @@ class MovieController extends Controller
             'tmdb' => $query->orderByDesc('rating_tmdb'),
             'views_today', 'views_historic', 'downloads' => $query->orderByDesc('views_count'),
             'title' => $query->orderBy('title'),
-            default => $query->latest('created_at'),
+            default => $query->latest('updated_at'),
         };
 
         $movies = $query->orderByDesc('id')->paginate((int) $site['movies_per_page'])->withQueryString();

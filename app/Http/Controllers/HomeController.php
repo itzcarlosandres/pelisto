@@ -29,9 +29,10 @@ class HomeController extends Controller
         $limit = max(6, min(24, (int) ($site['welcome_latest_count'] ?? 12)));
 
         $movies = Movie::published()
-            ->latest('created_at')
+            ->latest('updated_at')
+            ->latest('id')
             ->take($limit)
-            ->get(['id', 'title', 'slug', 'poster_path', 'release_year', 'created_at'])
+            ->get(['id', 'title', 'slug', 'poster_path', 'release_year', 'updated_at'])
             ->map(fn (Movie $movie): array => [
                 'id' => 'movie-'.$movie->id,
                 'title' => $movie->title,
@@ -39,13 +40,14 @@ class HomeController extends Controller
                 'type' => 'Película',
                 'poster' => $movie->poster_path ? $movie->poster_url : null,
                 'url' => route('movie.show', $movie->slug),
-                'created_at' => $movie->created_at?->timestamp ?? 0,
+                'created_at' => $movie->updated_at?->timestamp ?? 0,
             ]);
 
         $series = Series::published()
-            ->latest('created_at')
+            ->latest('updated_at')
+            ->latest('id')
             ->take($limit)
-            ->get(['id', 'title', 'slug', 'poster_path', 'first_air_year', 'created_at'])
+            ->get(['id', 'title', 'slug', 'poster_path', 'first_air_year', 'updated_at'])
             ->map(fn (Series $item): array => [
                 'id' => 'series-'.$item->id,
                 'title' => $item->title,
@@ -53,7 +55,7 @@ class HomeController extends Controller
                 'type' => 'Serie',
                 'poster' => $item->poster_path ? $item->poster_url : null,
                 'url' => route('series.show', $item->slug),
-                'created_at' => $item->created_at?->timestamp ?? 0,
+                'created_at' => $item->updated_at?->timestamp ?? 0,
             ]);
 
         $latestItems = $movies->concat($series)

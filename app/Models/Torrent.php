@@ -11,6 +11,8 @@ class Torrent extends Model
 {
     use HasFactory, SoftDeletes;
 
+    protected $touches = ['movie', 'series'];
+
     protected $fillable = [
         'movie_id', 'series_id', 'season_id', 'episode_id', 'quality', 'codec', 'audio_languages', 'subtitles',
         'file_size', 'file_size_bytes', 'magnet_link', 'torrent_file_path', 'info_hash',

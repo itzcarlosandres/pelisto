@@ -56,7 +56,7 @@ class SeriesController extends Controller
             'tmdb' => $query->orderByDesc('rating_tmdb'),
             'views_today', 'views_historic', 'downloads' => $query->orderByDesc('views_count'),
             'title' => $query->orderBy('title'),
-            default => $query->latest('created_at'),
+            default => $query->latest('updated_at'),
         };
 
         $seriesList = $query->orderByDesc('id')->paginate((int) $site['series_per_page'])->withQueryString();

@@ -45,12 +45,14 @@ class CatalogController extends Controller
 
         $recentMovies = Movie::published()
             ->with(['genres:id,name,slug', 'torrents'])
+            ->latest('updated_at')
             ->latest('id')
             ->limit(16)
             ->get();
 
         $recentSeries = Series::published()
             ->with(['genres:id,name,slug', 'torrents'])
+            ->latest('updated_at')
             ->latest('id')
             ->limit(16)
             ->get();
@@ -115,7 +117,7 @@ class CatalogController extends Controller
             if ($quality !== '') {
                 $movieQuery->whereHas('torrents', fn ($sub) => $sub->where('quality', $quality));
             }
-            $movieQuery = $sort === 'popular' ? $movieQuery->orderByDesc('views_count') : $movieQuery->latest('id');
+            $movieQuery = $sort === 'popular' ? $movieQuery->orderByDesc('views_count') : $movieQuery->latest('updated_at')->latest('id');
 
             $items = $items->concat(
                 $movieQuery->limit(40)->get()->map(fn (Movie $m): array => $this->serializeMovieCard($m, $languages, $priorities))
@@ -135,7 +137,7 @@ class CatalogController extends Controller
             if ($quality !== '') {
                 $seriesQuery->whereHas('torrents', fn ($sub) => $sub->where('quality', $quality));
             }
-            $seriesQuery = $sort === 'popular' ? $seriesQuery->orderByDesc('views_count') : $seriesQuery->latest('id');
+            $seriesQuery = $sort === 'popular' ? $seriesQuery->orderByDesc('views_count') : $seriesQuery->latest('updated_at')->latest('id');
 
             $items = $items->concat(
                 $seriesQuery->limit(40)->get()->map(fn (Series $s): array => $this->serializeSeriesCard($s, $languages, $priorities))

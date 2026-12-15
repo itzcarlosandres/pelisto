@@ -21,7 +21,7 @@ class HomeLayoutService
             'tmdb' => $query->orderByDesc('rating_tmdb'),
             'modified' => $query->latest('updated_at'),
             'views_historic' => $query->orderByDesc('views_count'),
-            default => $query->latest('created_at'),
+            default => $query->latest('updated_at'),
         };
 
         return $query->orderByDesc('id');
