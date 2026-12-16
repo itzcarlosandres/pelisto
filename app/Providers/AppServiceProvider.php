@@ -59,8 +59,14 @@ class AppServiceProvider extends ServiceProvider
             Cache::forget('catalog.quality_priorities');
             Cache::forget('catalog.quality_colors');
         });
-        Language::saved(fn () => Cache::forget('catalog.languages'));
-        Language::deleted(fn () => Cache::forget('catalog.languages'));
+        Language::saved(function (): void {
+            Cache::forget('catalog.languages');
+            Cache::forget('catalog.languages_data');
+        });
+        Language::deleted(function (): void {
+            Cache::forget('catalog.languages');
+            Cache::forget('catalog.languages_data');
+        });
         $this->app->scoped('account.saved-keys', fn () => auth()->check() ? auth()->user()->savedTitles()->get(['media_type', 'media_id'])->map(fn ($entry) => $entry->media_type.':'.$entry->media_id)->all() : []);
         View::composer('partials.comments', function ($view): void {
             $data = $view->getData();
@@ -70,7 +76,8 @@ class AppServiceProvider extends ServiceProvider
             $view->with('site', app(SettingsService::class)->site());
         });
         View::composer(['home', 'movies.*', 'series.*', 'downloads.*', 'account.list', 'account.recommendations'], function ($view): void {
-            $languages = Cache::remember('catalog.languages', 300, fn () => Language::orderBy('sort_order')->orderBy('name')->get());
+            $languagesData = Cache::remember('catalog.languages_data', 300, fn (): array => Language::orderBy('sort_order')->orderBy('name')->get()->map(fn (Language $language): array => $language->getAttributes())->all());
+            $languages = Language::hydrate($languagesData);
             $priorities = Cache::remember('catalog.quality_priorities', 300, fn (): array => Quality::orderBy('sort_order')->orderBy('id')->pluck('sort_order', 'name')->map(fn (int $priority): int => $priority)->all());
             $qualityColors = Cache::remember('catalog.quality_colors', 300, fn (): array => Quality::pluck('badge_color', 'name')->filter()->all());
 
