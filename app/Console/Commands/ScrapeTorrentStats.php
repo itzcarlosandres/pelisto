@@ -92,7 +92,7 @@ class ScrapeTorrentStats extends Command
             "udp://{$host}:{$port}",
             $errorCode,
             $errorMessage,
-            2,
+            1,
             STREAM_CLIENT_CONNECT
         );
 
@@ -100,7 +100,7 @@ class ScrapeTorrentStats extends Command
             return null;
         }
 
-        stream_set_timeout($socket, 2);
+        stream_set_timeout($socket, 1);
 
         try {
             $connectionId = $this->openConnection($socket);
