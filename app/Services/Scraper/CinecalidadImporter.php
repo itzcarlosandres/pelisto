@@ -10,8 +10,10 @@ use App\Services\DeepSeekService;
 use App\Services\ImageService;
 use App\Services\MediaNormalizer;
 use App\Services\MovieMetadataService;
+use App\Services\TorrentParserService;
 use App\Services\TranslationService;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
@@ -26,6 +28,7 @@ class CinecalidadImporter
         protected ImageService $images,
         protected TranslationService $translator,
         protected MediaNormalizer $normalizer,
+        protected TorrentParserService $torrentParser,
     ) {}
 
     public function getLastError(): ?string
@@ -90,11 +93,14 @@ class CinecalidadImporter
 
             $quality = $this->normalizer->normalizeQuality($link['quality']);
             $hashKey = $extracted['info_hash'] ?: md5($extracted['magnet_link']);
+            $sizeMeta = $this->resolveMetadataFromHash($extracted['info_hash']);
             $magnets[$hashKey] = [
                 'quality' => $quality,
                 'magnet_link' => $extracted['magnet_link'],
                 'info_hash' => $extracted['info_hash'],
                 'audio_languages' => $this->normalizer->normalizeAudioLanguages($extracted['audio_languages']),
+                'file_size' => $sizeMeta['file_size'],
+                'file_size_bytes' => $sizeMeta['file_size_bytes'],
             ];
         }
 
@@ -185,6 +191,8 @@ class CinecalidadImporter
                     'quality' => $item['quality'],
                     'magnet_link' => $item['magnet_link'],
                     'audio_languages' => $item['audio_languages'],
+                    'file_size' => $item['file_size'] ?? $existingTorrent->file_size,
+                    'file_size_bytes' => $item['file_size_bytes'] ?? $existingTorrent->file_size_bytes,
                     'is_verified' => true,
                 ]);
             } else {
@@ -194,6 +202,8 @@ class CinecalidadImporter
                     'magnet_link' => $item['magnet_link'],
                     'info_hash' => $item['info_hash'],
                     'audio_languages' => $item['audio_languages'],
+                    'file_size' => $item['file_size'],
+                    'file_size_bytes' => $item['file_size_bytes'],
                     'is_verified' => true,
                 ]);
             }
@@ -353,6 +363,59 @@ class CinecalidadImporter
         }
 
         return ['imported' => $imported];
+    }
+
+    /**
+     * Intenta resolver el tamaño real del torrent consultando itorrents.org por info_hash.
+     *
+     * @return array{file_size: ?string, file_size_bytes: ?int}
+     */
+    public function resolveMetadataFromHash(?string $infoHash): array
+    {
+        if (empty($infoHash)) {
+            return ['file_size' => null, 'file_size_bytes' => null];
+        }
+
+        $hashUpper = strtoupper(trim($infoHash));
+        $url = "https://itorrents.org/torrent/{$hashUpper}.torrent";
+
+        try {
+            $request = Http::timeout(6)->withHeaders([
+                'User-Agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+            ]);
+
+            if (app()->isLocal()) {
+                $request = $request->withoutVerifying();
+            }
+
+            $response = $request->get($url);
+            $body = $response->body();
+
+            if (! $response->successful() || strlen($body) < 60 || ! str_contains($body, 'info')) {
+                return ['file_size' => null, 'file_size_bytes' => null];
+            }
+
+            $tmp = tempnam(sys_get_temp_dir(), 'cine_tor_');
+            if ($tmp === false) {
+                return ['file_size' => null, 'file_size_bytes' => null];
+            }
+
+            try {
+                file_put_contents($tmp, $body);
+                $parsed = $this->torrentParser->parse($tmp);
+
+                return [
+                    'file_size' => $parsed['file_size'] ?: null,
+                    'file_size_bytes' => $parsed['file_size_bytes'] > 0 ? (int) $parsed['file_size_bytes'] : null,
+                ];
+            } finally {
+                @unlink($tmp);
+            }
+        } catch (\Throwable $e) {
+            Log::debug("CinecalidadImporter: No se pudo resolver tamaño para {$hashUpper}: {$e->getMessage()}");
+
+            return ['file_size' => null, 'file_size_bytes' => null];
+        }
     }
 
     /**
