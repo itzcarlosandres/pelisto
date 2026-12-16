@@ -322,6 +322,14 @@
 
                     <!-- Action Buttons -->
                     <div class="flex items-center gap-1.5">
+                        <button type="button" @click="importCurrentPage()"
+                                :disabled="isLoadingCatalog || getPendingPageItems().length === 0"
+                                class="px-3 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 hover:bg-emerald-100 dark:hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-500/25 text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                                title="Encolar todas las fichas pendientes de esta página">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                            <span x-text="`Importar pág. ${currentPage} (${getPendingPageItems().length})`"></span>
+                        </button>
+
                         <button x-show="activeSource === 'mejortorrent'" type="button" @click="syncLatestBatch()" :disabled="isSyncingBatch || isLoadingCatalog"
                                 class="px-3 py-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-500/10 hover:bg-indigo-100 dark:hover:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 border border-indigo-200/60 dark:border-indigo-500/20 text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50">
                             <svg :class="isSyncingBatch ? 'animate-spin' : ''" class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
@@ -945,6 +953,16 @@
                     const pendingList = this.importQueue.filter(q => q.status === 'pending');
                     const idx = pendingList.findIndex(q => q.url === url);
                     return idx >= 0 ? (idx + 1) : null;
+                },
+
+                getPendingPageItems() {
+                    return (this.items || []).filter(item => !item.is_imported && !this.isItemInQueue(item.url));
+                },
+
+                importCurrentPage() {
+                    const pending = this.getPendingPageItems();
+                    if (!pending.length) return;
+                    pending.forEach(item => this.enqueueCard(item));
                 },
 
                 removeFromQueue(url) {
