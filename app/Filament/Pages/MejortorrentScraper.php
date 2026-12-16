@@ -17,13 +17,13 @@ class MejortorrentScraper extends Page
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedArrowDownTray;
 
-    protected static ?string $navigationLabel = 'Scraper MejorTorrent';
+    protected static ?string $navigationLabel = 'Scraper';
 
     protected static string|\UnitEnum|null $navigationGroup = 'Herramientas';
 
     protected static ?int $navigationSort = 4;
 
-    protected static ?string $title = 'Scraper MejorTorrent / DonTorrent';
+    protected static ?string $title = 'Scraper';
 
     protected Width|string|null $maxContentWidth = Width::Full;
 
@@ -94,6 +94,6 @@ class MejortorrentScraper extends Page
 
     public function getSubheading(): ?string
     {
-        return 'Explora el catálogo en vivo de DonTorrent / MejorTorrent, resuelve automáticamente el PoW y descarga torrents con la marca PeliculasTorrent a 1-clic.';
+        return null;
     }
 }

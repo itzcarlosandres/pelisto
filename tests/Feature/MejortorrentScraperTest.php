@@ -34,7 +34,7 @@ class MejortorrentScraperTest extends TestCase
 
         $response = $this->actingAs($admin)->get('/admin/mejortorrent-scraper');
         $response->assertOk();
-        $response->assertSee('Scraper MejorTorrent');
+        $response->assertSee('Scraper');
     }
 
     public function test_admin_can_read_and_save_scraper_settings(): void
