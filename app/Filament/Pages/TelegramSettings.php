@@ -159,11 +159,22 @@ class TelegramSettings extends Page
                                 $stats = $telegram->stats();
                                 $limitLabel = $stats['daily_limit'] === 0 ? '∞' : (string) $stats['daily_limit'];
                                 $autopilotActive = $telegram->isAutopilotEnabled();
+                                $settingsSvc = app(SettingsService::class);
+                                $lastRun = $settingsSvc->get('telegram_last_run_at');
+                                $lastError = $settingsSvc->get('telegram_last_error');
 
                                 $badgeClass = $autopilotActive
                                     ? 'text-emerald-400'
                                     : 'text-amber-400';
                                 $statusText = $autopilotActive ? 'Cada 1 min (Activo)' : 'Pausado';
+
+                                $diagnosticHtml = $lastRun
+                                    ? '<span>Último envío: <strong class="text-white">'.e($lastRun).'</strong></span>'
+                                    : '<span class="text-amber-300">Aún no ha corrido el cron automático (asegúrate de tener <code>php artisan schedule:run</code> cada 1 min).</span>';
+
+                                if (! empty($lastError)) {
+                                    $diagnosticHtml .= '<span class="w-full rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-1.5 text-rose-300">Último error: '.e($lastError).'</span>';
+                                }
 
                                 return new HtmlString(
                                     '<div class="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl border border-white/10 bg-white/[0.02] px-4 py-3 text-xs text-gray-300">'
@@ -171,6 +182,7 @@ class TelegramSettings extends Page
                                     .'<span>Enviados hoy: <strong class="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-emerald-300">'.$stats['sent_today'].' / '.$limitLabel.'</strong></span>'
                                     .'<span>En cola pendientes: <strong class="rounded-md border border-sky-500/30 bg-sky-500/10 px-2 py-0.5 text-sky-300">'.$stats['pending_count'].'</strong></span>'
                                     .'<span>Total histórico: <strong class="text-white">'.$stats['total_sent'].'</strong></span>'
+                                    .$diagnosticHtml
                                     .'</div>'
                                 );
                             })

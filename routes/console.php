@@ -40,7 +40,7 @@ Schedule::command(MejortorrentScrapeCommand::class, ['--from-settings'])
 Schedule::command(PublishTelegramCommand::class)
     ->everyMinute()
     ->withoutOverlapping(5)
-    ->when(fn () => (bool) app(SettingsService::class)->get('telegram_autopilot_enabled', false));
+    ->when(fn () => filter_var(app(SettingsService::class)->get('telegram_autopilot_enabled', '0'), FILTER_VALIDATE_BOOLEAN));
 
 // Register commands
 if (! isset($GLOBALS['commands_registered'])) {

@@ -126,7 +126,7 @@ class TelegramPublisherService
 
     public function isAutopilotEnabled(): bool
     {
-        return (bool) $this->settings->get('telegram_autopilot_enabled', false);
+        return filter_var($this->settings->get('telegram_autopilot_enabled', '0'), FILTER_VALIDATE_BOOLEAN);
     }
 
     public function canDispatchToday(): bool
@@ -201,6 +201,12 @@ class TelegramPublisherService
 
         $sent = $this->sendItem($token, $channelId, $item);
 
+        $this->settings->setMany([
+            'telegram_last_run_at' => now()->toDateTimeString(),
+            'telegram_last_status' => $sent['ok'] ? 'ok' : 'error',
+            'telegram_last_error' => $sent['ok'] ? '' : $sent['message'],
+        ]);
+
         if (! $sent['ok']) {
             return [
                 'dispatched' => false,
@@ -265,7 +271,9 @@ class TelegramPublisherService
         $url = route($isSeries ? 'series.show' : 'movie.show', $item->slug);
         $message = $this->renderMessage($item);
 
-        $replyMarkup = json_encode([
+        $isPublicHttpsUrl = str_starts_with($url, 'https://') || (str_starts_with($url, 'http://') && ! str_contains($url, 'localhost') && ! str_contains($url, '127.0.0.1'));
+
+        $replyMarkup = $isPublicHttpsUrl ? json_encode([
             'inline_keyboard' => [
                 [
                     [
@@ -274,37 +282,55 @@ class TelegramPublisherService
                     ],
                 ],
             ],
-        ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : null;
 
         try {
             $posterDisk = Storage::disk('public');
             $hasLocalPoster = ! empty($item->poster_path) && $posterDisk->exists($item->poster_path);
+            $response = null;
 
             if ($hasLocalPoster) {
                 $caption = mb_strlen($message) > 1000
                     ? Str::limit(strip_tags($message), 980)."\n\n🔗 ".e($url)
                     : $message;
 
+                $payload = [
+                    'chat_id' => $channelId,
+                    'caption' => $caption,
+                    'parse_mode' => 'HTML',
+                ];
+                if ($replyMarkup !== null) {
+                    $payload['reply_markup'] = $replyMarkup;
+                }
+
                 $response = Http::timeout(20)
                     ->attach('photo', $posterDisk->get($item->poster_path), basename($item->poster_path))
-                    ->post("https://api.telegram.org/bot{$token}/sendPhoto", [
-                        'chat_id' => $channelId,
-                        'caption' => $caption,
-                        'parse_mode' => 'HTML',
-                        'reply_markup' => $replyMarkup,
-                    ]);
-            } else {
+                    ->post("https://api.telegram.org/bot{$token}/sendPhoto", $payload);
+
+                // Si Telegram rechaza la foto (ej. formato webp o tamaño), reintentar como mensaje de texto
+                $photoData = $response->json();
+                if (! $response->successful() || empty($photoData['ok'])) {
+                    Log::warning("TelegramPublisherService: sendPhoto falló para {$item->title}, reintentando con sendMessage: ".($photoData['description'] ?? ('HTTP '.$response->status())));
+                    $response = null;
+                }
+            }
+
+            if ($response === null) {
                 $text = mb_strlen($message) > 4000
                     ? Str::limit(strip_tags($message), 3950)
                     : $message;
 
-                $response = Http::timeout(15)->post("https://api.telegram.org/bot{$token}/sendMessage", [
+                $payload = [
                     'chat_id' => $channelId,
                     'text' => $text,
                     'parse_mode' => 'HTML',
                     'disable_web_page_preview' => false,
-                    'reply_markup' => $replyMarkup,
-                ]);
+                ];
+                if ($replyMarkup !== null) {
+                    $payload['reply_markup'] = $replyMarkup;
+                }
+
+                $response = Http::timeout(15)->post("https://api.telegram.org/bot{$token}/sendMessage", $payload);
             }
 
             $data = $response->json();
