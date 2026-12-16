@@ -13,6 +13,7 @@ use App\Services\CardTorrentMetadataService;
 use App\Services\SettingsService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 
 class CatalogController extends Controller
@@ -150,6 +151,73 @@ class CatalogController extends Controller
 
         return response()->json([
             'items' => $items->values(),
+        ]);
+    }
+
+    public function latestReleases(Request $request): JsonResponse
+    {
+        $limit = max(1, min(30, $request->integer('limit', 20)));
+        $sinceRaw = trim($request->string('since', '')->toString());
+        $since = null;
+
+        if ($sinceRaw !== '') {
+            try {
+                $since = Carbon::parse($sinceRaw);
+            } catch (\Throwable) {
+                $since = null;
+            }
+        }
+
+        $priorities = Quality::query()->pluck('sort_order', 'name')->all();
+        $languages = Language::query()->get()->keyBy('code');
+
+        $cacheKey = 'api.v1.releases.latest:'.($since?->timestamp ?? 'all').':'.$limit;
+
+        $items = Cache::remember($cacheKey, 60, function () use ($since, $limit, $languages, $priorities): array {
+            $movieQuery = Movie::published()
+                ->with(['genres:id,name,slug', 'torrents'])
+                ->latest('updated_at')
+                ->latest('id');
+
+            $seriesQuery = Series::published()
+                ->with(['genres:id,name,slug', 'torrents'])
+                ->latest('updated_at')
+                ->latest('id');
+
+            if ($since) {
+                $movieQuery->where('updated_at', '>', $since);
+                $seriesQuery->where('updated_at', '>', $since);
+            }
+
+            $movies = $movieQuery->take($limit)->get()->map(function (Movie $movie) use ($languages, $priorities): array {
+                return array_merge($this->serializeMovieCard($movie, $languages, $priorities), [
+                    'updated_at' => $movie->updated_at?->toIso8601String(),
+                    'timestamp' => $movie->updated_at?->timestamp ?? 0,
+                ]);
+            });
+
+            $series = $seriesQuery->take($limit)->get()->map(function (Series $item) use ($languages, $priorities): array {
+                return array_merge($this->serializeSeriesCard($item, $languages, $priorities), [
+                    'updated_at' => $item->updated_at?->toIso8601String(),
+                    'timestamp' => $item->updated_at?->timestamp ?? 0,
+                ]);
+            });
+
+            return $movies->concat($series)
+                ->sortByDesc('timestamp')
+                ->take($limit)
+                ->map(function (array $row): array {
+                    unset($row['timestamp']);
+
+                    return $row;
+                })
+                ->values()
+                ->all();
+        });
+
+        return response()->json([
+            'items' => $items,
+            'server_time' => now()->toIso8601String(),
         ]);
     }
 

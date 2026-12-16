@@ -94,4 +94,37 @@ class LauncherApiTest extends TestCase
             ->assertJsonPath('quota.used', 1)
             ->assertJsonPath('quota.remaining', 4);
     }
+
+    public function test_launcher_latest_releases_endpoint_filters_by_since(): void
+    {
+        $oldMovie = Movie::factory()->create([
+            'title' => 'Película Antigua',
+            'status' => 'published',
+            'updated_at' => now()->subHours(5),
+        ]);
+
+        $newMovie = Movie::factory()->create([
+            'title' => 'Estreno Reciente',
+            'status' => 'published',
+            'updated_at' => now(),
+        ]);
+
+        $newSeries = Series::factory()->create([
+            'title' => 'Serie Reciente',
+            'status' => 'published',
+            'updated_at' => now()->addSecond(),
+        ]);
+
+        $this->getJson('/api/v1/releases/latest')
+            ->assertOk()
+            ->assertJsonCount(3, 'items')
+            ->assertJsonPath('items.0.title', 'Serie Reciente')
+            ->assertJsonPath('items.1.title', 'Estreno Reciente');
+
+        $since = now()->subMinutes(10)->toIso8601String();
+        $this->getJson('/api/v1/releases/latest?since='.urlencode($since))
+            ->assertOk()
+            ->assertJsonCount(2, 'items')
+            ->assertJsonMissing(['title' => $oldMovie->title]);
+    }
 }
