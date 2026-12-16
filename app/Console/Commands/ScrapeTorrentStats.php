@@ -7,7 +7,9 @@ use Illuminate\Console\Command;
 
 class ScrapeTorrentStats extends Command
 {
-    protected $signature = 'torrents:scrape-stats {--tracker= : Tracker UDP concreto (host:port)}';
+    protected $signature = 'torrents:scrape-stats
+                            {--tracker= : Tracker UDP concreto (host:port)}
+                            {--limit=100 : Máximo de torrents a consultar por ejecución}';
 
     protected $description = 'Actualiza seeders/leechers de torrents consultando trackers UDP públicos.';
 
@@ -27,7 +29,12 @@ class ScrapeTorrentStats extends Command
             ? [(string) $this->option('tracker')]
             : $this->trackers;
 
-        $torrents = Torrent::whereNotNull('info_hash')->get();
+        $limit = max(1, (int) $this->option('limit'));
+        $torrents = Torrent::whereNotNull('info_hash')
+            ->where('updated_at', '<', now()->subHours(6))
+            ->orderBy('updated_at')
+            ->limit($limit)
+            ->get();
 
         if ($torrents->isEmpty()) {
             $this->components->info('No hay torrents con info hash para consultar.');
@@ -54,10 +61,10 @@ class ScrapeTorrentStats extends Command
                     continue;
                 }
 
-                $torrent->update([
+                $torrent->forceFill([
                     'seeders_count' => $stats['seeders'],
                     'leechers_count' => $stats['leechers'],
-                ]);
+                ])->saveQuietly();
                 $updated++;
                 break;
             }

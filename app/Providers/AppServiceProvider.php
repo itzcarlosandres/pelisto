@@ -70,7 +70,7 @@ class AppServiceProvider extends ServiceProvider
             $view->with('site', app(SettingsService::class)->site());
         });
         View::composer(['home', 'movies.*', 'series.*', 'downloads.*', 'account.list', 'account.recommendations'], function ($view): void {
-            $languages = Language::orderBy('sort_order')->orderBy('name')->get();
+            $languages = Cache::remember('catalog.languages', 300, fn () => Language::orderBy('sort_order')->orderBy('name')->get());
             $priorities = Cache::remember('catalog.quality_priorities', 300, fn (): array => Quality::orderBy('sort_order')->orderBy('id')->pluck('sort_order', 'name')->map(fn (int $priority): int => $priority)->all());
             $qualityColors = Cache::remember('catalog.quality_colors', 300, fn (): array => Quality::pluck('badge_color', 'name')->filter()->all());
 

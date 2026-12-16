@@ -14,7 +14,7 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
-Schedule::command(ScrapeTorrentStats::class)->hourly();
+Schedule::command(ScrapeTorrentStats::class, ['--limit=80'])->hourly()->withoutOverlapping(55);
 Schedule::command(PruneTitleVisits::class)->daily();
 Schedule::command(ExpireMemberships::class)->daily();
 $scraperCron = '0 */2 * * *';
