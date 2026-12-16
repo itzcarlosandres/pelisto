@@ -1,5 +1,5 @@
 <x-filament-panels::page>
-    <div x-data="mejortorrentScraper()" x-init="init()" class="space-y-5 font-sans relative">
+    <div wire:ignore x-data="mejortorrentScraper()" x-init="init()" class="space-y-5 font-sans relative">
 
         <!-- 1. Stats and Quick Controls Bar -->
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
@@ -755,13 +755,14 @@
                 connectionOk: false,
 
                 // Catálogo
-                activeSource: 'mejortorrent',
+                activeSource: localStorage.getItem('scraper_active_source') === 'cinecalidad' ? 'cinecalidad' : 'mejortorrent',
                 cinecalidadSearch: '',
                 contentType: 'movies',
                 activeQuality: 'all',
                 currentPage: 1,
                 hasNextPage: true,
                 isLoadingCatalog: false,
+                catalogRequestId: 0,
                 items: [],
                 paginationData: { pages: [1] },
                 pageJumpInput: '',
@@ -786,6 +787,9 @@
                 setSource(src) {
                     if (this.activeSource === src) return;
                     this.activeSource = src;
+                    try {
+                        localStorage.setItem('scraper_active_source', src);
+                    } catch (e) {}
                     this.currentPage = 1;
                     this.items = [];
                     this.loadCatalog(1);
@@ -807,22 +811,28 @@
                 },
 
                 async loadCatalog(page = 1) {
+                    const requestId = ++this.catalogRequestId;
+                    const requestedSource = this.activeSource;
+
                     this.isLoadingCatalog = true;
                     this.currentPage = page;
 
-                    const endpoint = this.activeSource === 'cinecalidad'
+                    const endpoint = requestedSource === 'cinecalidad'
                         ? '/admin/api/cinecalidad/movies'
                         : (this.contentType === 'series'
                             ? '/admin/api/mejortorrent/series'
                             : '/admin/api/mejortorrent/movies');
 
-                    const query = this.activeSource === 'cinecalidad'
+                    const query = requestedSource === 'cinecalidad'
                         ? `page=${page}&search=${encodeURIComponent(this.cinecalidadSearch || '')}`
                         : `page=${page}&quality=${this.activeQuality}`;
 
                     try {
                         const res = await fetch(`${endpoint}?${query}`);
                         const data = await res.json();
+                        if (requestId !== this.catalogRequestId || requestedSource !== this.activeSource) {
+                            return;
+                        }
                         if (data.success) {
                             this.items = data.items;
                             this.hasNextPage = data.pagination.has_next;
@@ -830,9 +840,13 @@
                             this.paginationData = data.pagination || { pages: [this.currentPage] };
                         }
                     } catch (e) {
-                        console.error('Error al cargar catálogo:', e);
+                        if (requestId === this.catalogRequestId) {
+                            console.error('Error al cargar catálogo:', e);
+                        }
                     } finally {
-                        this.isLoadingCatalog = false;
+                        if (requestId === this.catalogRequestId) {
+                            this.isLoadingCatalog = false;
+                        }
                     }
                 },
 
