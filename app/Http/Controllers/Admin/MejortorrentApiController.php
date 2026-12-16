@@ -251,6 +251,8 @@ class MejortorrentApiController extends Controller
                 'mejortorrent_cron_movies_limit' => (int) $this->settings->get('mejortorrent_cron_movies_limit', '3'),
                 'mejortorrent_cron_series_limit' => (int) $this->settings->get('mejortorrent_cron_series_limit', '3'),
                 'mejortorrent_cron_quality' => $this->settings->get('mejortorrent_cron_quality', 'all'),
+                'cinecalidad_auto_cross' => (bool) $this->settings->get('cinecalidad_auto_cross', true),
+                'cinecalidad_cron_limit' => (int) $this->settings->get('cinecalidad_cron_limit', '0'),
                 'mejortorrent_cron_last_run' => is_array($lastRun) ? $lastRun : null,
             ],
         ]);
@@ -275,6 +277,8 @@ class MejortorrentApiController extends Controller
             'mejortorrent_cron_movies_limit' => ['nullable', 'integer', 'min:0', 'max:50'],
             'mejortorrent_cron_series_limit' => ['nullable', 'integer', 'min:0', 'max:50'],
             'mejortorrent_cron_quality' => ['nullable', 'in:all,hd,4k'],
+            'cinecalidad_auto_cross' => ['nullable', 'boolean'],
+            'cinecalidad_cron_limit' => ['nullable', 'integer', 'min:0', 'max:20'],
         ]);
 
         if ($request->has('mejortorrent_base_url')) {
@@ -327,6 +331,14 @@ class MejortorrentApiController extends Controller
 
         if ($request->has('mejortorrent_cron_quality')) {
             $this->settings->set('mejortorrent_cron_quality', (string) $validated['mejortorrent_cron_quality']);
+        }
+
+        if ($request->has('cinecalidad_auto_cross')) {
+            $this->settings->set('cinecalidad_auto_cross', $request->boolean('cinecalidad_auto_cross') ? '1' : '0');
+        }
+
+        if ($request->has('cinecalidad_cron_limit')) {
+            $this->settings->set('cinecalidad_cron_limit', (string) $validated['cinecalidad_cron_limit']);
         }
 
         return response()->json([

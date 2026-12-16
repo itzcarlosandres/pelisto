@@ -15,6 +15,7 @@ use App\Services\ImageService;
 use App\Services\MediaNormalizer;
 use App\Services\MovieMetadataService;
 use App\Services\SeriesMetadataService;
+use App\Services\SettingsService;
 use App\Services\Storage\TorrentStorageService;
 use App\Services\TranslationService;
 use Illuminate\Database\Eloquent\Model;
@@ -208,6 +209,14 @@ class MejortorrentImporter
 
         if ($includeSiblingQualities) {
             $this->importSiblingMovieQualities($movie, $url, $downloadImages);
+
+            if ((bool) app(SettingsService::class)->get('cinecalidad_auto_cross', true)) {
+                try {
+                    app(CinecalidadImporter::class)->attachLatinoByMovie($movie);
+                } catch (\Throwable $latEx) {
+                    Log::warning("MejortorrentImporter: Cruce automático Cinecalidad falló para {$movie->title}: {$latEx->getMessage()}");
+                }
+            }
         }
 
         return $movie;

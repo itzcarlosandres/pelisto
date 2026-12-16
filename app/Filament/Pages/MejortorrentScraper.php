@@ -59,6 +59,10 @@ class MejortorrentScraper extends Page
 
     public string $cronQuality = 'all';
 
+    public bool $cinecalidadAutoCross = true;
+
+    public int $cinecalidadCronLimit = 0;
+
     /** @var array<string, mixed>|null */
     public ?array $cronLastRun = null;
 
@@ -88,6 +92,8 @@ class MejortorrentScraper extends Page
         $this->cronMoviesLimit = max(0, min(50, (int) $settings->get('mejortorrent_cron_movies_limit', '3')));
         $this->cronSeriesLimit = max(0, min(50, (int) $settings->get('mejortorrent_cron_series_limit', '3')));
         $this->cronQuality = (string) $settings->get('mejortorrent_cron_quality', 'all');
+        $this->cinecalidadAutoCross = (bool) $settings->get('cinecalidad_auto_cross', true);
+        $this->cinecalidadCronLimit = max(0, min(20, (int) $settings->get('cinecalidad_cron_limit', '0')));
         $lastRun = json_decode((string) $settings->get('mejortorrent_cron_last_run', ''), true);
         $this->cronLastRun = is_array($lastRun) ? $lastRun : null;
     }

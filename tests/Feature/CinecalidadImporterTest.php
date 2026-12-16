@@ -67,4 +67,52 @@ class CinecalidadImporterTest extends TestCase
         ]);
         $this->assertSame(3, $movie->torrents()->count());
     }
+
+    public function test_attach_latino_by_movie_rejects_mismatched_year_and_accepts_matching_year(): void
+    {
+        $movie2025 = Movie::factory()->create([
+            'title' => 'El Mono',
+            'slug' => 'el-mono-2025',
+            'release_year' => 2025,
+            'status' => 'published',
+        ]);
+
+        Torrent::factory()->for($movie2025)->create([
+            'quality' => '1080p',
+            'info_hash' => '1111111111111111111111111111111111111111',
+            'audio_languages' => ['cas'],
+        ]);
+
+        Http::fake([
+            'https://www.cinecalidad.my/?s=*' => Http::response(<<<'HTML'
+                <a href="https://www.cinecalidad.my/pelicula/el-mono-2015/">
+                    <img src="https://www.cinecalidad.my/poster-2015.jpg" title="El Mono (2015)">
+                </a>
+                <a href="https://www.cinecalidad.my/pelicula/el-mono-2025/">
+                    <img src="https://www.cinecalidad.my/poster-2025.jpg" title="El Mono (2025)">
+                </a>
+            HTML, 200),
+            'https://www.cinecalidad.my/pelicula/el-mono-2025/*' => Http::response(<<<'HTML'
+                <html>
+                    <body>
+                        <h1>El Mono (2025)</h1>
+                        <a href="https://www.cinecalidad.my/protect/ver.php?i=mono25&title=El%20Mono%20%282025%29">BitTorrent</a>
+                    </body>
+                </html>
+            HTML, 200),
+            'https://www.cinecalidad.my/protect/ver.php?i=mono25*' => Http::response(
+                '<input value="magnet:?xt=urn:btih:2222222222222222222222222222222222222222&dn=El.Mono.2025.1080p-lat.mp4">',
+                200
+            ),
+        ]);
+
+        $attached = app(CinecalidadImporter::class)->attachLatinoByMovie($movie2025);
+
+        $this->assertTrue($attached);
+        $this->assertDatabaseHas('torrents', [
+            'movie_id' => $movie2025->id,
+            'info_hash' => '2222222222222222222222222222222222222222',
+        ]);
+        $this->assertSame(2, $movie2025->torrents()->count());
+    }
 }

@@ -279,6 +279,83 @@ class CinecalidadImporter
     }
 
     /**
+     * Busca la película en Cinecalidad por título/año y adjunta sus enlaces Latino sin crear duplicados.
+     */
+    public function attachLatinoByMovie(Movie $movie): bool
+    {
+        if ($movie->torrents()->whereJsonContains('audio_languages', 'lat')->exists()) {
+            return false;
+        }
+
+        $targetSlugs = array_values(array_unique(array_filter([
+            Str::slug((string) $movie->title),
+            ! empty($movie->original_title) ? Str::slug((string) $movie->original_title) : '',
+        ])));
+
+        if (empty($targetSlugs)) {
+            return false;
+        }
+
+        $queries = array_values(array_unique(array_filter([
+            trim((string) $movie->title),
+            ! empty($movie->original_title) ? trim((string) $movie->original_title) : '',
+        ])));
+
+        foreach ($queries as $query) {
+            $catalog = $this->getMoviesCatalog(1, $query);
+            foreach ($catalog['items'] ?? [] as $card) {
+                $cardTitleSlug = Str::slug((string) ($card['title'] ?? ''));
+                if ($cardTitleSlug === '' || ! in_array($cardTitleSlug, $targetSlugs, true)) {
+                    continue;
+                }
+
+                if ($movie->release_year && ! empty($card['year']) && abs((int) $card['year'] - (int) $movie->release_year) > 1) {
+                    continue;
+                }
+
+                $updated = $this->importMovieByUrl((string) $card['url'], false);
+                if ($updated && $updated->torrents()->whereJsonContains('audio_languages', 'lat')->exists()) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Sincroniza estrenos recientes de Cinecalidad que aún no tengan versión Latino en la BD.
+     *
+     * @return array{imported: int}
+     */
+    public function syncLatestMovies(int $limit = 3): array
+    {
+        if ($limit <= 0) {
+            return ['imported' => 0];
+        }
+
+        $catalog = $this->getMoviesCatalog(1);
+        $imported = 0;
+
+        foreach ($catalog['items'] ?? [] as $card) {
+            if ($imported >= $limit) {
+                break;
+            }
+
+            if (! empty($card['is_imported'])) {
+                continue;
+            }
+
+            $movie = $this->importMovieByUrl((string) ($card['url'] ?? ''), true);
+            if ($movie) {
+                $imported++;
+            }
+        }
+
+        return ['imported' => $imported];
+    }
+
+    /**
      * @param  class-string<Model>  $modelClass
      */
     private function guardUniqueIdentifiers(Model $model, string $modelClass): void

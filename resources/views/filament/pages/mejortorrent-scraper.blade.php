@@ -200,6 +200,22 @@
                 </div>
             </div>
 
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 pt-2 border-t border-gray-100 dark:border-gray-800/80 text-xs">
+                <div>
+                    <label class="flex items-center gap-2.5 px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700/80 bg-gray-50 dark:bg-gray-800/80 cursor-pointer">
+                        <input type="checkbox" x-model="settings.cinecalidadAutoCross" class="rounded text-emerald-600 focus:ring-emerald-500">
+                        <span class="font-semibold text-gray-800 dark:text-gray-200">Cruce automático Cinecalidad (LAT)</span>
+                    </label>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <label class="text-[11px] font-semibold text-gray-600 dark:text-gray-400 whitespace-nowrap">Cinecalidad / ciclo:</label>
+                        <input type="number" min="0" max="20" x-model.number="settings.cinecalidadCronLimit"
+                               class="w-20 bg-gray-50 dark:bg-gray-800/80 border border-gray-200 dark:border-gray-700/80 rounded-xl px-2.5 py-1.5 text-xs text-gray-900 dark:text-white focus:outline-none focus:border-emerald-500">
+                    </div>
+                </div>
+            </div>
+
             <template x-if="cronFeedback">
                 <div class="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 text-xs flex items-center justify-between">
                     <span x-text="cronFeedback"></span>
@@ -727,7 +743,9 @@
                     cronType: '{{ $cronType }}',
                     cronMoviesLimit: {{ (int) $cronMoviesLimit }},
                     cronSeriesLimit: {{ (int) $cronSeriesLimit }},
-                    cronQuality: '{{ $cronQuality }}'
+                    cronQuality: '{{ $cronQuality }}',
+                    cinecalidadAutoCross: {{ $cinecalidadAutoCross ? 'true' : 'false' }},
+                    cinecalidadCronLimit: {{ (int) $cinecalidadCronLimit }}
                 },
                 cronFeedback: null,
                 showSettingsModal: false,
@@ -1141,7 +1159,9 @@
                                 mejortorrent_cron_type: this.settings.cronType,
                                 mejortorrent_cron_movies_limit: this.settings.cronMoviesLimit,
                                 mejortorrent_cron_series_limit: this.settings.cronSeriesLimit,
-                                mejortorrent_cron_quality: this.settings.cronQuality
+                                mejortorrent_cron_quality: this.settings.cronQuality,
+                                cinecalidad_auto_cross: this.settings.cinecalidadAutoCross,
+                                cinecalidad_cron_limit: this.settings.cinecalidadCronLimit
                             })
                         });
                         const data = await res.json();

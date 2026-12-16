@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Services\Scraper\CinecalidadImporter;
 use App\Services\Scraper\MejortorrentImporter;
 use App\Services\SettingsService;
 use Illuminate\Console\Command;
@@ -107,13 +108,21 @@ class MejortorrentScrapeCommand extends Command
                 $this->components->info("✓ Sincronización finalizada: {$moviesImported} películas nuevas importadas.");
             }
 
+            $cinecalidadImported = 0;
             if ($fromSettings) {
+                $cinecalidadLimit = max(0, min(20, (int) $settings->get('cinecalidad_cron_limit', '0')));
+                if ($cinecalidadLimit > 0) {
+                    $this->line("<fg=green>Sincronizando estrenos Cinecalidad (LAT)</> (Límite: {$cinecalidadLimit})...");
+                    $resCine = app(CinecalidadImporter::class)->syncLatestMovies($cinecalidadLimit);
+                    $cinecalidadImported = (int) ($resCine['imported'] ?? 0);
+                }
+
                 $settings->set('mejortorrent_cron_last_run', json_encode([
                     'ran_at' => now()->format('d/m/Y H:i'),
-                    'movies_imported' => $moviesImported,
+                    'movies_imported' => $moviesImported + $cinecalidadImported,
                     'series_imported' => $seriesImported,
                     'status' => 'ok',
-                    'message' => "Importadas {$moviesImported} películas y {$seriesImported} series.",
+                    'message' => "Importadas {$moviesImported} películas CAS, {$cinecalidadImported} Cinecalidad LAT y {$seriesImported} series.",
                 ], JSON_UNESCAPED_UNICODE));
             }
 
