@@ -45,7 +45,7 @@ class MejortorrentImporter
     /**
      * Importa una película completa desde su URL en DonTorrent / MejorTorrent.
      */
-    public function importMovieByUrl(string $url, bool $downloadImages = true): ?Movie
+    public function importMovieByUrl(string $url, bool $downloadImages = true, bool $includeSiblingQualities = true): ?Movie
     {
         $this->lastError = null;
 
@@ -206,7 +206,49 @@ class MejortorrentImporter
             EnrichMediaWithAiJob::dispatch('movie', $movie->id);
         }
 
+        if ($includeSiblingQualities) {
+            $this->importSiblingMovieQualities($movie, $url, $downloadImages);
+        }
+
         return $movie;
+    }
+
+    /**
+     * Busca en los catálogos recientes (HD / 4K) otras calidades de la misma película y las adjunta.
+     */
+    protected function importSiblingMovieQualities(Movie $movie, string $primaryUrl, bool $downloadImages): void
+    {
+        $targetStem = $this->normalizeMatchSlug(Str::slug((string) $movie->title));
+        if ($targetStem === '') {
+            return;
+        }
+
+        $existingQualities = $movie->torrents()->pluck('quality')->all();
+
+        foreach (['hd' => '1080p', '4k' => '2160p 4K'] as $catalogKey => $expectedQuality) {
+            if (in_array($expectedQuality, $existingQualities, true)) {
+                continue;
+            }
+
+            try {
+                $catalog = $this->getMoviesCatalog(1, false, $catalogKey);
+                foreach ($catalog['items'] ?? [] as $card) {
+                    $cardUrl = (string) ($card['url'] ?? '');
+                    if ($cardUrl === '' || $cardUrl === $primaryUrl) {
+                        continue;
+                    }
+
+                    $cardStem = $this->normalizeMatchSlug((string) ($card['slug'] ?? ''));
+                    if ($cardStem === $targetStem) {
+                        $this->importMovieByUrl($cardUrl, $downloadImages, false);
+                        $existingQualities[] = $expectedQuality;
+                        break;
+                    }
+                }
+            } catch (\Throwable $e) {
+                Log::warning("MejortorrentImporter: No se pudo buscar calidad {$expectedQuality} para {$movie->title}: {$e->getMessage()}");
+            }
+        }
     }
 
     /**

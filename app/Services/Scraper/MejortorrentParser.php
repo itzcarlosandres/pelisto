@@ -100,14 +100,18 @@ class MejortorrentParser
             }
         }
 
-        // 4. Calidad (antes de limpiar el título, para no perder etiquetas como [4K])
+        // 4. Calidad (priorizar el campo Formato de la ficha antes de buscar en todo el HTML)
         $quality = '1080p';
-        if (preg_match('/\[(4K|BluRay-1080p|1080p|720p|MicroHD-1080p|DVDRip|HDRip|UHD)\]/i', $html, $qm)) {
+        if (preg_match('/<b[^>]*class="[^"]*bold[^"]*"[^>]*>Formato:<\/b>\s*([^<\r\n]+)/i', $html, $fm)) {
+            $quality = $this->normalizeQuality(trim(strip_tags($fm[1])));
+        } elseif (preg_match('/-(?:4K|UHD|2160p)$/i', (string) parse_url($url, PHP_URL_PATH))) {
+            $quality = '2160p 4K';
+        } elseif (preg_match('/<h1[^>]*class="[^"]*descargarTitulo[^"]*"[^>]*>.*?\[(4K|BluRay-1080p|1080p|720p|MicroHD-1080p|DVDRip|HDRip|UHD)\]/is', $html, $hm)) {
+            $quality = $this->normalizeQuality($hm[1]);
+        } elseif (preg_match('/\[(4K|BluRay-1080p|1080p|720p|MicroHD-1080p|DVDRip|HDRip|UHD)\]/i', $html, $qm)) {
             $quality = $this->normalizeQuality($qm[1]);
         } elseif (preg_match('/(4K\s*UHD|BluRay\s*1080p|1080p|720p|DVDRip)/i', $html, $qm2)) {
             $quality = $this->normalizeQuality(trim($qm2[1]));
-        } elseif (preg_match('/-(?:4K|UHD|2160p)$/i', (string) parse_url($url, PHP_URL_PATH))) {
-            $quality = '2160p 4K';
         }
 
         // Limpiar etiquetas de calidad del título (ej. "Tiempo de victoria   [4K]" -> "Tiempo de victoria")
