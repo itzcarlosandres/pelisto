@@ -214,26 +214,51 @@
             <!-- Header & Filter Bar -->
             <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3.5 border-b border-gray-100 dark:border-gray-800">
                 
-                <!-- Content Type Segmented Switcher -->
-                <div class="flex items-center gap-1 p-1 bg-gray-100 dark:bg-gray-800/80 rounded-xl w-fit">
-                    <button type="button" @click="setContentType('movies')"
-                            :class="contentType === 'movies' ? 'bg-white dark:bg-gray-700 text-indigo-600 dark:text-indigo-400 shadow-xs font-bold' : 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'"
-                            class="px-3.5 py-1.5 rounded-lg text-xs transition-all cursor-pointer flex items-center gap-1.5">
-                        <svg class="w-3.5 h-3.5 text-rose-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 4v16M17 4v16M3 8h4m10 0h4M3 12h18M3 16h4m10 0h4M4 20h16a1 1 0 001-1V5a1 1 0 00-1-1H4a1 1 0 00-1 1v14a1 1 0 001 1z"/></svg>
-                        <span>Películas</span>
-                    </button>
-                    <button type="button" @click="setContentType('series')"
-                            :class="contentType === 'series' ? 'bg-white dark:bg-gray-700 text-sky-600 dark:text-sky-400 shadow-xs font-bold' : 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'"
-                            class="px-3.5 py-1.5 rounded-lg text-xs transition-all cursor-pointer flex items-center gap-1.5">
-                        <svg class="w-3.5 h-3.5 text-purple-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
-                        <span>Series TV</span>
-                    </button>
+                <div class="flex flex-wrap items-center gap-2">
+                    <!-- Source Switcher -->
+                    <div class="flex items-center gap-1 p-1 bg-gray-100 dark:bg-gray-800/80 rounded-xl w-fit">
+                        <button type="button" @click="setSource('mejortorrent')"
+                                :class="activeSource === 'mejortorrent' ? 'bg-white dark:bg-gray-700 text-indigo-600 dark:text-indigo-400 shadow-xs font-bold' : 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'"
+                                class="px-3 py-1.5 rounded-lg text-xs transition-all cursor-pointer">
+                            MejorTorrent (CAS)
+                        </button>
+                        <button type="button" @click="setSource('cinecalidad')"
+                                :class="activeSource === 'cinecalidad' ? 'bg-white dark:bg-gray-700 text-emerald-600 dark:text-emerald-400 shadow-xs font-bold' : 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'"
+                                class="px-3 py-1.5 rounded-lg text-xs transition-all cursor-pointer">
+                            Cinecalidad (LAT)
+                        </button>
+                    </div>
+
+                    <!-- Content Type Segmented Switcher (solo MejorTorrent) -->
+                    <div x-show="activeSource === 'mejortorrent'" class="flex items-center gap-1 p-1 bg-gray-100 dark:bg-gray-800/80 rounded-xl w-fit">
+                        <button type="button" @click="setContentType('movies')"
+                                :class="contentType === 'movies' ? 'bg-white dark:bg-gray-700 text-indigo-600 dark:text-indigo-400 shadow-xs font-bold' : 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'"
+                                class="px-3.5 py-1.5 rounded-lg text-xs transition-all cursor-pointer flex items-center gap-1.5">
+                            <svg class="w-3.5 h-3.5 text-rose-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 4v16M17 4v16M3 8h4m10 0h4M3 12h18M3 16h4m10 0h4M4 20h16a1 1 0 001-1V5a1 1 0 00-1-1H4a1 1 0 00-1 1v14a1 1 0 001 1z"/></svg>
+                            <span>Películas</span>
+                        </button>
+                        <button type="button" @click="setContentType('series')"
+                                :class="contentType === 'series' ? 'bg-white dark:bg-gray-700 text-sky-600 dark:text-sky-400 shadow-xs font-bold' : 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'"
+                                class="px-3.5 py-1.5 rounded-lg text-xs transition-all cursor-pointer flex items-center gap-1.5">
+                            <svg class="w-3.5 h-3.5 text-purple-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+                            <span>Series TV</span>
+                        </button>
+                    </div>
+
+                    <!-- Buscador rápido (Cinecalidad) -->
+                    <form x-show="activeSource === 'cinecalidad'" @submit.prevent="loadCatalog(1)" class="flex items-center gap-1.5">
+                        <input type="text" x-model="cinecalidadSearch" placeholder="Buscar película en Cinecalidad..."
+                               class="bg-gray-50 dark:bg-gray-800/80 border border-gray-200 dark:border-gray-700/80 rounded-xl px-3 py-1.5 text-xs text-gray-900 dark:text-white focus:outline-none focus:border-emerald-500 w-56">
+                        <button type="submit" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer">
+                            Buscar
+                        </button>
+                    </form>
                 </div>
 
                 <!-- Quality Pills & Actions -->
                 <div class="flex items-center gap-2 flex-wrap justify-between md:justify-end">
-                    <!-- Quality Pills -->
-                    <div class="flex items-center gap-1">
+                    <!-- Quality Pills (MejorTorrent) -->
+                    <div x-show="activeSource === 'mejortorrent'" class="flex items-center gap-1">
                         <button type="button" @click="setQuality('all')"
                                 :class="activeQuality === 'all' ? 'bg-gray-900 dark:bg-white text-white dark:text-gray-900 font-bold' : 'bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'"
                                 class="px-2.5 py-1 rounded-lg text-[11px] font-medium transition-all cursor-pointer">
@@ -255,7 +280,7 @@
 
                     <!-- Action Buttons -->
                     <div class="flex items-center gap-1.5">
-                        <button type="button" @click="syncLatestBatch()" :disabled="isSyncingBatch || isLoadingCatalog"
+                        <button x-show="activeSource === 'mejortorrent'" type="button" @click="syncLatestBatch()" :disabled="isSyncingBatch || isLoadingCatalog"
                                 class="px-3 py-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-500/10 hover:bg-indigo-100 dark:hover:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 border border-indigo-200/60 dark:border-indigo-500/20 text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50">
                             <svg :class="isSyncingBatch ? 'animate-spin' : ''" class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
                             <span x-text="isSyncingBatch ? 'Sincronizando...' : 'Auto-Sync (Lote)'"></span>
@@ -324,7 +349,14 @@
                                     <template x-if="item.is_imported">
                                         <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[8px] font-bold bg-emerald-500/95 text-white shadow-xs">
                                             <svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"/></svg>
-                                            <span x-text="contentType === 'series' ? (item.episodes_count + ' eps') : 'En BD'"></span>
+                                            <span x-text="activeSource === 'cinecalidad' ? 'En BD (LAT)' : (contentType === 'series' ? (item.episodes_count + ' eps') : 'En BD')"></span>
+                                        </span>
+                                    </template>
+
+                                    <!-- Solo CAS en BD (Cinecalidad) -->
+                                    <template x-if="activeSource === 'cinecalidad' && !item.is_imported && item.has_cas && !isItemInQueue(item.url)">
+                                        <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[8px] font-bold bg-sky-600/95 text-white shadow-xs">
+                                            <span>CAS en BD</span>
                                         </span>
                                     </template>
 
@@ -394,7 +426,7 @@
                                     <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
                                     </svg>
-                                    <span>Importar</span>
+                                    <span x-text="activeSource === 'cinecalidad' ? (item.has_cas ? '+ Añadir LAT' : 'Importar LAT') : 'Importar'"></span>
                                 </button>
                             </template>
                         </div>
@@ -679,6 +711,8 @@
                 connectionOk: false,
 
                 // Catálogo
+                activeSource: 'mejortorrent',
+                cinecalidadSearch: '',
                 contentType: 'movies',
                 activeQuality: 'all',
                 currentPage: 1,
@@ -705,6 +739,14 @@
                     this.loadCatalog(1);
                 },
 
+                setSource(src) {
+                    if (this.activeSource === src) return;
+                    this.activeSource = src;
+                    this.currentPage = 1;
+                    this.items = [];
+                    this.loadCatalog(1);
+                },
+
                 setContentType(type) {
                     if (this.contentType === type) return;
                     this.contentType = type;
@@ -724,12 +766,18 @@
                     this.isLoadingCatalog = true;
                     this.currentPage = page;
 
-                    const endpoint = this.contentType === 'series'
-                        ? '/admin/api/mejortorrent/series'
-                        : '/admin/api/mejortorrent/movies';
+                    const endpoint = this.activeSource === 'cinecalidad'
+                        ? '/admin/api/cinecalidad/movies'
+                        : (this.contentType === 'series'
+                            ? '/admin/api/mejortorrent/series'
+                            : '/admin/api/mejortorrent/movies');
+
+                    const query = this.activeSource === 'cinecalidad'
+                        ? `page=${page}&search=${encodeURIComponent(this.cinecalidadSearch || '')}`
+                        : `page=${page}&quality=${this.activeQuality}`;
 
                     try {
-                        const res = await fetch(`${endpoint}?page=${page}&quality=${this.activeQuality}`);
+                        const res = await fetch(`${endpoint}?${query}`);
                         const data = await res.json();
                         if (data.success) {
                             this.items = data.items;
@@ -780,14 +828,15 @@
                     }
                     if (this.isItemInQueue(item.url)) return;
 
-                    const isSeries = this.contentType === 'series' || item.url.includes('/serie/');
+                    const isCinecalidad = this.activeSource === 'cinecalidad' || item.url.includes('cinecalidad.my');
+                    const isSeries = !isCinecalidad && (this.contentType === 'series' || item.url.includes('/serie/'));
                     this.importQueue.push({
                         id: Date.now() + Math.random(),
                         url: item.url,
                         title: item.title,
                         imageUrl: item.image_url,
                         quality: item.quality,
-                        type: isSeries ? 'series' : 'movie',
+                        type: isCinecalidad ? 'cinecalidad-movie' : (isSeries ? 'series' : 'movie'),
                         status: 'pending',
                         error: null,
                         resultUrl: null
@@ -805,7 +854,8 @@
                         return;
                     }
 
-                    const isSeries = url.includes('/serie/') || url.includes('/series');
+                    const isCinecalidad = url.includes('cinecalidad.my');
+                    const isSeries = !isCinecalidad && (url.includes('/serie/') || url.includes('/series'));
                     const cleanTitle = url.split('/').filter(Boolean).pop() || url;
 
                     this.importQueue.push({
@@ -814,7 +864,7 @@
                         title: decodeURIComponent(cleanTitle),
                         imageUrl: null,
                         quality: null,
-                        type: isSeries ? 'series' : 'movie',
+                        type: isCinecalidad ? 'cinecalidad-movie' : (isSeries ? 'series' : 'movie'),
                         status: 'pending',
                         error: null,
                         resultUrl: null
@@ -886,9 +936,11 @@
                     this.activeQueueItem = nextItem;
                     nextItem.status = 'processing';
 
-                    const endpoint = nextItem.type === 'series'
-                        ? '/admin/api/mejortorrent/import-series'
-                        : '/admin/api/mejortorrent/import-movie';
+                    const endpoint = nextItem.type === 'cinecalidad-movie'
+                        ? '/admin/api/cinecalidad/import-movie'
+                        : (nextItem.type === 'series'
+                            ? '/admin/api/mejortorrent/import-series'
+                            : '/admin/api/mejortorrent/import-movie');
 
                     try {
                         const res = await fetch(endpoint, {

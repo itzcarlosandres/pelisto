@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AccountAuthController;
 use App\Http\Controllers\AccountController;
+use App\Http\Controllers\Admin\CinecalidadApiController;
 use App\Http\Controllers\Admin\MejortorrentApiController;
 use App\Http\Controllers\CommentController;
 use App\Http\Controllers\ContentRequestController;
@@ -97,6 +98,11 @@ Route::middleware(['auth', 'admin', 'throttle:admin-scraper'])->prefix('admin/ap
     Route::post('/test-connection', [MejortorrentApiController::class, 'testConnection'])->name('test-connection');
     Route::get('/settings', [MejortorrentApiController::class, 'getSettings'])->name('settings');
     Route::post('/settings', [MejortorrentApiController::class, 'saveSettings'])->name('settings.save');
+});
+
+Route::middleware(['auth', 'admin', 'throttle:admin-scraper'])->prefix('admin/api/cinecalidad')->name('admin.api.cinecalidad.')->group(function () {
+    Route::get('/movies', [CinecalidadApiController::class, 'getMovies'])->name('movies');
+    Route::post('/import-movie', [CinecalidadApiController::class, 'importMovie'])->name('import-movie');
 });
 
 Route::middleware(['installer'])->prefix('instalar')->name('install.')->group(function (): void {
