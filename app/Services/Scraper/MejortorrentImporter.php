@@ -450,7 +450,7 @@ class MejortorrentImporter
             }
         }
 
-        $items = $annotate ? $this->annotateMovieCards($cards) : $cards;
+        $items = $annotate ? $this->annotateMovieCards($cards, $quality) : $cards;
 
         return [
             'items' => $items,
@@ -462,11 +462,17 @@ class MejortorrentImporter
     /**
      * Anota las tarjetas de películas con información de la base de datos local.
      */
-    protected function annotateMovieCards(array $cards): array
+    protected function annotateMovieCards(array $cards, string $catalogQuality = 'all'): array
     {
         if (empty($cards)) {
             return [];
         }
+
+        $requiredQuality = match ($catalogQuality) {
+            '4k' => '2160p 4K',
+            'hd' => '1080p',
+            default => null,
+        };
 
         $sourceMap = $this->importedSourceMap('movie');
         $mappedMovieIds = [];
@@ -477,10 +483,13 @@ class MejortorrentImporter
             }
         }
 
-        $validMappedIds = ! empty($mappedMovieIds)
-            ? Movie::query()->whereIn('id', array_values(array_unique($mappedMovieIds)))->pluck('id')->all()
-            : [];
-        $validMappedSet = array_flip($validMappedIds);
+        $validMappedMovies = ! empty($mappedMovieIds)
+            ? Movie::query()
+                ->with('torrents:id,movie_id,quality')
+                ->whereIn('id', array_values(array_unique($mappedMovieIds)))
+                ->get(['id'])
+                ->keyBy('id')
+            : collect();
 
         $slugs = array_values(array_unique(array_filter(array_map(
             fn (array $card): string => $this->normalizeMatchSlug((string) ($card['slug'] ?? '')),
@@ -490,6 +499,7 @@ class MejortorrentImporter
         $titles = array_values(array_unique(array_filter(array_column($cards, 'title'))));
 
         $candidates = Movie::query()
+            ->with('torrents:id,movie_id,quality')
             ->where(function ($query) use ($slugs, $rawSlugs, $titles): void {
                 foreach (array_unique(array_merge($rawSlugs, $slugs)) as $slug) {
                     $query->orWhere('slug', $slug)
@@ -528,28 +538,34 @@ class MejortorrentImporter
 
         $results = [];
         foreach ($cards as $card) {
-            $cardId = (int) ($card['id'] ?? 0);
-            $mappedId = $cardId > 0 ? ($sourceMap[$cardId] ?? null) : null;
-
-            if ($mappedId !== null && isset($validMappedSet[$mappedId])) {
-                $card['is_imported'] = true;
-                $card['existing_id'] = $mappedId;
-                $results[] = $card;
-
-                continue;
+            if ($catalogQuality === '4k') {
+                $card['quality'] = '2160p 4K';
             }
 
-            $rawSlug = (string) ($card['slug'] ?? '');
-            $normalizedSlug = $this->normalizeMatchSlug($rawSlug);
-            $normalizedTitle = mb_strtolower((string) ($card['title'] ?? ''));
+            $cardId = (int) ($card['id'] ?? 0);
+            $mappedId = $cardId > 0 ? ($sourceMap[$cardId] ?? null) : null;
+            $existing = ($mappedId !== null ? $validMappedMovies->get($mappedId) : null);
 
-            $existing = $existingBySlug[$rawSlug]
-                ?? $existingBySlug[$normalizedSlug]
-                ?? $existingByTitle[$normalizedTitle]
-                ?? null;
+            if (! $existing) {
+                $rawSlug = (string) ($card['slug'] ?? '');
+                $normalizedSlug = $this->normalizeMatchSlug($rawSlug);
+                $normalizedTitle = mb_strtolower((string) ($card['title'] ?? ''));
 
-            $card['is_imported'] = (bool) $existing;
-            $card['existing_id'] = $existing?->id;
+                $existing = $existingBySlug[$rawSlug]
+                    ?? $existingBySlug[$normalizedSlug]
+                    ?? $existingByTitle[$normalizedTitle]
+                    ?? null;
+            }
+
+            $isImported = (bool) $existing;
+            if ($existing && $requiredQuality !== null) {
+                $isImported = $existing->torrents->contains(
+                    fn (Torrent $t): bool => $t->quality === $requiredQuality
+                );
+            }
+
+            $card['is_imported'] = $isImported;
+            $card['existing_id'] = $isImported ? $existing?->id : null;
             $results[] = $card;
         }
 
@@ -684,10 +700,21 @@ class MejortorrentImporter
             limit: $limit,
             cursorKey: "scraper_backlog_page:movies:{$quality}",
             fetchPage: fn (int $page): array => $this->getMoviesCatalog($page, true, $quality),
-            importCard: function (array $card): bool {
+            importCard: function (array $card) use ($quality): bool {
+                $beforeTorrents = ! empty($card['existing_id'])
+                    ? Torrent::where('movie_id', $card['existing_id'])->count()
+                    : 0;
                 $movie = $this->importMovieByUrl($card['url'], true);
 
-                return $movie !== null && $movie->wasRecentlyCreated;
+                if (! $movie) {
+                    return false;
+                }
+
+                if ($movie->wasRecentlyCreated) {
+                    return true;
+                }
+
+                return $quality !== 'all' && $movie->torrents()->count() > $beforeTorrents;
             },
         );
 
@@ -838,9 +865,16 @@ class MejortorrentImporter
     /**
      * Busca si una URL de MejorTorrent ya fue importada (por ID de origen o slug normalizado).
      */
-    public function findExistingBySourceUrl(string $url, string $type): Movie|Series|null
+    public function findExistingBySourceUrl(string $url, string $type, string $quality = 'all'): Movie|Series|null
     {
         $modelClass = $type === 'series' ? Series::class : Movie::class;
+        $requiredQuality = $type === 'movie'
+            ? match ($quality) {
+                '4k' => '2160p 4K',
+                'hd' => '1080p',
+                default => null,
+            }
+        : null;
 
         if (preg_match('/\/(?:pelicula|serie)\/(\d+)/i', $url, $idMatch)) {
             $sourceId = (int) $idMatch[1];
@@ -848,7 +882,28 @@ class MejortorrentImporter
             if (isset($map[$sourceId])) {
                 $found = $modelClass::query()->find($map[$sourceId], ['id', 'title', 'slug']);
                 if ($found) {
+                    if ($requiredQuality !== null && $found instanceof Movie && ! $found->torrents()->where('quality', $requiredQuality)->exists()) {
+                        return null;
+                    }
+
                     return $found;
+                }
+            }
+        }
+
+        // Si la URL viene de 4K (-4K) o la película existente no tiene esa calidad aún, permitir importar la nueva calidad
+        if ($type === 'movie' && preg_match('/-(?:4K|UHD|2160p)$/i', (string) parse_url($url, PHP_URL_PATH))) {
+            $pathSlug = $this->normalizeMatchSlug(Str::slug(urldecode((string) basename((string) parse_url($url, PHP_URL_PATH)))));
+            if ($pathSlug !== '') {
+                $candidate = Movie::query()
+                    ->with('torrents:id,movie_id,quality')
+                    ->where(function ($q) use ($pathSlug): void {
+                        $q->where('slug', $pathSlug)->orWhere('slug', 'like', $pathSlug.'-%');
+                    })
+                    ->first(['id', 'title', 'slug']);
+
+                if ($candidate && ! $candidate->torrents->contains(fn (Torrent $t): bool => $t->quality === '2160p 4K')) {
+                    return null;
                 }
             }
         }
@@ -869,7 +924,7 @@ class MejortorrentImporter
         $normalizedSlug = $this->normalizeMatchSlug($slug);
         $titleGuess = trim(str_replace('-', ' ', $rawSegment));
 
-        return $modelClass::query()
+        $found = $modelClass::query()
             ->where(function ($query) use ($slug, $normalizedSlug, $titleGuess): void {
                 $query->where('slug', $slug)
                     ->orWhere('slug', 'like', $slug.'-%')
@@ -882,6 +937,12 @@ class MejortorrentImporter
                 }
             })
             ->first(['id', 'title', 'slug']);
+
+        if ($found && $requiredQuality !== null && $found instanceof Movie && ! $found->torrents()->where('quality', $requiredQuality)->exists()) {
+            return null;
+        }
+
+        return $found;
     }
 
     protected function recordImportedSource(string $type, ?int $sourceId, int $localId): void

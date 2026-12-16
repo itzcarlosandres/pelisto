@@ -897,7 +897,7 @@
                                 'Content-Type': 'application/json',
                                 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '{{ csrf_token() }}'
                             },
-                            body: JSON.stringify({ url: nextItem.url })
+                            body: JSON.stringify({ url: nextItem.url, quality: this.activeQuality || 'all' })
                         });
                         const data = await res.json();
 

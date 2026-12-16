@@ -89,7 +89,8 @@ class MejortorrentApiController extends Controller
             return response()->json(['success' => false, 'message' => 'La URL proporcionada no es válida.'], 422);
         }
 
-        if (! $request->boolean('force') && ($existing = $this->findExistingByUrl($url, 'movie'))) {
+        $quality = (string) $request->input('quality', 'all');
+        if (! $request->boolean('force') && ($existing = $this->findExistingByUrl($url, 'movie', $quality))) {
             return response()->json([
                 'success' => false,
                 'already_imported' => true,
@@ -363,8 +364,8 @@ class MejortorrentApiController extends Controller
     /**
      * Comprueba si la URL de DonTorrent / MejorTorrent corresponde a un título ya importado.
      */
-    protected function findExistingByUrl(string $url, string $type): Movie|Series|null
+    protected function findExistingByUrl(string $url, string $type, string $quality = 'all'): Movie|Series|null
     {
-        return $this->importer->findExistingBySourceUrl($url, $type);
+        return $this->importer->findExistingBySourceUrl($url, $type, $quality);
     }
 }
