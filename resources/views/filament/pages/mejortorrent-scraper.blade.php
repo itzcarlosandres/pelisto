@@ -212,45 +212,71 @@
         <div class="bg-white dark:bg-gray-900/90 border border-gray-200/80 dark:border-white/[0.08] rounded-2xl p-4 sm:p-5 shadow-sm space-y-4">
             
             <!-- Header & Filter Bar -->
-            <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3.5 border-b border-gray-100 dark:border-gray-800">
-                
-                <div class="flex flex-wrap items-center gap-2">
-                    <!-- Source Switcher -->
-                    <div class="flex items-center gap-1 p-1 bg-gray-100 dark:bg-gray-800/80 rounded-xl w-fit">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-4 border-b border-gray-100 dark:border-gray-800">
+
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <!-- Source Switcher con Banderas SVG -->
+                    <div class="inline-flex items-center gap-1 p-1 bg-gray-100 dark:bg-gray-800/90 border border-gray-200/70 dark:border-white/[0.07] rounded-xl">
                         <button type="button" @click="setSource('mejortorrent')"
-                                :class="activeSource === 'mejortorrent' ? 'bg-white dark:bg-gray-700 text-indigo-600 dark:text-indigo-400 shadow-xs font-bold' : 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'"
-                                class="px-3 py-1.5 rounded-lg text-xs transition-all cursor-pointer">
-                            MejorTorrent (CAS)
+                                :class="activeSource === 'mejortorrent' ? 'bg-white dark:bg-gray-700/90 text-gray-900 dark:text-white shadow-sm font-bold' : 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'"
+                                class="px-3 py-1.5 rounded-lg text-xs transition-all cursor-pointer inline-flex items-center gap-2">
+                            <svg viewBox="0 0 18 12" class="w-4 h-2.5 rounded-[2px] shrink-0" aria-hidden="true">
+                                <rect width="18" height="3" y="0" fill="#aa151b"/>
+                                <rect width="18" height="6" y="3" fill="#f1bf00"/>
+                                <rect width="18" height="3" y="9" fill="#aa151b"/>
+                            </svg>
+                            <span>MejorTorrent</span>
+                            <span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase tracking-wider bg-indigo-500/15 text-indigo-600 dark:text-indigo-300">CAS</span>
                         </button>
                         <button type="button" @click="setSource('cinecalidad')"
-                                :class="activeSource === 'cinecalidad' ? 'bg-white dark:bg-gray-700 text-emerald-600 dark:text-emerald-400 shadow-xs font-bold' : 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'"
-                                class="px-3 py-1.5 rounded-lg text-xs transition-all cursor-pointer">
-                            Cinecalidad (LAT)
+                                :class="activeSource === 'cinecalidad' ? 'bg-white dark:bg-gray-700/90 text-gray-900 dark:text-white shadow-sm font-bold' : 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'"
+                                class="px-3 py-1.5 rounded-lg text-xs transition-all cursor-pointer inline-flex items-center gap-2">
+                            <svg viewBox="0 0 18 12" class="w-4 h-2.5 rounded-[2px] shrink-0" aria-hidden="true">
+                                <rect width="6" height="12" x="0" fill="#006847"/>
+                                <rect width="6" height="12" x="6" fill="#ffffff"/>
+                                <rect width="6" height="12" x="12" fill="#ce1126"/>
+                                <circle cx="9" cy="6" r="1.2" fill="#8b5a2b"/>
+                            </svg>
+                            <span>Cinecalidad</span>
+                            <span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase tracking-wider" style="background: rgba(16, 185, 129, 0.16); color: #34d399;">LAT</span>
                         </button>
                     </div>
 
                     <!-- Content Type Segmented Switcher (solo MejorTorrent) -->
-                    <div x-show="activeSource === 'mejortorrent'" class="flex items-center gap-1 p-1 bg-gray-100 dark:bg-gray-800/80 rounded-xl w-fit">
+                    <div x-show="activeSource === 'mejortorrent'" class="inline-flex items-center gap-1 p-1 bg-gray-100 dark:bg-gray-800/90 border border-gray-200/70 dark:border-white/[0.07] rounded-xl">
                         <button type="button" @click="setContentType('movies')"
-                                :class="contentType === 'movies' ? 'bg-white dark:bg-gray-700 text-indigo-600 dark:text-indigo-400 shadow-xs font-bold' : 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'"
-                                class="px-3.5 py-1.5 rounded-lg text-xs transition-all cursor-pointer flex items-center gap-1.5">
+                                :class="contentType === 'movies' ? 'bg-white dark:bg-gray-700/90 text-indigo-600 dark:text-indigo-400 shadow-sm font-bold' : 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'"
+                                class="px-3 py-1.5 rounded-lg text-xs transition-all cursor-pointer inline-flex items-center gap-1.5">
                             <svg class="w-3.5 h-3.5 text-rose-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 4v16M17 4v16M3 8h4m10 0h4M3 12h18M3 16h4m10 0h4M4 20h16a1 1 0 001-1V5a1 1 0 00-1-1H4a1 1 0 00-1 1v14a1 1 0 001 1z"/></svg>
                             <span>Películas</span>
                         </button>
                         <button type="button" @click="setContentType('series')"
-                                :class="contentType === 'series' ? 'bg-white dark:bg-gray-700 text-sky-600 dark:text-sky-400 shadow-xs font-bold' : 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'"
-                                class="px-3.5 py-1.5 rounded-lg text-xs transition-all cursor-pointer flex items-center gap-1.5">
+                                :class="contentType === 'series' ? 'bg-white dark:bg-gray-700/90 text-sky-600 dark:text-sky-400 shadow-sm font-bold' : 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'"
+                                class="px-3 py-1.5 rounded-lg text-xs transition-all cursor-pointer inline-flex items-center gap-1.5">
                             <svg class="w-3.5 h-3.5 text-purple-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
                             <span>Series TV</span>
                         </button>
                     </div>
 
-                    <!-- Buscador rápido (Cinecalidad) -->
-                    <form x-show="activeSource === 'cinecalidad'" @submit.prevent="loadCatalog(1)" class="flex items-center gap-1.5">
-                        <input type="text" x-model="cinecalidadSearch" placeholder="Buscar película en Cinecalidad..."
-                               class="bg-gray-50 dark:bg-gray-800/80 border border-gray-200 dark:border-gray-700/80 rounded-xl px-3 py-1.5 text-xs text-gray-900 dark:text-white focus:outline-none focus:border-emerald-500 w-56">
-                        <button type="submit" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer">
-                            Buscar
+                    <!-- Buscador moderno (Cinecalidad) -->
+                    <form x-show="activeSource === 'cinecalidad'" @submit.prevent="loadCatalog(1)"
+                          class="inline-flex items-center gap-1.5 p-1 bg-gray-100 dark:bg-gray-800/90 border border-gray-200/80 dark:border-white/[0.08] rounded-xl">
+                        <div class="relative flex items-center">
+                            <svg class="w-3.5 h-3.5 text-gray-400 ml-2.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 105.64 5.64a7.5 7.5 0 0011.01 11.01z"/>
+                            </svg>
+                            <input type="text" x-model="cinecalidadSearch" placeholder="Buscar en Cinecalidad (1080p / 4K)..."
+                                   class="bg-transparent border-0 px-2.5 py-1 text-xs text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-0 w-56 sm:w-64">
+                            <button type="button" x-show="cinecalidadSearch.length > 0" @click="cinecalidadSearch = ''; loadCatalog(1)"
+                                    class="p-1 mr-1 text-gray-400 hover:text-gray-200 cursor-pointer" title="Limpiar búsqueda">
+                                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                            </button>
+                        </div>
+                        <button type="submit"
+                                class="px-3.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 shadow-sm transition-all"
+                                style="background: #10b981; color: #042f2e;">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 105.64 5.64a7.5 7.5 0 0011.01 11.01z"/></svg>
+                            <span>Buscar</span>
                         </button>
                     </form>
                 </div>
