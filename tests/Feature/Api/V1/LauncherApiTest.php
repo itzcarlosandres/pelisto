@@ -127,4 +127,28 @@ class LauncherApiTest extends TestCase
             ->assertJsonCount(2, 'items')
             ->assertJsonMissing(['title' => $oldMovie->title]);
     }
+
+    public function test_launcher_catalog_filters_by_year_and_exposes_version(): void
+    {
+        Movie::factory()->create([
+            'title' => 'Película 2024',
+            'release_year' => 2024,
+            'status' => 'published',
+        ]);
+
+        Movie::factory()->create([
+            'title' => 'Película 2020',
+            'release_year' => 2020,
+            'status' => 'published',
+        ]);
+
+        $this->getJson('/api/v1/catalog?type=movies&year=2024')
+            ->assertOk()
+            ->assertJsonCount(1, 'items')
+            ->assertJsonPath('items.0.title', 'Película 2024');
+
+        $this->getJson('/api/v1/launcher/version')
+            ->assertOk()
+            ->assertJsonStructure(['version', 'download_url', 'notes']);
+    }
 }

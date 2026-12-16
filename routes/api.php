@@ -12,6 +12,7 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
     Route::get('/home', [CatalogController::class, 'home'])->name('home');
     Route::get('/catalog', [CatalogController::class, 'index'])->name('catalog');
     Route::get('/releases/latest', [CatalogController::class, 'latestReleases'])->name('releases.latest');
+    Route::get('/launcher/version', [CatalogController::class, 'launcherVersion'])->name('launcher.version');
     Route::get('/movies/{slug}', [CatalogController::class, 'movie'])->name('movies.show');
     Route::get('/series/{slug}', [CatalogController::class, 'series'])->name('series.show');
     Route::get('/torrents/{torrent}/file', [DownloadController::class, 'file'])

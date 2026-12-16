@@ -75,6 +75,14 @@ class CatalogController extends Controller
             'popular_movies' => $topDownloads->map(fn (Movie $movie): array => $this->serializeMovieCard($movie, $languages, $priorities))->values(),
             'qualities' => Quality::query()->where('is_active', true)->orderBy('sort_order')->pluck('name')->values(),
             'genres' => Genre::query()->orderBy('name')->get(['id', 'name', 'slug'])->values(),
+            'years' => Cache::remember('catalog.nav_years_ints', 300, function (): array {
+                $movieYears = Movie::published()->whereNotNull('release_year')->distinct()->pluck('release_year')->all();
+                $seriesYears = Series::published()->whereNotNull('first_air_year')->distinct()->pluck('first_air_year')->all();
+                $years = array_values(array_unique(array_map('intval', array_merge($movieYears, $seriesYears))));
+                rsort($years);
+
+                return array_slice($years, 0, 30);
+            }),
             'counts' => [
                 'movies' => Movie::published()->count(),
                 'series' => Series::published()->count(),
@@ -102,6 +110,8 @@ class CatalogController extends Controller
         $q = trim($request->string('q', '')->toString());
         $genre = trim($request->string('genre', '')->toString());
         $quality = trim($request->string('quality', '')->toString());
+        $year = $request->integer('year');
+        $limit = max(1, min(40, $request->integer('limit', 40)));
         $sort = $request->string('sort', 'latest')->toString();
 
         $languages = Language::query()->get()->keyBy('code');
@@ -122,10 +132,13 @@ class CatalogController extends Controller
             if ($quality !== '') {
                 $movieQuery->whereHas('torrents', fn ($sub) => $sub->where('quality', $quality));
             }
+            if ($year > 1900) {
+                $movieQuery->where('release_year', $year);
+            }
             $movieQuery = $sort === 'popular' ? $movieQuery->orderByDesc('views_count') : $movieQuery->latest('updated_at')->latest('id');
 
             $items = $items->concat(
-                $movieQuery->limit(40)->get()->map(fn (Movie $m): array => $this->serializeMovieCard($m, $languages, $priorities))
+                $movieQuery->limit($limit)->get()->map(fn (Movie $m): array => $this->serializeMovieCard($m, $languages, $priorities))
             );
         }
 
@@ -142,10 +155,13 @@ class CatalogController extends Controller
             if ($quality !== '') {
                 $seriesQuery->whereHas('torrents', fn ($sub) => $sub->where('quality', $quality));
             }
+            if ($year > 1900) {
+                $seriesQuery->where('first_air_year', $year);
+            }
             $seriesQuery = $sort === 'popular' ? $seriesQuery->orderByDesc('views_count') : $seriesQuery->latest('updated_at')->latest('id');
 
             $items = $items->concat(
-                $seriesQuery->limit(40)->get()->map(fn (Series $s): array => $this->serializeSeriesCard($s, $languages, $priorities))
+                $seriesQuery->limit($limit)->get()->map(fn (Series $s): array => $this->serializeSeriesCard($s, $languages, $priorities))
             );
         }
 
@@ -221,6 +237,15 @@ class CatalogController extends Controller
         ]);
     }
 
+    public function launcherVersion(): JsonResponse
+    {
+        return response()->json([
+            'version' => (string) env('LAUNCHER_LATEST_VERSION', '0.1.0'),
+            'download_url' => (string) env('LAUNCHER_DOWNLOAD_URL', url('/descubrir')),
+            'notes' => 'Mejoras de notificaciones nativas, bandeja del sistema, buscador Ctrl+K y carátulas de episodios.',
+        ]);
+    }
+
     public function movie(string $slug): JsonResponse
     {
         $movie = Movie::published()
@@ -281,6 +306,7 @@ class CatalogController extends Controller
                     'id' => $season->id,
                     'season_number' => $season->season_number,
                     'name' => $season->name ?: 'Temporada '.$season->season_number,
+                    'poster_url' => $season->poster_url,
                     'torrents' => $season->torrents->whereNull('episode_id')->map(fn (Torrent $t): array => $this->serializeTorrent($t))->values(),
                     'episodes' => $season->episodes->map(fn ($ep): array => [
                         'id' => $ep->id,
