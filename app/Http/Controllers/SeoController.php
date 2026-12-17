@@ -18,7 +18,7 @@ class SeoController extends Controller
     public function robots(SettingsService $settings): Response
     {
         $text = $settings->indexable()
-            ? "User-agent: *\nDisallow: /admin\nDisallow: /buscar\nDisallow: /torrents/\nDisallow: /serie/torrent/\nSitemap: ".route('seo.sitemap')."\n"
+            ? "User-agent: *\nDisallow: /admin\nDisallow: /buscar\nDisallow: /acceder\nDisallow: /registro\nDisallow: /mi-cuenta\nDisallow: /descargas/\nDisallow: /torrents/\nDisallow: /serie/torrent/\nSitemap: ".route('seo.sitemap')."\n"
             : "User-agent: *\nDisallow: /\n";
 
         return response($text, 200, ['Content-Type' => 'text/plain; charset=UTF-8']);
@@ -109,6 +109,7 @@ class SeoController extends Controller
             ->join('series', 'series.id', '=', 'seasons.series_id')
             ->whereNull('series.deleted_at')
             ->whereIn('series.status', ['published', 'returning', 'ended'])
+            ->whereRaw('(select count(*) from seasons s2 where s2.series_id = series.id) > 1')
             ->select(['seasons.id', 'seasons.season_number', 'seasons.updated_at', 'series.slug as series_slug'])
             ->lazyById(500, 'seasons.id') as $season) {
             $emit(route('series.seasons.show', ['series' => $season->series_slug, 'season' => $season->season_number]), $season->updated_at?->toAtomString());

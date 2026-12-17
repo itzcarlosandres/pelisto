@@ -106,6 +106,18 @@ class SeoService
             $description = (string) ($site['downloads_instructions'] ?? '');
         }
         $canonical = url()->current();
+        if ($season && $parentSeries) {
+            $seasonCount = $parentSeries->relationLoaded('seasons')
+                ? $parentSeries->seasons->count()
+                : $parentSeries->seasons()->count();
+            if ($seasonCount <= 1) {
+                $canonical = route('series.show', $parentSeries);
+            }
+        }
+        if (request()->routeIs('discover')) {
+            $title = 'Descubrir películas y series — '.$site['name'];
+            $description = 'Explora estrenos recientes, tendencias y recomendaciones de películas y series en '.$site['name'].'.';
+        }
         if (request()->routeIs('membership.*')) {
             $title = 'Membresía — '.$site['name'];
             $description = 'Hazte miembro de '.$site['name'].': enlaces de descarga directa, insignia y prioridad en tus pedidos de contenido.';
