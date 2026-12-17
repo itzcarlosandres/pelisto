@@ -322,6 +322,9 @@ class SiteConfigurationTest extends TestCase
         $draft = Movie::factory()->draft()->create();
         $series = Series::create(['title' => 'Serie pública', 'status' => 'returning']);
         $season = Season::create(['series_id' => $series->id, 'season_number' => 1]);
+        Season::create(['series_id' => $series->id, 'season_number' => 2]);
+        $singleSeasonSeries = Series::create(['title' => 'Miniserie única', 'status' => 'ended']);
+        Season::create(['series_id' => $singleSeasonSeries->id, 'season_number' => 1]);
         $episode = Episode::create(['series_id' => $series->id, 'season_id' => $season->id, 'episode_number' => 1, 'name' => 'Capítulo público']);
         $sitemap = $this->get('/sitemap.xml')->assertOk()->assertHeaderMissing('X-Robots-Tag');
         $this->assertStringContainsString(route('seo.sitemap.content', ['section' => 'episodes']), $sitemap->streamedContent());
@@ -334,6 +337,10 @@ class SiteConfigurationTest extends TestCase
         $this->assertStringNotContainsString($draft->slug, $moviesXml);
         $this->assertStringContainsString(route('series.show', $series->slug), $seriesXml);
         $this->assertStringContainsString(route('series.seasons.show', ['series' => $series, 'season' => $season->season_number]), $seasonsXml);
+        $this->assertStringNotContainsString(route('series.seasons.show', ['series' => $singleSeasonSeries, 'season' => 1]), $seasonsXml);
+        $this->get(route('series.seasons.show', ['series' => $singleSeasonSeries, 'season' => 1]))
+            ->assertOk()
+            ->assertSee('rel="canonical" href="'.route('series.show', $singleSeasonSeries).'"', false);
         $this->assertStringContainsString(route('series.episodes.show', ['series' => $series, 'season' => $season->season_number, 'episode' => $episode->episode_number]), $episodesXml);
         $this->assertStringNotContainsString('/admin', $episodesXml);
         $this->configure(['indexable' => false]);
