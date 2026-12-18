@@ -15,6 +15,9 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
     Route::post('/launcher/device-codes/poll', [DeviceAuthController::class, 'poll'])
         ->middleware('throttle:60,1')
         ->name('launcher.device-codes.poll');
+    Route::post('/launcher/heartbeat', [DeviceAuthController::class, 'heartbeat'])
+        ->middleware('throttle:60,1')
+        ->name('launcher.heartbeat');
 
     Route::get('/home', [CatalogController::class, 'home'])->name('home');
     Route::get('/catalog', [CatalogController::class, 'index'])->name('catalog');

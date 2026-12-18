@@ -5,9 +5,11 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Models\LauncherDevice;
 use App\Models\LauncherDeviceCode;
+use App\Models\LauncherInstallation;
 use App\Services\DownloadQuotaService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\PersonalAccessToken;
@@ -121,6 +123,54 @@ class DeviceAuthController extends Controller
         abort_unless((int) $device->user_id === (int) $request->user()->id, 403);
 
         $device->revoke();
+
+        return response()->json(['ok' => true]);
+    }
+
+    public function heartbeat(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'install_id' => ['required', 'string', 'max:64'],
+            'app_version' => ['nullable', 'string', 'max:32'],
+            'platform' => ['nullable', 'string', 'max:40'],
+            'device_name' => ['nullable', 'string', 'max:120'],
+        ]);
+
+        $installId = trim($validated['install_id']);
+        $userId = $request->user('sanctum')?->id;
+        $appVersion = trim((string) ($validated['app_version'] ?? '')) ?: null;
+        $cacheKey = 'launcher_hb:'.md5($installId.'|'.($userId ?? 'guest').'|'.($appVersion ?? ''));
+
+        if (Cache::has($cacheKey)) {
+            return response()->json(['ok' => true, 'cached' => true]);
+        }
+
+        $now = now();
+        $existing = LauncherInstallation::query()->where('install_id', $installId)->first();
+
+        if ($existing) {
+            $existing->forceFill([
+                'user_id' => $userId ?? $existing->user_id,
+                'app_version' => $appVersion ?? $existing->app_version,
+                'platform' => trim((string) ($validated['platform'] ?? $existing->platform)) ?: 'windows',
+                'device_name' => trim((string) ($validated['device_name'] ?? $existing->device_name)) ?: $existing->device_name,
+                'ip_address' => $request->ip(),
+                'last_seen_at' => $now,
+            ])->save();
+        } else {
+            LauncherInstallation::create([
+                'install_id' => $installId,
+                'user_id' => $userId,
+                'app_version' => $appVersion,
+                'platform' => trim((string) ($validated['platform'] ?? 'windows')) ?: 'windows',
+                'device_name' => trim((string) ($validated['device_name'] ?? '')) ?: null,
+                'ip_address' => $request->ip(),
+                'first_seen_at' => $now,
+                'last_seen_at' => $now,
+            ]);
+        }
+
+        Cache::put($cacheKey, 1, now()->addMinutes(4));
 
         return response()->json(['ok' => true]);
     }

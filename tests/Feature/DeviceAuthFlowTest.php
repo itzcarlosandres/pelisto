@@ -116,4 +116,40 @@ class DeviceAuthFlowTest extends TestCase
         $this->assertNotNull($pc2->fresh()->revoked_at);
         $this->assertSame(1, LauncherDevice::where('user_id', $user->id)->active()->count());
     }
+
+    public function test_launcher_heartbeat_tracks_guest_and_authenticated_installations(): void
+    {
+        $this->postJson('/api/v1/launcher/heartbeat', [
+            'install_id' => 'uuid-install-1234',
+            'app_version' => '0.1.0',
+            'platform' => 'windows',
+            'device_name' => 'PC-TEST',
+        ])->assertOk()->assertJson(['ok' => true]);
+
+        $this->assertDatabaseHas('launcher_installations', [
+            'install_id' => 'uuid-install-1234',
+            'app_version' => '0.1.0',
+            'user_id' => null,
+        ]);
+
+        // Segundo ping inmediato usa caché sin error
+        $this->postJson('/api/v1/launcher/heartbeat', [
+            'install_id' => 'uuid-install-1234',
+            'app_version' => '0.1.0',
+        ])->assertOk()->assertJson(['ok' => true, 'cached' => true]);
+
+        $user = User::factory()->create();
+        $token = $user->createToken('launcher')->plainTextToken;
+
+        $this->withToken($token)->postJson('/api/v1/launcher/heartbeat', [
+            'install_id' => 'uuid-install-1234',
+            'app_version' => '0.2.0',
+        ])->assertOk();
+
+        $this->assertDatabaseHas('launcher_installations', [
+            'install_id' => 'uuid-install-1234',
+            'app_version' => '0.2.0',
+            'user_id' => $user->id,
+        ]);
+    }
 }
