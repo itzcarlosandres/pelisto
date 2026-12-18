@@ -29,6 +29,15 @@
             @if(!empty($site['theme_primary_color'])) --cinema-primary: {{ $site['theme_primary_color'] }}; @endif
             @if(!empty($site['theme_bg_color'])) --cinema-bg: {{ $site['theme_bg_color'] }}; @endif
             @if(!empty($site['theme_surface_color'])) --cinema-surface: {{ $site['theme_surface_color'] }}; @endif
+            @if(!empty($site['theme_text_color'])) --cinema-text: {{ $site['theme_text_color'] }}; @endif
+            @if(!empty($site['theme_muted_color'])) --cinema-muted: {{ $site['theme_muted_color'] }}; @endif
+            @if(!empty($site['theme_btn_primary_bg'])) --cinema-btn-primary-bg: {{ $site['theme_btn_primary_bg'] }}; @endif
+            @if(!empty($site['theme_btn_primary_text'])) --cinema-btn-primary-text: {{ $site['theme_btn_primary_text'] }}; @endif
+            @if(!empty($site['theme_btn_secondary_bg'])) --cinema-btn-secondary-bg: {{ $site['theme_btn_secondary_bg'] }}; @endif
+            @if(!empty($site['theme_btn_secondary_text'])) --cinema-btn-secondary-text: {{ $site['theme_btn_secondary_text'] }}; @endif
+            @if(!empty($site['theme_meta_bg'])) --cinema-meta-bg: {{ $site['theme_meta_bg'] }}; @endif
+            @if(!empty($site['theme_meta_text'])) --cinema-meta-text: {{ $site['theme_meta_text'] }}; @endif
+            @if(!empty($site['theme_telegram_color'])) --cinema-telegram-color: {{ $site['theme_telegram_color'] }}; @endif
         }
     </style>
     @stack('head')

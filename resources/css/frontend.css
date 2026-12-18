@@ -6,6 +6,13 @@
     --cinema-line: #ffffff14;
     --cinema-accent: #dedaff;
     --cinema-primary: #6366f1;
+    --cinema-btn-primary-bg: #ede8ff;
+    --cinema-btn-primary-text: #14102c;
+    --cinema-btn-secondary-bg: #1e2433;
+    --cinema-btn-secondary-text: #f1f2f8;
+    --cinema-meta-bg: #101726;
+    --cinema-meta-text: #e9edf7;
+    --cinema-telegram-color: #38bdf8;
 }
 /* ==========================================================================
    Zona de Descargas — Ambient Backdrop & Modern Cinema Layout
@@ -235,11 +242,11 @@
 .download-version__actions { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, 0.06); }
 .download-actions__main { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
 .download-version__actions .series-button { min-height: 42px; padding: 10px 18px; border-radius: 10px; font-size: 13px; font-weight: 650; transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1); }
-.download-version__actions .series-button--primary { background: #dedaff; color: #120e24; box-shadow: 0 4px 14px rgba(222, 218, 255, 0.22); }
-.download-version__actions .series-button--primary:hover { background: #ede9ff; transform: translateY(-1px); box-shadow: 0 6px 20px rgba(222, 218, 255, 0.35); }
+.download-version__actions .series-button--primary { background: var(--cinema-btn-primary-bg, #dedaff); color: var(--cinema-btn-primary-text, #120e24); box-shadow: 0 4px 14px color-mix(in srgb, var(--cinema-btn-primary-bg, #dedaff) 24%, transparent); }
+.download-version__actions .series-button--primary:hover { background: color-mix(in srgb, var(--cinema-btn-primary-bg, #dedaff) 86%, #ffffff); color: var(--cinema-btn-primary-text, #120e24); transform: translateY(-1px); box-shadow: 0 6px 20px color-mix(in srgb, var(--cinema-btn-primary-bg, #dedaff) 38%, transparent); }
 .download-version__actions .series-button--primary:active { transform: translateY(0); }
-.download-version__actions .series-button--secondary { background: rgba(255, 255, 255, 0.06); color: #f1f2f8; border: 1px solid rgba(255, 255, 255, 0.1); }
-.download-version__actions .series-button--secondary:hover { background: rgba(255, 255, 255, 0.11); border-color: rgba(255, 255, 255, 0.2); transform: translateY(-1px); }
+.download-version__actions .series-button--secondary { background: color-mix(in srgb, var(--cinema-btn-secondary-bg, #1e2433) 82%, transparent); color: var(--cinema-btn-secondary-text, #f1f2f8); border: 1px solid color-mix(in srgb, var(--cinema-btn-secondary-text, #f1f2f8) 14%, transparent); }
+.download-version__actions .series-button--secondary:hover { background: color-mix(in srgb, var(--cinema-btn-secondary-bg, #1e2433) 96%, #ffffff 10%); border-color: color-mix(in srgb, var(--cinema-btn-secondary-text, #f1f2f8) 26%, transparent); color: var(--cinema-btn-secondary-text, #ffffff); transform: translateY(-1px); }
 .download-version__actions .series-button--secondary:active { transform: translateY(0); }
 .download-report { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 38px; padding: 8px 12px; font-size: 12px; font-weight: 500; color: var(--cinema-muted); border-radius: 8px; background: transparent; border: 1px solid transparent; transition: color 0.18s ease, background 0.18s ease, border-color 0.18s ease; }
 .download-report:hover { color: #f87171; background: rgba(239, 68, 68, 0.08); border-color: rgba(239, 68, 68, 0.16); }
@@ -605,23 +612,23 @@ summary::-webkit-details-marker { display: none; }
 }
 
 .hero-cta-btn--primary {
-    background: linear-gradient(135deg, #ffffff 0%, #f0ecff 55%, #ded8ff 100%);
-    color: #0c0920;
-    border: 1px solid rgba(255, 255, 255, 0.9);
+    background: linear-gradient(135deg, color-mix(in srgb, var(--cinema-btn-primary-bg, #ded8ff) 88%, #ffffff) 0%, var(--cinema-btn-primary-bg, #ded8ff) 100%);
+    color: var(--cinema-btn-primary-text, #0c0920);
+    border: 1px solid color-mix(in srgb, var(--cinema-btn-primary-bg, #ded8ff) 85%, #ffffff);
     box-shadow: 
         0 4px 14px rgba(0, 0, 0, 0.28),
-        0 8px 28px -4px rgba(180, 190, 255, 0.45),
-        inset 0 1px 1px #ffffff;
+        0 8px 28px -4px color-mix(in srgb, var(--cinema-btn-primary-bg, #ded8ff) 45%, transparent),
+        inset 0 1px 1px rgba(255, 255, 255, 0.45);
 }
 
 .hero-cta-btn--primary:hover {
-    background: #ffffff;
-    color: #080616;
+    background: color-mix(in srgb, var(--cinema-btn-primary-bg, #ded8ff) 84%, #ffffff);
+    color: var(--cinema-btn-primary-text, #080616);
     transform: translateY(-2px);
     box-shadow: 
         0 6px 18px rgba(0, 0, 0, 0.35),
-        0 14px 38px -4px rgba(199, 210, 254, 0.7),
-        inset 0 1px 1px #ffffff;
+        0 14px 38px -4px color-mix(in srgb, var(--cinema-btn-primary-bg, #ded8ff) 65%, transparent),
+        inset 0 1px 1px rgba(255, 255, 255, 0.55);
 }
 
 .hero-cta-btn--primary:active {
@@ -831,10 +838,10 @@ summary::-webkit-details-marker { display: none; }
 .poster-card__torrent-languages > span { gap: 3px; white-space: nowrap; }
 .poster-card__torrent-languages b { font-size: 8px; font-weight: 750; letter-spacing: .04em; }
 .detail-meta-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; margin: 17px 0 2px; }
-.detail-torrent-metadata { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; max-width: 100%; padding: 9px 12px; border: 1px solid #bfc9e31c; border-radius: 10px; color: #e9edf7; background: linear-gradient(105deg, #0a101bba, #151f3247); box-shadow: 0 12px 28px #0000001f; font-size: 12px; line-height: 1.25; backdrop-filter: blur(8px); }
-.detail-telegram-pill { position: relative; overflow: hidden; display: inline-flex; align-items: center; gap: 8px; padding: 9px 14px; border-radius: 10px; border: 1px solid rgba(56, 189, 248, 0.38); background: linear-gradient(110deg, rgba(14, 165, 233, 0.16) 0%, rgba(56, 189, 248, 0.28) 35%, rgba(14, 165, 233, 0.16) 70%); background-size: 220% 100%; color: #e0f2fe; font-size: 12px; font-weight: 650; line-height: 1.25; text-decoration: none; backdrop-filter: blur(8px); box-shadow: 0 8px 22px -10px rgba(14, 165, 233, 0.55); animation: telegram-shimmer 5.5s linear infinite; transition: transform .2s cubic-bezier(.16, 1, .3, 1), border-color .2s ease, box-shadow .2s ease, color .2s ease; }
-.detail-telegram-pill:hover { border-color: rgba(125, 211, 252, 0.75); color: #ffffff; transform: translateY(-1px); box-shadow: 0 12px 26px -10px rgba(56, 189, 248, 0.75); }
-.detail-telegram-pill__icon { display: inline-flex; align-items: center; justify-content: center; color: #38bdf8; animation: telegram-float 2.6s ease-in-out infinite; }
+.detail-torrent-metadata { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; max-width: 100%; padding: 9px 12px; border: 1px solid color-mix(in srgb, var(--cinema-meta-text, #e9edf7) 14%, transparent); border-radius: 10px; color: var(--cinema-meta-text, #e9edf7); background: linear-gradient(105deg, color-mix(in srgb, var(--cinema-meta-bg, #101726) 88%, transparent), color-mix(in srgb, var(--cinema-meta-bg, #101726) 56%, transparent)); box-shadow: 0 12px 28px #0000001f; font-size: 12px; line-height: 1.25; backdrop-filter: blur(8px); }
+.detail-telegram-pill { position: relative; overflow: hidden; display: inline-flex; align-items: center; gap: 8px; padding: 9px 14px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--cinema-telegram-color, #38bdf8) 40%, transparent); background: linear-gradient(110deg, color-mix(in srgb, var(--cinema-telegram-color, #38bdf8) 16%, transparent) 0%, color-mix(in srgb, var(--cinema-telegram-color, #38bdf8) 28%, transparent) 35%, color-mix(in srgb, var(--cinema-telegram-color, #38bdf8) 16%, transparent) 70%); background-size: 220% 100%; color: var(--cinema-meta-text, #e0f2fe); font-size: 12px; font-weight: 650; line-height: 1.25; text-decoration: none; backdrop-filter: blur(8px); box-shadow: 0 8px 22px -10px color-mix(in srgb, var(--cinema-telegram-color, #38bdf8) 55%, transparent); animation: telegram-shimmer 5.5s linear infinite; transition: transform .2s cubic-bezier(.16, 1, .3, 1), border-color .2s ease, box-shadow .2s ease, color .2s ease; }
+.detail-telegram-pill:hover { border-color: color-mix(in srgb, var(--cinema-telegram-color, #38bdf8) 78%, #ffffff); color: #ffffff; transform: translateY(-1px); box-shadow: 0 12px 26px -10px color-mix(in srgb, var(--cinema-telegram-color, #38bdf8) 75%, transparent); }
+.detail-telegram-pill__icon { display: inline-flex; align-items: center; justify-content: center; color: var(--cinema-telegram-color, #38bdf8); animation: telegram-float 2.6s ease-in-out infinite; }
 @keyframes telegram-shimmer { from { background-position: 0% 50%; } to { background-position: 220% 50%; } }
 @keyframes telegram-float { 0%, 100% { transform: translate(0, 0) scale(1); } 50% { transform: translate(1px, -1.5px) scale(1.1); } }
 @media (prefers-reduced-motion: reduce) { .detail-telegram-pill, .detail-telegram-pill__icon, .home-telegram-fab, .home-telegram-fab__icon, .home-telegram-fab__pulse { animation: none; } }
@@ -856,11 +863,11 @@ summary::-webkit-details-marker { display: none; }
 .media-editorial-content a:hover { color: #bae6fd; }
 .detail-torrent-metadata__primary, .detail-torrent-metadata__languages, .detail-torrent-metadata__languages > span { display: flex; align-items: center; }
 .detail-torrent-metadata__primary { gap: 6px; min-width: 0; }
-.detail-torrent-metadata__primary svg { color: #bdb6ff; }
-.detail-torrent-metadata__primary > span { color: #c4cbda; }
-.detail-torrent-metadata__primary strong { color: #fff; font-weight: 750; }
-.detail-torrent-metadata__size { margin-left: 2px; padding-left: 8px; border-left: 1px solid #d9e1f538; color: #dbe2ef !important; font-variant-numeric: tabular-nums; }
-.detail-torrent-metadata__languages { flex-wrap: wrap; gap: 5px 9px; color: #eef2fa; }
+.detail-torrent-metadata__primary svg { color: var(--cinema-accent, #bdb6ff); }
+.detail-torrent-metadata__primary > span { color: color-mix(in srgb, var(--cinema-meta-text, #e9edf7) 80%, transparent); }
+.detail-torrent-metadata__primary strong { color: var(--cinema-meta-text, #fff); font-weight: 750; }
+.detail-torrent-metadata__size { margin-left: 2px; padding-left: 8px; border-left: 1px solid color-mix(in srgb, var(--cinema-meta-text, #e9edf7) 24%, transparent); color: color-mix(in srgb, var(--cinema-meta-text, #e9edf7) 90%, transparent) !important; font-variant-numeric: tabular-nums; }
+.detail-torrent-metadata__languages { flex-wrap: wrap; gap: 5px 9px; color: var(--cinema-meta-text, #eef2fa); }
 .detail-torrent-metadata__languages > span { gap: 4px; white-space: nowrap; }
 .detail-torrent-metadata__languages b { font-size: 10px; font-weight: 750; letter-spacing: .045em; }
 .poster-card__flag { position: relative; display: inline-block; width: 13px; height: 9px; overflow: hidden; border-radius: 1px; box-shadow: 0 0 0 1px #ffffff2e; vertical-align: -1px; }
@@ -881,9 +888,9 @@ summary::-webkit-details-marker { display: none; }
 .catalog-page__heading p { color: var(--cinema-muted); font-size: 14px; margin-top: 14px; }
 .catalog-page__heading > span, .catalog-page__meta > span { color: var(--cinema-muted); font-size: 12px; padding-bottom: 4px; }
 .catalog-page__meta { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
-.catalog-telegram-btn { display: inline-flex; align-items: center; gap: 8px; padding: 9px 14px; border-radius: 10px; border: 1px solid rgba(56, 189, 248, 0.35); background: linear-gradient(135deg, rgba(14, 165, 233, 0.16), rgba(56, 189, 248, 0.06)); color: #e0f2fe; font-size: 12.5px; font-weight: 650; text-decoration: none; white-space: nowrap; transition: border-color .2s ease, background-color .2s ease, transform .2s ease, color .2s ease; }
-.catalog-telegram-btn:hover { border-color: rgba(56, 189, 248, 0.65); background: linear-gradient(135deg, rgba(14, 165, 233, 0.24), rgba(56, 189, 248, 0.12)); color: #ffffff; transform: translateY(-1px); }
-.catalog-telegram-btn svg { color: #38bdf8; flex: none; }
+.catalog-telegram-btn { display: inline-flex; align-items: center; gap: 8px; padding: 9px 14px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--cinema-telegram-color, #38bdf8) 38%, transparent); background: linear-gradient(135deg, color-mix(in srgb, var(--cinema-telegram-color, #38bdf8) 18%, transparent), color-mix(in srgb, var(--cinema-telegram-color, #38bdf8) 8%, transparent)); color: var(--cinema-meta-text, #e0f2fe); font-size: 12.5px; font-weight: 650; text-decoration: none; white-space: nowrap; transition: border-color .2s ease, background-color .2s ease, transform .2s ease, color .2s ease; }
+.catalog-telegram-btn:hover { border-color: color-mix(in srgb, var(--cinema-telegram-color, #38bdf8) 68%, transparent); background: linear-gradient(135deg, color-mix(in srgb, var(--cinema-telegram-color, #38bdf8) 26%, transparent), color-mix(in srgb, var(--cinema-telegram-color, #38bdf8) 14%, transparent)); color: #ffffff; transform: translateY(-1px); }
+.catalog-telegram-btn svg { color: var(--cinema-telegram-color, #38bdf8); flex: none; }
 .catalog-toolbar { display: flex; align-items: stretch; gap: 12px; }
 .catalog-search { display: flex; align-items: center; gap: 12px; padding: 0 16px; background: var(--cinema-surface); border: 1px solid var(--cinema-line); border-radius: 8px; flex: 1; min-width: 0; color: var(--cinema-muted); }
 .catalog-search input { background: transparent; padding-block: 14px; outline: none; width: 100%; min-width: 0; font-size: 13px; color: white; }
