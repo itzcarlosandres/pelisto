@@ -14,7 +14,10 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
-Schedule::command(ScrapeTorrentStats::class, ['--limit=30'])->everySixHours()->withoutOverlapping(55);
+Schedule::command(ScrapeTorrentStats::class, ['--limit=30'])
+    ->everySixHours()
+    ->withoutOverlapping(55)
+    ->runInBackground();
 Schedule::command(PruneTitleVisits::class)->daily();
 Schedule::command(ExpireMemberships::class)->daily();
 $scraperCron = '0 */2 * * *';
@@ -35,11 +38,13 @@ try {
 Schedule::command(MejortorrentScrapeCommand::class, ['--from-settings'])
     ->cron($scraperCron)
     ->withoutOverlapping(30)
+    ->runInBackground()
     ->when(fn () => (bool) app(SettingsService::class)->get('mejortorrent_cron_enabled', false));
 
 Schedule::command(PublishTelegramCommand::class)
     ->everyMinute()
     ->withoutOverlapping(5)
+    ->runInBackground()
     ->when(fn () => filter_var(app(SettingsService::class)->get('telegram_autopilot_enabled', '0'), FILTER_VALIDATE_BOOLEAN));
 
 // Register commands
