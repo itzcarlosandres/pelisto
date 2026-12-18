@@ -406,8 +406,25 @@ class MovieForm
                                 ->addActionLabel('Añadir enlace de descarga directa (DDL)')
                                 ->itemLabel(fn (array $state): ?string => ($state['server'] ?? 'Descarga')
                                     .(filled($state['quality'] ?? null) ? ' · '.$state['quality'] : '')
+                                    .(! empty($state['audio_languages']) && is_array($state['audio_languages']) ? ' · '.strtoupper(implode('/', $state['audio_languages'])) : '')
                                     .(filled($state['file_size'] ?? null) ? ' · '.$state['file_size'] : '')
                                 )
+                                ->mutateRelationshipDataBeforeCreateUsing(function (array $data): array {
+                                    $data['parts_count'] = max(1, (int) ($data['parts_count'] ?? 1));
+                                    $data['server'] = trim((string) ($data['server'] ?? '')) ?: 'Mega';
+                                    $data['quality'] = trim((string) ($data['quality'] ?? '')) ?: '1080p';
+                                    $data['is_active'] = (bool) ($data['is_active'] ?? true);
+
+                                    return $data;
+                                })
+                                ->mutateRelationshipDataBeforeSaveUsing(function (array $data): array {
+                                    $data['parts_count'] = max(1, (int) ($data['parts_count'] ?? 1));
+                                    $data['server'] = trim((string) ($data['server'] ?? '')) ?: 'Mega';
+                                    $data['quality'] = trim((string) ($data['quality'] ?? '')) ?: '1080p';
+                                    $data['is_active'] = (bool) ($data['is_active'] ?? true);
+
+                                    return $data;
+                                })
                                 ->collapsible()
                                 ->cloneable()
                                 ->defaultItems(0)
@@ -440,21 +457,48 @@ class MovieForm
 
                                             Select::make('quality')
                                                 ->label('Calidad')
-                                                ->options([
-                                                    '1080p' => '1080p',
-                                                    '2160p 4K' => '2160p 4K',
-                                                    '720p' => '720p',
-                                                    'MicroHD' => 'MicroHD',
-                                                    'DVDRip' => 'DVDRip',
-                                                ])
+                                                ->options(function (): array {
+                                                    $defaults = [
+                                                        '1080p' => '1080p',
+                                                        '2160p 4K' => '2160p 4K',
+                                                        '720p' => '720p',
+                                                        'MicroHD' => 'MicroHD',
+                                                        'BDRip' => 'BDRip',
+                                                        'HDRip' => 'HDRip',
+                                                        'WEB-DL' => 'WEB-DL',
+                                                        'DVDRip' => 'DVDRip',
+                                                    ];
+                                                    $dbQualities = Quality::query()
+                                                        ->orderBy('name')
+                                                        ->pluck('name', 'name')
+                                                        ->all();
+
+                                                    return array_merge($defaults, $dbQualities);
+                                                })
                                                 ->default('1080p')
+                                                ->searchable()
                                                 ->native(false)
                                                 ->columnSpan(['default' => 12, 'md' => 3]),
+
+                                            Select::make('audio_languages')
+                                                ->label('Idiomas de audio')
+                                                ->multiple()
+                                                ->options([
+                                                    'lat' => 'Latino (LAT)',
+                                                    'cas' => 'Castellano (CAS)',
+                                                    'eng' => 'Inglés (ENG)',
+                                                    'sub' => 'Subtitulado (VOSE)',
+                                                    'dual' => 'Dual',
+                                                ])
+                                                ->default(['lat'])
+                                                ->searchable()
+                                                ->native(false)
+                                                ->columnSpan(['default' => 12, 'md' => 4]),
 
                                             TextInput::make('file_size')
                                                 ->label('Tamaño')
                                                 ->placeholder('Ej. 2.4 GB')
-                                                ->columnSpan(['default' => 12, 'md' => 3]),
+                                                ->columnSpan(['default' => 12, 'md' => 2]),
 
                                             TextInput::make('password')
                                                 ->label('Contraseña (opcional)')
@@ -464,13 +508,15 @@ class MovieForm
                                             TextInput::make('parts_count')
                                                 ->label('Número de partes')
                                                 ->numeric()
+                                                ->minValue(1)
                                                 ->default(1)
-                                                ->columnSpan(['default' => 12, 'md' => 3]),
+                                                ->dehydrateStateUsing(fn ($state): int => max(1, (int) ($state ?? 1)))
+                                                ->columnSpan(['default' => 12, 'md' => 2]),
 
                                             Toggle::make('is_active')
                                                 ->label('Activo')
                                                 ->default(true)
-                                                ->columnSpan(['default' => 12, 'md' => 3]),
+                                                ->columnSpan(['default' => 12, 'md' => 1]),
                                         ]),
                                 ])
                                 ->columnSpanFull(),

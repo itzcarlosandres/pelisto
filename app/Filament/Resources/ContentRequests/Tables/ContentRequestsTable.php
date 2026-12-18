@@ -101,28 +101,10 @@ class ContentRequestsTable
                                 $movie = $service->findExistingMovie($payload);
 
                                 if (! $movie) {
-                                    $movie = Movie::create([
-                                        'title' => $payload['title'] ?? $record->title,
-                                        'original_title' => $payload['original_title'] ?? null,
-                                        'synopsis' => $payload['synopsis'] ?? null,
-                                        'release_year' => $payload['release_year'] ?? $record->year,
-                                        'duration_minutes' => $payload['duration_minutes'] ?? null,
-                                        'tmdb_id' => $payload['tmdb_id'] ?? $record->tmdb_id,
-                                        'imdb_id' => $payload['imdb_id'] ?? null,
-                                        'poster_path' => $payload['poster_path'] ?? null,
-                                        'backdrop_path' => $payload['backdrop_path'] ?? null,
-                                        'trailer_youtube_id' => $payload['trailer_youtube_id'] ?? null,
-                                        'rating_tmdb' => $payload['rating_tmdb'] ?? null,
-                                        'imdb_rating' => $payload['imdb_rating'] ?? null,
-                                        'status' => 'published',
-                                    ]);
-
-                                    if (! empty($payload['genre_ids'])) {
-                                        $movie->genres()->sync($payload['genre_ids']);
-                                    }
-                                    if (! empty($payload['cast_payload'])) {
-                                        $service->syncCast($movie, $payload['cast_payload']);
-                                    }
+                                    $movie = new Movie(['status' => 'published']);
+                                    $service->applyTo($movie, $payload);
+                                    $movie->status = 'published';
+                                    $movie->save();
                                 }
 
                                 $record->update([
@@ -146,27 +128,10 @@ class ContentRequestsTable
                                 $series = $service->findExistingSeries($payload);
 
                                 if (! $series) {
-                                    $series = Series::create([
-                                        'title' => $payload['title'] ?? $record->title,
-                                        'original_title' => $payload['original_title'] ?? null,
-                                        'synopsis' => $payload['synopsis'] ?? null,
-                                        'first_air_year' => $payload['first_air_year'] ?? $record->year,
-                                        'tmdb_id' => $payload['tmdb_id'] ?? $record->tmdb_id,
-                                        'imdb_id' => $payload['imdb_id'] ?? null,
-                                        'poster_path' => $payload['poster_path'] ?? null,
-                                        'backdrop_path' => $payload['backdrop_path'] ?? null,
-                                        'trailer_youtube_id' => $payload['trailer_youtube_id'] ?? null,
-                                        'rating_tmdb' => $payload['rating_tmdb'] ?? null,
-                                        'imdb_rating' => $payload['imdb_rating'] ?? null,
-                                        'status' => 'published',
-                                    ]);
-
-                                    if (! empty($payload['genre_ids'])) {
-                                        $series->genres()->sync($payload['genre_ids']);
-                                    }
-                                    if (! empty($payload['cast_payload'])) {
-                                        $service->syncCast($series, $payload['cast_payload']);
-                                    }
+                                    $series = new Series(['status' => 'published']);
+                                    $service->applyTo($series, $payload);
+                                    $series->status = 'published';
+                                    $series->save();
                                     $service->syncSeasonsAndEpisodes($series);
                                 }
 

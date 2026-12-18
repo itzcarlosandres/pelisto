@@ -322,6 +322,9 @@
                                             <span class="direct-meta-chip font-bold text-white bg-indigo-500/20 text-indigo-300">{{ $link->quality }}</span>
                                         </div>
                                         <div class="direct-link-card__meta-chips">
+                                            @if(!empty($link->audio_languages))
+                                                <span class="direct-meta-chip uppercase">{{ implode(' / ', $link->audio_languages) }}</span>
+                                            @endif
                                             @if($link->file_size)
                                                 <span class="direct-meta-chip">{{ $link->file_size }}</span>
                                             @endif
