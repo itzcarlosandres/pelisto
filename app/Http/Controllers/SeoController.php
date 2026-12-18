@@ -18,7 +18,7 @@ class SeoController extends Controller
     public function robots(SettingsService $settings): Response
     {
         $text = $settings->indexable()
-            ? "User-agent: *\nDisallow: /admin\nDisallow: /buscar\nDisallow: /acceder\nDisallow: /registro\nDisallow: /mi-cuenta\nDisallow: /descargas/\nDisallow: /torrents/\nDisallow: /serie/torrent/\nSitemap: ".route('seo.sitemap')."\n"
+            ? "User-agent: *\nDisallow: /admin\nDisallow: /buscar\nDisallow: /acceder\nDisallow: /registro\nDisallow: /mi-cuenta\nDisallow: /vincular\nDisallow: /descargas/\nDisallow: /torrents/\nDisallow: /serie/torrent/\nSitemap: ".route('seo.sitemap')."\n"
             : "User-agent: *\nDisallow: /\n";
 
         return response($text, 200, ['Content-Type' => 'text/plain; charset=UTF-8']);

@@ -3,11 +3,13 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Models\LauncherDevice;
 use App\Models\User;
 use App\Services\DownloadQuotaService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Laravel\Sanctum\PersonalAccessToken;
 
 class AuthController extends Controller
 {
@@ -32,20 +34,42 @@ class AuthController extends Controller
 
         return response()->json([
             'token' => $token,
-            'user' => $this->formatUser($user, $request, $quotaService),
+            'user' => self::formatUserPayload($user, $request, $quotaService),
         ]);
     }
 
     public function me(Request $request, DownloadQuotaService $quotaService): JsonResponse
     {
+        $user = $request->user();
+        $token = $user?->currentAccessToken();
+        $tokenId = $token instanceof PersonalAccessToken ? (int) $token->id : null;
+
+        if ($tokenId !== null) {
+            LauncherDevice::query()
+                ->where('token_id', $tokenId)
+                ->active()
+                ->update(['last_used_at' => now()]);
+        }
+
         return response()->json([
-            'user' => $this->formatUser($request->user(), $request, $quotaService),
+            'user' => self::formatUserPayload($user, $request, $quotaService),
         ]);
     }
 
     public function logout(Request $request): JsonResponse
     {
-        $request->user()?->currentAccessToken()?->delete();
+        $token = $request->user()?->currentAccessToken();
+        $tokenId = $token instanceof PersonalAccessToken ? (int) $token->id : null;
+        if ($tokenId !== null) {
+            LauncherDevice::query()
+                ->where('token_id', $tokenId)
+                ->active()
+                ->update(['token_id' => null, 'revoked_at' => now()]);
+        }
+
+        if ($token instanceof PersonalAccessToken) {
+            $token->delete();
+        }
 
         return response()->json(['ok' => true]);
     }
@@ -53,8 +77,10 @@ class AuthController extends Controller
     /**
      * @return array<string, mixed>
      */
-    private function formatUser(User $user, Request $request, DownloadQuotaService $quotaService): array
+    public static function formatUserPayload(User $user, Request $request, DownloadQuotaService $quotaService): array
     {
+        $slotsUsed = LauncherDevice::query()->where('user_id', $user->id)->active()->count();
+
         return [
             'id' => $user->id,
             'name' => $user->name,
@@ -64,6 +90,10 @@ class AuthController extends Controller
             'membership' => $user->membershipBadge(),
             'membership_expires_at' => $user->membership_expires_at?->toIso8601String(),
             'quota' => $quotaService->status($request, $user),
+            'device_slots' => [
+                'used' => $slotsUsed,
+                'limit' => LauncherDevice::maxSlotsFor($user),
+            ],
         ];
     }
 }

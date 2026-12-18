@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\CinecalidadApiController;
 use App\Http\Controllers\Admin\MejortorrentApiController;
 use App\Http\Controllers\CommentController;
 use App\Http\Controllers\ContentRequestController;
+use App\Http\Controllers\DeviceLinkController;
 use App\Http\Controllers\DownloadController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\InstallController;
@@ -32,8 +33,13 @@ Route::middleware(['guest', PrivateAccountResponse::class])->group(function (): 
 });
 Route::middleware(['auth', PrivateAccountResponse::class])->group(function (): void {
     Route::post('/salir', [AccountAuthController::class, 'logout'])->name('logout');
+    Route::get('/vincular', [DeviceLinkController::class, 'show'])->name('device.link');
+    Route::post('/vincular/aprobar', [DeviceLinkController::class, 'approve'])->middleware('throttle:account-save')->name('device.link.approve');
+    Route::post('/vincular/rechazar', [DeviceLinkController::class, 'decline'])->middleware('throttle:account-save')->name('device.link.decline');
     Route::prefix('mi-cuenta')->name('account.')->group(function (): void {
         Route::get('/', [AccountController::class, 'saved'])->name('list');
+        Route::get('/dispositivos', [DeviceLinkController::class, 'devices'])->name('devices');
+        Route::delete('/dispositivos/{device}', [DeviceLinkController::class, 'revokeDevice'])->name('devices.destroy');
         Route::post('/avatar', [AccountController::class, 'updateAvatar'])->middleware('throttle:account-save')->name('avatar');
         Route::get('/comentarios', [AccountController::class, 'comments'])->name('comments');
         Route::get('/pedidos', [AccountController::class, 'requests'])->name('requests');
