@@ -3,7 +3,6 @@
 use App\Console\Commands\ExpireMemberships;
 use App\Console\Commands\MejortorrentScrapeCommand;
 use App\Console\Commands\PruneTitleVisits;
-use App\Console\Commands\PublishTelegramCommand;
 use App\Console\Commands\ScrapeTorrentStats;
 use App\Services\SettingsService;
 use Illuminate\Foundation\Inspiring;
@@ -40,12 +39,6 @@ Schedule::command(MejortorrentScrapeCommand::class, ['--from-settings'])
     ->withoutOverlapping(30)
     ->runInBackground()
     ->when(fn () => (bool) app(SettingsService::class)->get('mejortorrent_cron_enabled', false));
-
-Schedule::command(PublishTelegramCommand::class)
-    ->everyMinute()
-    ->withoutOverlapping(5)
-    ->runInBackground()
-    ->when(fn () => filter_var(app(SettingsService::class)->get('telegram_autopilot_enabled', '0'), FILTER_VALIDATE_BOOLEAN));
 
 // Register commands
 if (! isset($GLOBALS['commands_registered'])) {
