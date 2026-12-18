@@ -171,6 +171,8 @@
 
             @php
                 $torrents = $movie->torrents->filter(fn ($t) => $t->isPubliclyAvailable())->values();
+                $directLinks = $movie->activeDownloadLinks ?? collect();
+                $totalVersions = $torrents->count() + $directLinks->count();
             @endphp
             <section id="torrents" class="movie-download-section">
                 <div class="movie-download-header">
@@ -179,17 +181,17 @@
                         <h2>Descargas disponibles</h2>
                         <p>Elige la versión optimizada para tu dispositivo o reproductor.</p>
                     </div>
-                    @if($torrents->isNotEmpty())
+                    @if($totalVersions > 0)
                         <div class="movie-download-header__badge">
                             <span class="movie-download-badge">
                                 <x-heroicon-s-sparkles class="size-3.5" />
-                                {{ $torrents->count() }} {{ $torrents->count() === 1 ? 'versión' : 'versiones' }}
+                                {{ $totalVersions }} {{ $totalVersions === 1 ? 'versión' : 'versiones' }}
                             </span>
                         </div>
                     @endif
                 </div>
 
-                @if($torrents->isNotEmpty())
+                @if($totalVersions > 0)
                     <div class="movie-releases-list">
                         @foreach($torrents as $torrent)
                             <div class="movie-release-card" id="enlace-{{ $torrent->id }}">
@@ -242,6 +244,46 @@
 
                                 <div class="movie-release-card__actions">
                                     <a class="movie-btn movie-btn--primary" href="{{ route('downloads.movie', $movie) }}#enlace-{{ $torrent->id }}">
+                                        <span>Ver enlaces</span>
+                                        <x-heroicon-o-arrow-right class="size-4" />
+                                    </a>
+                                </div>
+                            </div>
+                        @endforeach
+
+                        @foreach($directLinks as $link)
+                            <div class="movie-release-card" id="direct-{{ $link->id }}">
+                                <div class="movie-release-card__main">
+                                    <div class="movie-release-card__title-row">
+                                        <span class="movie-release-card__quality">{{ $link->quality ?: 'HD' }}</span>
+                                        <span class="movie-release-card__verified" title="Descarga directa">
+                                            <x-heroicon-o-cloud-arrow-down class="size-3.5" /> {{ $link->server }}
+                                        </span>
+                                        @if(($site['downloads_show_size'] ?? true) && $link->file_size)
+                                            <span class="movie-release-card__size">
+                                                <x-heroicon-o-circle-stack class="size-3.5" />
+                                                {{ $link->file_size }}
+                                            </span>
+                                        @endif
+                                    </div>
+
+                                    <div class="movie-release-card__meta-row">
+                                        @if(($site['downloads_show_languages'] ?? true) && !empty($link->audio_languages))
+                                            <span class="movie-release-tag" title="Idiomas de audio">
+                                                <x-heroicon-o-speaker-wave class="size-3" />
+                                                {{ strtoupper(implode(', ', $link->audio_languages)) }}
+                                            </span>
+                                        @endif
+                                        @if($link->parts_count > 1)
+                                            <span class="movie-release-tag">
+                                                {{ $link->parts_count }} partes
+                                            </span>
+                                        @endif
+                                    </div>
+                                </div>
+
+                                <div class="movie-release-card__actions">
+                                    <a class="movie-btn movie-btn--primary" href="{{ route('downloads.movie', $movie) }}#direct-{{ $link->id }}">
                                         <span>Ver enlaces</span>
                                         <x-heroicon-o-arrow-right class="size-4" />
                                     </a>
