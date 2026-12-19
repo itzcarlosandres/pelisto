@@ -75,6 +75,11 @@ class CatalogController extends Controller
             'popular_movies' => $topDownloads->map(fn (Movie $movie): array => $this->serializeMovieCard($movie, $languages, $priorities))->values(),
             'qualities' => Quality::query()->where('is_active', true)->orderBy('sort_order')->pluck('name')->values(),
             'genres' => Genre::query()->orderBy('name')->get(['id', 'name', 'slug'])->values(),
+            'languages' => $languages->values()->map(fn (Language $l): array => [
+                'code' => $l->code,
+                'name' => $l->name,
+                'flag' => $l->flag,
+            ])->values(),
             'years' => Cache::remember('catalog.nav_years_ints', 300, function (): array {
                 $movieYears = Movie::published()->whereNotNull('release_year')->distinct()->pluck('release_year')->all();
                 $seriesYears = Series::published()->whereNotNull('first_air_year')->distinct()->pluck('first_air_year')->all();
@@ -110,6 +115,7 @@ class CatalogController extends Controller
         $q = trim($request->string('q', '')->toString());
         $genre = trim($request->string('genre', '')->toString());
         $quality = trim($request->string('quality', '')->toString());
+        $language = trim($request->string('language', '')->toString());
         $year = $request->integer('year');
         $limit = max(1, min(40, $request->integer('limit', 40)));
         $sort = $request->string('sort', 'latest')->toString();
@@ -131,6 +137,9 @@ class CatalogController extends Controller
             }
             if ($quality !== '') {
                 $movieQuery->whereHas('torrents', fn ($sub) => $sub->where('quality', $quality));
+            }
+            if ($language !== '') {
+                $movieQuery->whereHas('torrents', fn ($sub) => $sub->whereJsonContains('audio_languages', $language));
             }
             if ($year > 1900) {
                 $movieQuery->where('release_year', $year);
@@ -154,6 +163,9 @@ class CatalogController extends Controller
             }
             if ($quality !== '') {
                 $seriesQuery->whereHas('torrents', fn ($sub) => $sub->where('quality', $quality));
+            }
+            if ($language !== '') {
+                $seriesQuery->whereHas('torrents', fn ($sub) => $sub->whereJsonContains('audio_languages', $language));
             }
             if ($year > 1900) {
                 $seriesQuery->where('first_air_year', $year);
