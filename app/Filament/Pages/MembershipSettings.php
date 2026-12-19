@@ -71,6 +71,16 @@ class MembershipSettings extends Page
         ];
 
         return $schema->statePath('data')->components([
+            Section::make('Acceso y Membresías')
+                ->description('Controla si el sitio exige registro/membresía y límites diarios, o si todos los enlaces son públicos y gratuitos.')
+                ->icon('heroicon-o-lock-open')
+                ->schema([
+                    Toggle::make('require_membership')
+                        ->label('Exigir membresía y límites de descarga')
+                        ->helperText('Desactívalo para dejar todos los enlaces (torrents, descargas directas y vídeo online) 100% públicos y sin límites mientras consigues visitas. Puedes volver a activarlo cuando quieras.')
+                        ->default(true),
+                ]),
+
             Section::make('Moneda')
                 ->description('Símbolo y código que se muestran junto a los precios.')
                 ->columns(2)

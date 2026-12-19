@@ -89,6 +89,7 @@ class MembershipSettingsService
         $all = $this->all();
 
         return [
+            'require_membership' => (bool) ($all['require_membership'] ?? true),
             'currency' => $all['currency'] ?? 'USD',
             'currency_symbol' => $all['currency_symbol'] ?? '$',
             'nowpayments_enabled' => (bool) ($all['nowpayments']['enabled'] ?? false),
@@ -112,6 +113,7 @@ class MembershipSettingsService
     {
         $settings = $this->all();
 
+        $settings['require_membership'] = (bool) ($form['require_membership'] ?? true);
         $settings['currency'] = strtoupper(trim((string) ($form['currency'] ?? 'USD')) ?: 'USD');
         $settings['currency_symbol'] = trim((string) ($form['currency_symbol'] ?? '$')) ?: '$';
         $settings['nowpayments'] = [

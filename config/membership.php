@@ -14,6 +14,8 @@ return [
     |
     */
 
+    'require_membership' => true,
+
     'default_tier' => 'free',
 
     /*

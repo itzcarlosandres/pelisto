@@ -34,7 +34,7 @@ class DownloadQuotaService
      */
     public function status(Request $request, ?User $user = null): array
     {
-        if ($user && ($user->is_admin || $user->hasMembershipBenefit('torrent_downloads') || $user->hasMembershipBenefit('direct_downloads'))) {
+        if (! (bool) config('membership.require_membership', true) || ($user && ($user->is_admin || $user->hasMembershipBenefit('torrent_downloads') || $user->hasMembershipBenefit('direct_downloads')))) {
             return [
                 'mode' => 'unlimited',
                 'allowed' => true,

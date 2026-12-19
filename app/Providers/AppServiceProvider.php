@@ -40,9 +40,9 @@ class AppServiceProvider extends ServiceProvider
     {
         app(MembershipSettingsService::class)->applyToConfig();
         Relation::morphMap(['movie' => Movie::class, 'series' => Series::class]);
-        Gate::define('direct_downloads', fn (User $user): bool => $user->hasMembershipBenefit('direct_downloads'));
-        Gate::define('torrent_downloads', fn (User $user): bool => $user->hasMembershipBenefit('torrent_downloads'));
-        Gate::define('online_videos', fn (User $user): bool => $user->hasMembershipBenefit('online_videos'));
+        Gate::define('direct_downloads', fn (?User $user = null): bool => ! (bool) config('membership.require_membership', true) || ($user !== null && $user->hasMembershipBenefit('direct_downloads')));
+        Gate::define('torrent_downloads', fn (?User $user = null): bool => ! (bool) config('membership.require_membership', true) || ($user !== null && $user->hasMembershipBenefit('torrent_downloads')));
+        Gate::define('online_videos', fn (?User $user = null): bool => ! (bool) config('membership.require_membership', true) || ($user !== null && $user->hasMembershipBenefit('online_videos')));
         foreach (['account-login' => 5, 'account-register' => 3, 'account-reset' => 3, 'account-search' => 30, 'public-search' => 60, 'account-save' => 60, 'account-comment' => 5, 'account-rating' => 20, 'account-request' => 5, 'account-membership' => 5, 'torrent-track' => 30, 'torrent-report' => 5, 'admin-scraper' => 60, 'installer' => 10] as $name => $attempts) {
             RateLimiter::for($name, fn (Request $request) => Limit::perMinute($attempts)->by(($request->user()?->id ?? $request->ip()).'|'.$name));
         }

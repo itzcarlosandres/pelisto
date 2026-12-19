@@ -15,6 +15,10 @@ class EnsureMembershipBenefit
      */
     public function handle(Request $request, Closure $next, string $benefit): Response
     {
+        if (! (bool) config('membership.require_membership', true)) {
+            return $next($request);
+        }
+
         $user = $request->user();
 
         if ($user === null) {
