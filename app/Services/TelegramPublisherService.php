@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Movie;
 use App\Models\Series;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
@@ -190,38 +191,50 @@ class TelegramPublisherService
             ];
         }
 
-        $item = $this->nextPendingItem();
-
-        if (! $item) {
+        $lock = Cache::lock('telegram:dispatch-next', 45);
+        if (! $lock->get()) {
             return [
                 'dispatched' => false,
-                'message' => 'No hay películas o series pendientes por publicar en Telegram.',
+                'message' => 'Ya hay un envío a Telegram en curso.',
             ];
         }
 
-        $sent = $this->sendItem($token, $channelId, $item);
+        try {
+            $item = $this->nextPendingItem();
 
-        $this->settings->setMany([
-            'telegram_last_run_at' => now()->toDateTimeString(),
-            'telegram_last_status' => $sent['ok'] ? 'ok' : 'error',
-            'telegram_last_error' => $sent['ok'] ? '' : $sent['message'],
-        ]);
+            if (! $item) {
+                return [
+                    'dispatched' => false,
+                    'message' => 'No hay películas o series pendientes por publicar en Telegram.',
+                ];
+            }
 
-        if (! $sent['ok']) {
+            $sent = $this->sendItem($token, $channelId, $item);
+
+            $this->settings->setMany([
+                'telegram_last_run_at' => now()->toDateTimeString(),
+                'telegram_last_status' => $sent['ok'] ? 'ok' : 'error',
+                'telegram_last_error' => $sent['ok'] ? '' : $sent['message'],
+            ]);
+
+            if (! $sent['ok']) {
+                return [
+                    'dispatched' => false,
+                    'message' => $sent['message'],
+                ];
+            }
+
+            $item->telegram_sent_at = now();
+            $item->saveQuietly();
+
             return [
-                'dispatched' => false,
-                'message' => $sent['message'],
+                'dispatched' => true,
+                'message' => "Publicado en Telegram: {$item->title}",
+                'item' => $item,
             ];
+        } finally {
+            $lock->release();
         }
-
-        $item->telegram_sent_at = now();
-        $item->saveQuietly();
-
-        return [
-            'dispatched' => true,
-            'message' => "Publicado en Telegram: {$item->title}",
-            'item' => $item,
-        ];
     }
 
     public function renderMessage(Movie|Series $item, ?string $template = null): string
