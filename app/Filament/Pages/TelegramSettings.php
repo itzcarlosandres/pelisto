@@ -7,6 +7,7 @@ use App\Services\TelegramPublisherService;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Placeholder;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
@@ -54,6 +55,7 @@ class TelegramSettings extends Page
             'telegram_channel_url' => (string) $settings->get('telegram_channel_url', ''),
             'telegram_button_text' => (string) $settings->get('telegram_button_text', TelegramPublisherService::defaultButtonText()),
             'telegram_autopilot_enabled' => (bool) $settings->get('telegram_autopilot_enabled', false),
+            'telegram_interval_minutes' => (string) ((int) $settings->get('telegram_interval_minutes', '15') ?: 15),
             'telegram_daily_limit' => (int) $settings->get('telegram_daily_limit', '20'),
             'telegram_template' => (string) $settings->get('telegram_template', TelegramPublisherService::defaultTemplate()),
         ]);
@@ -146,12 +148,26 @@ class TelegramSettings extends Page
                     ]),
 
                 Section::make('Publicación Automática & Plantilla')
-                    ->description('Disparador dosificado en segundo plano (1 título / minuto) para mantener el canal activo sin saturarlo.')
+                    ->description('Disparador dosificado en segundo plano para mantener el canal activo todo el día sin saturar el VPS.')
                     ->icon('heroicon-o-bolt')
                     ->schema([
                         Toggle::make('telegram_autopilot_enabled')
                             ->label('Piloto Automático Activo')
-                            ->helperText('Cuando está activo, el cron publicará 1 película o serie pendiente cada minuto hasta alcanzar el límite diario.'),
+                            ->helperText('Cuando está activo, el cron publicará 1 película o serie pendiente según el intervalo elegido hasta alcanzar el límite diario (0 = todo el día sin tope).'),
+
+                        Select::make('telegram_interval_minutes')
+                            ->label('Frecuencia de envío (Intervalo para cuidar el VPS)')
+                            ->options([
+                                '1' => 'Cada 1 minuto (Máxima velocidad)',
+                                '5' => 'Cada 5 minutos',
+                                '15' => 'Cada 15 minutos (Recomendado VPS)',
+                                '30' => 'Cada 30 minutos',
+                                '60' => 'Cada 1 hora',
+                                '120' => 'Cada 2 horas',
+                            ])
+                            ->default('15')
+                            ->required()
+                            ->helperText('Reparte las publicaciones a lo largo del día y evita sobrecargar el servidor.'),
 
                         Placeholder::make('telegram_stats')
                             ->hiddenLabel()
@@ -159,6 +175,8 @@ class TelegramSettings extends Page
                                 $stats = $telegram->stats();
                                 $limitLabel = $stats['daily_limit'] === 0 ? '∞' : (string) $stats['daily_limit'];
                                 $autopilotActive = $telegram->isAutopilotEnabled();
+                                $intervalMins = $telegram->intervalMinutes();
+                                $intervalText = $intervalMins >= 60 ? ($intervalMins / 60).' h' : $intervalMins.' min';
                                 $settingsSvc = app(SettingsService::class);
                                 $lastRun = $settingsSvc->get('telegram_last_run_at');
                                 $lastError = $settingsSvc->get('telegram_last_error');
@@ -166,7 +184,7 @@ class TelegramSettings extends Page
                                 $badgeClass = $autopilotActive
                                     ? 'text-emerald-400'
                                     : 'text-amber-400';
-                                $statusText = $autopilotActive ? 'Cada 1 min (Activo)' : 'Pausado';
+                                $statusText = $autopilotActive ? "Cada {$intervalText} (Activo)" : 'Pausado';
 
                                 $diagnosticHtml = $lastRun
                                     ? '<span>Último envío: <strong class="text-white">'.e($lastRun).'</strong></span>'
@@ -237,6 +255,7 @@ class TelegramSettings extends Page
         $settings->set('telegram_channel_url', trim((string) ($state['telegram_channel_url'] ?? '')));
         $settings->set('telegram_button_text', trim((string) ($state['telegram_button_text'] ?? '')));
         $settings->set('telegram_autopilot_enabled', ! empty($state['telegram_autopilot_enabled']) ? '1' : '0');
+        $settings->set('telegram_interval_minutes', (string) max(1, (int) ($state['telegram_interval_minutes'] ?? 15)));
         $settings->set('telegram_daily_limit', (string) max(0, (int) ($state['telegram_daily_limit'] ?? 20)));
         $settings->set('telegram_template', (string) ($state['telegram_template'] ?? TelegramPublisherService::defaultTemplate()));
     }

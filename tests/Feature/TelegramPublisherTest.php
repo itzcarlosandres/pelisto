@@ -67,6 +67,40 @@ class TelegramPublisherTest extends TestCase
         $this->assertStringContainsString('límite máximo diario', $second['message']);
     }
 
+    public function test_it_respects_configured_dispatch_interval(): void
+    {
+        Http::fake([
+            'https://api.telegram.org/bot*/sendMessage' => Http::response([
+                'ok' => true,
+                'result' => ['message_id' => 101],
+            ]),
+        ]);
+
+        $settings = app(SettingsService::class);
+        $settings->setMany([
+            'telegram_bot_token' => '123456:ABC',
+            'telegram_channel_id' => '@pelismaraton',
+            'telegram_autopilot_enabled' => '1',
+            'telegram_interval_minutes' => '15',
+            'telegram_daily_limit' => '0',
+        ]);
+
+        Movie::factory()->create(['title' => 'Película A', 'status' => 'published', 'poster_path' => null]);
+        Movie::factory()->create(['title' => 'Película B', 'status' => 'published', 'poster_path' => null]);
+
+        $service = app(TelegramPublisherService::class);
+
+        $first = $service->dispatchNext();
+        $this->assertTrue($first['dispatched']);
+
+        $second = $service->dispatchNext();
+        $this->assertFalse($second['dispatched']);
+        $this->assertStringContainsString('15 min', $second['message']);
+
+        $forced = $service->dispatchNext(ignoreAutopilot: true, ignoreDailyLimit: true);
+        $this->assertTrue($forced['dispatched']);
+    }
+
     public function test_it_renders_message_variables_safely(): void
     {
         $movie = Movie::factory()->create([

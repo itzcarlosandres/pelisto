@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Movie;
 use App\Models\Series;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -130,6 +131,46 @@ class TelegramPublisherService
         return filter_var($this->settings->get('telegram_autopilot_enabled', '0'), FILTER_VALIDATE_BOOLEAN);
     }
 
+    public function intervalMinutes(): int
+    {
+        $minutes = (int) $this->settings->get('telegram_interval_minutes', '1');
+
+        return in_array($minutes, [1, 5, 15, 30, 60, 120], true) ? $minutes : 1;
+    }
+
+    public function cronExpression(): string
+    {
+        return match ($this->intervalMinutes()) {
+            5 => '*/5 * * * *',
+            15 => '*/15 * * * *',
+            30 => '*/30 * * * *',
+            60 => '0 * * * *',
+            120 => '0 */2 * * *',
+            default => '* * * * *',
+        };
+    }
+
+    public function canDispatchNow(): bool
+    {
+        $interval = $this->intervalMinutes();
+        if ($interval <= 1) {
+            return true;
+        }
+
+        $lastRun = trim((string) $this->settings->get('telegram_last_run_at', ''));
+        if ($lastRun === '') {
+            return true;
+        }
+
+        try {
+            $elapsed = Carbon::parse($lastRun)->diffInSeconds(now(), false);
+
+            return $elapsed >= (($interval * 60) - 10);
+        } catch (\Throwable) {
+            return true;
+        }
+    }
+
     public function canDispatchToday(): bool
     {
         $stats = $this->stats();
@@ -181,6 +222,13 @@ class TelegramPublisherService
             return [
                 'dispatched' => false,
                 'message' => 'El piloto automático de Telegram está desactivado.',
+            ];
+        }
+
+        if (! $ignoreAutopilot && ! $this->canDispatchNow()) {
+            return [
+                'dispatched' => false,
+                'message' => "Esperando el intervalo configurado ({$this->intervalMinutes()} min) para el próximo envío.",
             ];
         }
 
