@@ -784,11 +784,14 @@
                 isProcessingQueue: false,
                 activeQueueItem: null,
                 showQueueDetails: false,
+                isPollingQueue: false,
+                isDispatchingQueue: false,
 
                 // Sincronizaciones por lotes
                 isSyncingBatch: false,
 
                 init() {
+                    this.restoreQueue();
                     this.loadCatalog(1);
                 },
 
@@ -904,10 +907,13 @@
                         quality: item.quality,
                         type: isCinecalidad ? 'cinecalidad-movie' : (isSeries ? 'series' : 'movie'),
                         status: 'pending',
+                        trackingId: null,
+                        addedAt: Date.now(),
                         error: null,
                         resultUrl: null
                     });
 
+                    this.saveQueue();
                     this.processQueue();
                 },
 
@@ -932,12 +938,15 @@
                         quality: null,
                         type: isCinecalidad ? 'cinecalidad-movie' : (isSeries ? 'series' : 'movie'),
                         status: 'pending',
+                        trackingId: null,
+                        addedAt: Date.now(),
                         error: null,
                         resultUrl: null
                     });
 
                     this.singleFeedback = { message: 'Añadido a la cola de importación.', success: true };
                     this.singleUrl = '';
+                    this.saveQueue();
                     this.processQueue();
                 },
 
@@ -965,133 +974,185 @@
                     pending.forEach(item => this.enqueueCard(item));
                 },
 
+                saveQueue() {
+                    try {
+                        const cutoff = Date.now() - (3 * 60 * 60 * 1000);
+                        const valid = this.importQueue.filter(q => (q.addedAt || Date.now()) >= cutoff);
+                        localStorage.setItem('scraper_import_queue', JSON.stringify(valid));
+                    } catch (e) {}
+                },
+
+                restoreQueue() {
+                    try {
+                        const raw = localStorage.getItem('scraper_import_queue');
+                        if (!raw) return;
+                        const parsed = JSON.parse(raw);
+                        if (!Array.isArray(parsed)) return;
+                        const cutoff = Date.now() - (3 * 60 * 60 * 1000);
+                        this.importQueue = parsed.filter(q => q && q.url && (q.addedAt || Date.now()) >= cutoff);
+                        this.syncQueueUiState();
+                        if (this.importQueue.some(q => q.status === 'pending')) {
+                            this.processQueue();
+                        }
+                        if (this.importQueue.some(q => q.status === 'processing' && q.trackingId)) {
+                            this.pollActiveImports();
+                        }
+                    } catch (e) {}
+                },
+
+                syncQueueUiState() {
+                    const active = this.importQueue.find(q => q.status === 'processing') || null;
+                    this.activeQueueItem = active;
+                    this.isProcessingQueue = Boolean(active || this.importQueue.some(q => q.status === 'pending'));
+                },
+
                 removeFromQueue(url) {
                     const idx = this.importQueue.findIndex(q => q.url === url && q.status === 'pending');
                     if (idx >= 0) {
                         this.importQueue.splice(idx, 1);
+                        this.saveQueue();
+                        this.syncQueueUiState();
                     }
                 },
 
                 clearCompleted() {
                     this.importQueue = this.importQueue.filter(q => q.status === 'pending' || q.status === 'processing');
-                },
-
-                async waitForImport(trackingId, onUpdate = null) {
-                    const statusUrl = '/admin/api/mejortorrent/import-status/' + encodeURIComponent(trackingId);
-
-                    while (true) {
-                        await new Promise(resolve => setTimeout(resolve, 2500));
-
-                        const res = await fetch(statusUrl, { headers: { 'Accept': 'application/json' } });
-                        const data = await res.json();
-
-                        if (!data.success) {
-                            throw new Error(data.message || 'No se pudo consultar el estado de la importación.');
-                        }
-
-                        const status = data.status;
-                        if (onUpdate) onUpdate(status);
-
-                        if (status.status === 'completed' || status.status === 'failed') {
-                            return status;
-                        }
-                    }
+                    this.saveQueue();
+                    this.syncQueueUiState();
                 },
 
                 async processQueue() {
-                    if (this.isProcessingQueue) return;
-
-                    const nextItem = this.importQueue.find(q => q.status === 'pending');
-                    if (!nextItem) {
-                        this.isProcessingQueue = false;
-                        this.activeQueueItem = null;
-                        return;
-                    }
-
-                    this.isProcessingQueue = true;
-                    this.activeQueueItem = nextItem;
-                    nextItem.status = 'processing';
-
-                    const endpoint = nextItem.type === 'cinecalidad-movie'
-                        ? '/admin/api/cinecalidad/import-movie'
-                        : (nextItem.type === 'series'
-                            ? '/admin/api/mejortorrent/import-series'
-                            : '/admin/api/mejortorrent/import-movie');
+                    if (this.isDispatchingQueue) return;
+                    this.isDispatchingQueue = true;
 
                     try {
-                        const res = await fetch(endpoint, {
-                            method: 'POST',
-                            headers: {
-                                'Content-Type': 'application/json',
-                                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '{{ csrf_token() }}'
-                            },
-                            body: JSON.stringify({ url: nextItem.url, quality: this.activeQuality || 'all' })
-                        });
-                        const data = await res.json();
+                        while (true) {
+                            const nextItem = this.importQueue.find(q => q.status === 'pending' && !q.trackingId);
+                            if (!nextItem) break;
 
-                        if (data.success && data.queued && data.tracking_id) {
-                            const finalStatus = await this.waitForImport(data.tracking_id, status => {
-                                if (status.title) nextItem.title = status.title;
-                            });
+                            nextItem.status = 'processing';
+                            this.syncQueueUiState();
+                            this.saveQueue();
 
-                            if (finalStatus.status === 'completed') {
-                                const result = finalStatus.result || {};
-                                nextItem.status = 'completed';
-                                nextItem.resultUrl = result.url || null;
-                                if (result.title) nextItem.title = result.title;
+                            const endpoint = nextItem.type === 'cinecalidad-movie'
+                                ? '/admin/api/cinecalidad/import-movie'
+                                : (nextItem.type === 'series'
+                                    ? '/admin/api/mejortorrent/import-series'
+                                    : '/admin/api/mejortorrent/import-movie');
 
-                                // Actualizar estadísticas del dashboard
-                                if (nextItem.type === 'series') this.stats.series++; else this.stats.movies++;
-                                this.stats.torrents += (result.torrents_count || 1);
+                            try {
+                                const res = await fetch(endpoint, {
+                                    method: 'POST',
+                                    headers: {
+                                        'Content-Type': 'application/json',
+                                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '{{ csrf_token() }}'
+                                    },
+                                    body: JSON.stringify({ url: nextItem.url, quality: this.activeQuality || 'all' })
+                                });
+                                const data = await res.json();
 
-                                // Actualizar tarjeta en catálogo si está visible en la vista actual
-                                const visibleCard = this.items.find(i => i.url === nextItem.url);
-                                if (visibleCard) {
-                                    visibleCard.is_imported = true;
-                                    visibleCard.existing_id = result.id;
-                                    if (nextItem.type === 'series' && result.episodes_count) {
-                                        visibleCard.episodes_count = result.episodes_count;
+                                if (data.success && data.queued && data.tracking_id) {
+                                    nextItem.trackingId = data.tracking_id;
+                                } else if (data.success) {
+                                    this.markQueueItemCompleted(nextItem, {
+                                        id: nextItem.type === 'series' ? data.series?.id : data.movie?.id,
+                                        title: nextItem.type === 'series' ? data.series?.title : data.movie?.title,
+                                        url: nextItem.type === 'series' ? data.series?.url : data.movie?.url,
+                                        torrents_count: data.torrents_count || 1,
+                                        episodes_count: data.episodes_count || 0,
+                                    });
+                                } else {
+                                    nextItem.status = 'error';
+                                    nextItem.error = data.message || 'Error al procesar';
+                                    if (data.already_imported) {
+                                        this.singleFeedback = { message: nextItem.error, success: false };
+                                        const visibleCard = this.items.find(i => i.url === nextItem.url);
+                                        if (visibleCard) visibleCard.is_imported = true;
                                     }
                                 }
-                            } else {
+                            } catch (e) {
                                 nextItem.status = 'error';
-                                nextItem.error = finalStatus.message || 'Error al procesar';
+                                nextItem.error = 'Error de conexión: ' + e.message;
                             }
-                        } else if (data.success) {
-                            nextItem.status = 'completed';
-                            nextItem.resultUrl = nextItem.type === 'series' ? data.series?.url : data.movie?.url;
-                            if (data.movie?.title) nextItem.title = data.movie.title;
-                            if (data.series?.title) nextItem.title = data.series.title;
 
-                            if (nextItem.type === 'series') this.stats.series++; else this.stats.movies++;
-                            this.stats.torrents += (data.torrents_count || 1);
+                            this.syncQueueUiState();
+                            this.saveQueue();
+                        }
+                    } finally {
+                        this.isDispatchingQueue = false;
+                        this.syncQueueUiState();
+                        this.saveQueue();
+                    }
 
-                            const visibleCard = this.items.find(i => i.url === nextItem.url);
-                            if (visibleCard) {
-                                visibleCard.is_imported = true;
-                                visibleCard.existing_id = nextItem.type === 'series' ? data.series?.id : data.movie?.id;
-                                if (nextItem.type === 'series' && data.episodes_count) {
-                                    visibleCard.episodes_count = data.episodes_count;
+                    this.pollActiveImports();
+                },
+
+                markQueueItemCompleted(queueItem, result = {}) {
+                    queueItem.status = 'completed';
+                    queueItem.resultUrl = result.url || null;
+                    if (result.title) queueItem.title = result.title;
+
+                    if (queueItem.type === 'series') this.stats.series++; else this.stats.movies++;
+                    this.stats.torrents += (result.torrents_count || 1);
+
+                    const visibleCard = this.items.find(i => i.url === queueItem.url);
+                    if (visibleCard) {
+                        visibleCard.is_imported = true;
+                        visibleCard.existing_id = result.id;
+                        if (queueItem.type === 'series' && result.episodes_count) {
+                            visibleCard.episodes_count = result.episodes_count;
+                        }
+                    }
+                },
+
+                async pollActiveImports() {
+                    if (this.isPollingQueue) return;
+                    this.isPollingQueue = true;
+
+                    try {
+                        while (true) {
+                            const activeItems = this.importQueue.filter(q => q.status === 'processing' && q.trackingId);
+                            if (activeItems.length === 0) break;
+
+                            for (const q of activeItems) {
+                                try {
+                                    const statusUrl = '/admin/api/mejortorrent/import-status/' + encodeURIComponent(q.trackingId);
+                                    const res = await fetch(statusUrl, { headers: { 'Accept': 'application/json' } });
+                                    const data = await res.json();
+
+                                    if (!data.success || !data.status) {
+                                        q.status = 'error';
+                                        q.error = data.message || 'Estado de importación expirado.';
+                                        continue;
+                                    }
+
+                                    const status = data.status;
+                                    if (status.title) q.title = status.title;
+
+                                    if (status.status === 'completed') {
+                                        this.markQueueItemCompleted(q, status.result || {});
+                                    } else if (status.status === 'failed') {
+                                        q.status = 'error';
+                                        q.error = status.message || 'Error al procesar';
+                                    }
+                                } catch (e) {
+                                    // Reintentar en el siguiente ciclo si hubo un microcorte de red
                                 }
                             }
-                        } else {
-                            nextItem.status = 'error';
-                            nextItem.error = data.message || 'Error al procesar';
-                            if (data.already_imported) {
-                                this.singleFeedback = { message: nextItem.error, success: false };
-                                const visibleCard = this.items.find(i => i.url === nextItem.url);
-                                if (visibleCard) visibleCard.is_imported = true;
-                            }
-                        }
-                    } catch (e) {
-                        nextItem.status = 'error';
-                        nextItem.error = 'Error de conexión: ' + e.message;
-                    } finally {
-                        this.isProcessingQueue = false;
-                        this.activeQueueItem = null;
 
-                        // Continuar automáticamente con el siguiente en cola
-                        this.processQueue();
+                            this.syncQueueUiState();
+                            this.saveQueue();
+
+                            if (!this.importQueue.some(q => q.status === 'processing' && q.trackingId)) {
+                                break;
+                            }
+
+                            await new Promise(resolve => setTimeout(resolve, 2500));
+                        }
+                    } finally {
+                        this.isPollingQueue = false;
+                        this.syncQueueUiState();
+                        this.saveQueue();
                     }
                 },
 
