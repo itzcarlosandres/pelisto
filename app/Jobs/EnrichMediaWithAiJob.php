@@ -24,7 +24,9 @@ class EnrichMediaWithAiJob implements ShouldQueue
         public string $mediaType,
         public int $mediaId,
         public bool $force = false,
-    ) {}
+    ) {
+        $this->onQueue('ai');
+    }
 
     public function handle(DeepSeekService $deepSeek): void
     {
