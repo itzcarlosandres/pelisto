@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\V1\CatalogController;
 use App\Http\Controllers\Api\V1\DeviceAuthController;
 use App\Http\Controllers\Api\V1\DownloadController;
 use App\Http\Controllers\Api\V1\LibraryController;
+use App\Http\Controllers\Api\V1\NetworkSyncController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->name('api.v1.')->group(function (): void {
@@ -28,6 +29,15 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
     Route::get('/torrents/{torrent}/file', [DownloadController::class, 'file'])
         ->middleware('signed')
         ->name('torrents.file');
+
+    Route::prefix('network')->name('network.')->group(function (): void {
+        Route::get('/ping', [NetworkSyncController::class, 'ping'])->name('ping');
+        Route::get('/feed', [NetworkSyncController::class, 'feed'])->name('feed');
+        Route::get('/torrents/{torrent}/file', [NetworkSyncController::class, 'torrentFile'])->name('torrent-file');
+        Route::post('/webhook', [NetworkSyncController::class, 'webhook'])
+            ->middleware('throttle:30,1')
+            ->name('webhook');
+    });
 
     Route::middleware('auth:sanctum')->group(function (): void {
         Route::get('/auth/me', [AuthController::class, 'me'])->name('auth.me');

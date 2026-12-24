@@ -2,9 +2,11 @@
 
 use App\Console\Commands\ExpireMemberships;
 use App\Console\Commands\MejortorrentScrapeCommand;
+use App\Console\Commands\NetworkSyncCommand;
 use App\Console\Commands\PruneTitleVisits;
 use App\Console\Commands\PublishTelegramCommand;
 use App\Console\Commands\ScrapeTorrentStats;
+use App\Services\Network\SatelliteSyncService;
 use App\Services\SettingsService;
 use App\Services\TelegramPublisherService;
 use Illuminate\Foundation\Inspiring;
@@ -53,6 +55,11 @@ Schedule::command(PublishTelegramCommand::class)
     ->cron($telegramCron)
     ->withoutOverlapping(5)
     ->when(fn () => app(TelegramPublisherService::class)->isAutopilotEnabled());
+
+Schedule::command(NetworkSyncCommand::class)
+    ->everyFiveMinutes()
+    ->withoutOverlapping(10)
+    ->when(fn () => app(SatelliteSyncService::class)->isEnabled());
 
 // Register commands
 if (! isset($GLOBALS['commands_registered'])) {
