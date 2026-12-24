@@ -1093,11 +1093,19 @@
                                 const res = await fetch(endpoint, {
                                     method: 'POST',
                                     headers: {
+                                        'Accept': 'application/json',
                                         'Content-Type': 'application/json',
                                         'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '{{ csrf_token() }}'
                                     },
                                     body: JSON.stringify({ url: nextItem.url, quality: this.activeQuality || 'all' })
                                 });
+                                if (res.status === 429) {
+                                    nextItem.status = 'pending';
+                                    this.syncQueueUiState();
+                                    this.saveQueue();
+                                    await new Promise(resolve => setTimeout(resolve, 2500));
+                                    continue;
+                                }
                                 const data = await res.json();
 
                                 if (data.success && data.queued && data.tracking_id) {
@@ -1163,30 +1171,28 @@
                             const activeItems = this.importQueue.filter(q => q.status === 'processing' && q.trackingId);
                             if (activeItems.length === 0) break;
 
-                            for (const q of activeItems) {
-                                try {
-                                    const statusUrl = '/admin/api/mejortorrent/import-status/' + encodeURIComponent(q.trackingId);
-                                    const res = await fetch(statusUrl, { headers: { 'Accept': 'application/json' } });
+                            try {
+                                const res = await fetch('/admin/api/mejortorrent/imports', { headers: { 'Accept': 'application/json' } });
+                                if (res.ok) {
                                     const data = await res.json();
+                                    if (data.success && Array.isArray(data.items)) {
+                                        const byId = new Map(data.items.map(s => [s.id, s]));
+                                        for (const q of activeItems) {
+                                            const status = byId.get(q.trackingId);
+                                            if (!status) continue;
+                                            if (status.title) q.title = status.title;
 
-                                    if (!data.success || !data.status) {
-                                        q.status = 'error';
-                                        q.error = data.message || 'Estado de importación expirado.';
-                                        continue;
+                                            if (status.status === 'completed') {
+                                                this.markQueueItemCompleted(q, status.result || {});
+                                            } else if (status.status === 'failed') {
+                                                q.status = 'error';
+                                                q.error = status.message || 'Error al procesar';
+                                            }
+                                        }
                                     }
-
-                                    const status = data.status;
-                                    if (status.title) q.title = status.title;
-
-                                    if (status.status === 'completed') {
-                                        this.markQueueItemCompleted(q, status.result || {});
-                                    } else if (status.status === 'failed') {
-                                        q.status = 'error';
-                                        q.error = status.message || 'Error al procesar';
-                                    }
-                                } catch (e) {
-                                    // Reintentar en el siguiente ciclo si hubo un microcorte de red
                                 }
+                            } catch (e) {
+                                // Reintentar en el siguiente ciclo si hubo un microcorte de red
                             }
 
                             this.syncQueueUiState();
@@ -1196,7 +1202,7 @@
                                 break;
                             }
 
-                            await new Promise(resolve => setTimeout(resolve, 2500));
+                            await new Promise(resolve => setTimeout(resolve, 3000));
                         }
                     } finally {
                         this.isPollingQueue = false;
