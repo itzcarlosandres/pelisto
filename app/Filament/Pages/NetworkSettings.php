@@ -2,11 +2,13 @@
 
 namespace App\Filament\Pages;
 
+use App\Jobs\SyncNetworkBatchJob;
 use App\Services\Network\SatelliteSyncService;
 use App\Services\SettingsService;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Placeholder;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
@@ -51,6 +53,7 @@ class NetworkSettings extends Page
             'satellite_enabled' => filter_var($settings->get('satellite_enabled', '0'), FILTER_VALIDATE_BOOLEAN),
             'satellite_hub_url' => (string) $settings->get('satellite_hub_url', ''),
             'satellite_hub_token' => (string) $settings->get('satellite_hub_token', ''),
+            'satellite_batch_size' => (string) ((int) $settings->get('satellite_batch_size', '15') ?: 15),
             'satellite_download_files' => filter_var($settings->get('satellite_download_files', '1'), FILTER_VALIDATE_BOOLEAN),
         ]);
     }
@@ -101,16 +104,28 @@ class NetworkSettings extends Page
                 ->icon('heroicon-o-cloud-arrow-down')
                 ->color('gray')
                 ->requiresConfirmation()
-                ->modalHeading('¿Sincronizar todo el catálogo desde cero?')
-                ->modalDescription('Importará o actualizará todas las películas y series autorizadas por la Web Madre.')
+                ->modalHeading('¿Sincronizar todo el catálogo poco a poco?')
+                ->modalDescription('Se importará en segundo plano por lotes pequeños (con pausas de 10s entre tandas) para no saturar el VPS.')
                 ->action(function (SettingsService $settings, SatelliteSyncService $sync): void {
                     $this->persistSettings($settings);
-                    $result = $sync->sync(full: true);
+                    if (! $sync->isEnabled()) {
+                        Notification::make()
+                            ->title('Modo Satélite desactivado')
+                            ->body('Activa el interruptor "Activar Modo Satélite" antes de sincronizar.')
+                            ->warning()
+                            ->send();
+
+                        return;
+                    }
+
+                    $batchSize = max(5, min(50, (int) $settings->get('satellite_batch_size', '15')));
+                    $settings->set('satellite_batch_running', '1');
+                    SyncNetworkBatchJob::dispatch(1, $batchSize, '', now()->toIso8601String());
 
                     Notification::make()
-                        ->title($result['ok'] ? 'Catálogo sincronizado' : 'Error al sincronizar')
-                        ->body($result['message'])
-                        ->{$result['ok'] ? 'success' : 'warning'}()
+                        ->title('Sincronización gradual iniciada')
+                        ->body("Se procesará en segundo plano de {$batchSize} en {$batchSize} títulos con pausas de 10s para cuidar el VPS.")
+                        ->success()
                         ->send();
                 }),
         ];
@@ -149,6 +164,18 @@ class NetworkSettings extends Page
                                 ->helperText('Token generado en la Web Madre → Red de Sitios.'),
                         ]),
 
+                        Select::make('satellite_batch_size')
+                            ->label('Títulos por tanda (Protección de VPS)')
+                            ->options([
+                                '10' => '10 títulos por tanda (Ultra suave)',
+                                '15' => '15 títulos por tanda (Recomendado 4 cores / 8 GB)',
+                                '25' => '25 títulos por tanda (Equilibrado)',
+                                '50' => '50 títulos por tanda (Rápido)',
+                            ])
+                            ->default('15')
+                            ->required()
+                            ->helperText('Al sincronizar el catálogo completo, procesa cada tanda con pausas de 10 segundos para no saturar CPU ni RAM.'),
+
                         Toggle::make('satellite_download_files')
                             ->label('Descargar carátulas (.webp) y archivos .torrent localmente')
                             ->helperText('Recomendado para que este dominio sea 100% independiente.')
@@ -163,14 +190,19 @@ class NetworkSettings extends Page
                             ->hiddenLabel()
                             ->content(function (SettingsService $settings): HtmlString {
                                 $enabled = filter_var($settings->get('satellite_enabled', '0'), FILTER_VALIDATE_BOOLEAN);
+                                $batchRunning = filter_var($settings->get('satellite_batch_running', '0'), FILTER_VALIDATE_BOOLEAN);
                                 $hubUrl = (string) $settings->get('satellite_hub_url', '');
                                 $lastSync = (string) $settings->get('satellite_last_synced_at', '');
                                 $lastError = (string) $settings->get('satellite_last_error', '');
                                 $moviesCount = (int) $settings->get('satellite_movies_count', '0');
                                 $seriesCount = (int) $settings->get('satellite_series_count', '0');
 
-                                $badgeClass = $enabled ? 'text-emerald-400 bg-emerald-500/10 border-emerald-500/30' : 'text-slate-300 bg-white/5 border-white/10';
-                                $statusLabel = $enabled ? 'Modo Satélite Activo' : 'Modo Web Madre / Independiente';
+                                $badgeClass = $batchRunning
+                                    ? 'text-indigo-300 bg-indigo-500/15 border-indigo-400/40'
+                                    : ($enabled ? 'text-emerald-400 bg-emerald-500/10 border-emerald-500/30' : 'text-slate-300 bg-white/5 border-white/10');
+                                $statusLabel = $batchRunning
+                                    ? 'Sincronizando lotes en segundo plano...'
+                                    : ($enabled ? 'Modo Satélite Activo' : 'Modo Web Madre / Independiente');
                                 $hubLabel = $hubUrl !== '' ? e($hubUrl) : 'Sin configurar';
                                 $syncLabel = $lastSync !== '' ? e($lastSync) : 'Aún no ejecutada';
 
@@ -217,6 +249,7 @@ class NetworkSettings extends Page
             'satellite_enabled' => ! empty($state['satellite_enabled']) ? '1' : '0',
             'satellite_hub_url' => rtrim(trim((string) ($state['satellite_hub_url'] ?? '')), '/'),
             'satellite_hub_token' => trim((string) ($state['satellite_hub_token'] ?? '')),
+            'satellite_batch_size' => (string) max(5, min(50, (int) ($state['satellite_batch_size'] ?? 15))),
             'satellite_download_files' => ! empty($state['satellite_download_files']) ? '1' : '0',
         ]);
     }

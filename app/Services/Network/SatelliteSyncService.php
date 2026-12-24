@@ -76,7 +76,7 @@ class SatelliteSyncService
     /**
      * @return array{ok: bool, message: string, movies_synced: int, series_synced: int}
      */
-    public function sync(bool $full = false, int $maxPages = 25): array
+    public function sync(bool $full = false, int $maxPages = 5): array
     {
         if (! $this->isEnabled()) {
             return [
@@ -87,6 +87,65 @@ class SatelliteSyncService
             ];
         }
 
+        $batchSize = max(5, min(50, (int) $this->settings->get('satellite_batch_size', '15')));
+        $since = $full ? '' : trim((string) $this->settings->get('satellite_last_synced_at', ''));
+
+        $moviesSynced = 0;
+        $seriesSynced = 0;
+        $serverTime = '';
+        $page = 1;
+
+        do {
+            $batch = $this->syncBatch($page, $batchSize, $since);
+            $moviesSynced += $batch['movies_synced'];
+            $seriesSynced += $batch['series_synced'];
+
+            if (! $batch['ok']) {
+                return [
+                    'ok' => false,
+                    'message' => $batch['message'],
+                    'movies_synced' => $moviesSynced,
+                    'series_synced' => $seriesSynced,
+                ];
+            }
+
+            if ($batch['server_time'] !== '') {
+                $serverTime = $batch['server_time'];
+            }
+
+            $page++;
+        } while ($batch['has_more'] && $page <= $maxPages);
+
+        if (! $batch['has_more'] || ! $full) {
+            $this->settings->set('satellite_last_synced_at', $serverTime !== '' ? $serverTime : now()->toIso8601String());
+        }
+
+        return [
+            'ok' => true,
+            'message' => "Sincronización completada: {$moviesSynced} películas y {$seriesSynced} series.",
+            'movies_synced' => $moviesSynced,
+            'series_synced' => $seriesSynced,
+        ];
+    }
+
+    /**
+     * Procesa un único lote paginado para no saturar CPU/RAM del VPS.
+     *
+     * @return array{ok: bool, message: string, has_more: bool, movies_synced: int, series_synced: int, server_time: string}
+     */
+    public function syncBatch(int $page = 1, int $batchSize = 15, string $since = ''): array
+    {
+        if (! $this->isEnabled()) {
+            return [
+                'ok' => false,
+                'message' => 'El Modo Satélite está desactivado.',
+                'has_more' => false,
+                'movies_synced' => 0,
+                'series_synced' => 0,
+                'server_time' => '',
+            ];
+        }
+
         $baseUrl = rtrim(trim((string) $this->settings->get('satellite_hub_url', '')), '/');
         $apiToken = trim((string) $this->settings->get('satellite_hub_token', ''));
 
@@ -94,74 +153,62 @@ class SatelliteSyncService
             return [
                 'ok' => false,
                 'message' => 'Falta configurar la URL de la Web Madre o el Token.',
+                'has_more' => false,
                 'movies_synced' => 0,
                 'series_synced' => 0,
+                'server_time' => '',
             ];
         }
 
         $downloadFiles = filter_var($this->settings->get('satellite_download_files', '1'), FILTER_VALIDATE_BOOLEAN);
-        $since = $full ? '' : trim((string) $this->settings->get('satellite_last_synced_at', ''));
-
+        $limit = max(5, min(50, $batchSize));
         $moviesSynced = 0;
         $seriesSynced = 0;
-        $latestTimestamp = $since;
-        $page = 1;
 
         try {
-            do {
-                $query = ['page' => $page, 'limit' => 20];
-                if ($since !== '') {
-                    $query['since'] = $since;
-                }
+            $query = ['page' => max(1, $page), 'limit' => $limit];
+            if ($since !== '') {
+                $query['since'] = $since;
+            }
 
-                $response = Http::timeout(30)
-                    ->acceptJson()
-                    ->withToken($apiToken)
-                    ->get("{$baseUrl}/api/v1/network/feed", $query);
+            $response = Http::timeout(30)
+                ->acceptJson()
+                ->withToken($apiToken)
+                ->get("{$baseUrl}/api/v1/network/feed", $query);
 
-                $data = $response->json();
+            $data = $response->json();
 
-                if (! $response->successful() || empty($data['ok'])) {
-                    $msg = $data['message'] ?? ("Error HTTP {$response->status()} al consultar el Feed.");
-                    $this->settings->setMany([
-                        'satellite_last_status' => 'error',
-                        'satellite_last_error' => $msg,
-                    ]);
+            if (! $response->successful() || empty($data['ok'])) {
+                $msg = $data['message'] ?? ("Error HTTP {$response->status()} al consultar el Feed.");
+                $this->settings->setMany([
+                    'satellite_last_status' => 'error',
+                    'satellite_last_error' => $msg,
+                ]);
 
-                    return [
-                        'ok' => false,
-                        'message' => $msg,
-                        'movies_synced' => $moviesSynced,
-                        'series_synced' => $seriesSynced,
-                    ];
-                }
+                return [
+                    'ok' => false,
+                    'message' => $msg,
+                    'has_more' => false,
+                    'movies_synced' => 0,
+                    'series_synced' => 0,
+                    'server_time' => '',
+                ];
+            }
 
-                foreach ((array) ($data['movies'] ?? []) as $movieData) {
-                    $this->upsertMovie($movieData, $apiToken, $downloadFiles);
-                    $moviesSynced++;
-                    if (! empty($movieData['updated_at'])) {
-                        $latestTimestamp = $movieData['updated_at'];
-                    }
-                }
+            foreach ((array) ($data['movies'] ?? []) as $movieData) {
+                $this->upsertMovie($movieData, $apiToken, $downloadFiles);
+                $moviesSynced++;
+            }
 
-                foreach ((array) ($data['series'] ?? []) as $seriesData) {
-                    $this->upsertSeries($seriesData, $apiToken, $downloadFiles);
-                    $seriesSynced++;
-                    if (! empty($seriesData['updated_at'])) {
-                        $latestTimestamp = $seriesData['updated_at'];
-                    }
-                }
+            foreach ((array) ($data['series'] ?? []) as $seriesData) {
+                $this->upsertSeries($seriesData, $apiToken, $downloadFiles);
+                $seriesSynced++;
+            }
 
-                $hasMore = (bool) ($data['has_more'] ?? false);
-                $page++;
-            } while ($hasMore && $page <= $maxPages);
-
-            $serverTime = (string) ($data['server_time'] ?? ($latestTimestamp ?: now()->toIso8601String()));
             $totalMoviesCount = (int) $this->settings->get('satellite_movies_count', '0') + $moviesSynced;
             $totalSeriesCount = (int) $this->settings->get('satellite_series_count', '0') + $seriesSynced;
 
             $this->settings->setMany([
-                'satellite_last_synced_at' => $serverTime,
                 'satellite_last_status' => 'ok',
                 'satellite_last_error' => '',
                 'satellite_movies_count' => (string) $totalMoviesCount,
@@ -170,9 +217,11 @@ class SatelliteSyncService
 
             return [
                 'ok' => true,
-                'message' => "Sincronización completada: {$moviesSynced} películas y {$seriesSynced} series.",
+                'message' => "Lote {$page}: {$moviesSynced} películas y {$seriesSynced} series.",
+                'has_more' => (bool) ($data['has_more'] ?? false),
                 'movies_synced' => $moviesSynced,
                 'series_synced' => $seriesSynced,
+                'server_time' => (string) ($data['server_time'] ?? now()->toIso8601String()),
             ];
         } catch (Throwable $e) {
             Log::error('SatelliteSyncService error: '.$e->getMessage());
@@ -184,8 +233,10 @@ class SatelliteSyncService
             return [
                 'ok' => false,
                 'message' => 'Error de sincronización: '.$e->getMessage(),
+                'has_more' => false,
                 'movies_synced' => $moviesSynced,
                 'series_synced' => $seriesSynced,
+                'server_time' => '',
             ];
         }
     }
