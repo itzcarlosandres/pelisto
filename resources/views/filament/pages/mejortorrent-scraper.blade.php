@@ -959,9 +959,9 @@
                 },
 
                 getQueuePosition(url) {
-                    const pendingList = this.importQueue.filter(q => q.status === 'pending');
-                    const idx = pendingList.findIndex(q => q.url === url);
-                    return idx >= 0 ? (idx + 1) : null;
+                    const queuedList = this.importQueue.filter(q => (q.status === 'pending' || q.status === 'processing') && (!this.activeQueueItem || q.url !== this.activeQueueItem.url));
+                    const idx = queuedList.findIndex(q => q.url === url);
+                    return idx >= 0 ? (idx + 1) : 1;
                 },
 
                 getPendingPageItems() {
