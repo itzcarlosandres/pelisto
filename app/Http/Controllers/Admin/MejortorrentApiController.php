@@ -172,6 +172,21 @@ class MejortorrentApiController extends Controller
         return response()->json(['success' => true, 'status' => $status]);
     }
 
+    public function recentImports(ImportTracker $tracker): JsonResponse
+    {
+        return response()->json([
+            'success' => true,
+            'items' => $tracker->recent(),
+        ]);
+    }
+
+    public function clearCompletedImports(ImportTracker $tracker): JsonResponse
+    {
+        $tracker->clearCompleted();
+
+        return response()->json(['success' => true]);
+    }
+
     /**
      * Encola la sincronización de un lote de últimas películas.
      */

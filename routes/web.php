@@ -101,6 +101,8 @@ Route::middleware(['auth', 'admin', 'throttle:admin-scraper'])->prefix('admin/ap
     Route::post('/sync-movies', [MejortorrentApiController::class, 'syncMovies'])->name('sync-movies');
     Route::post('/sync-series', [MejortorrentApiController::class, 'syncSeries'])->name('sync-series');
     Route::get('/import-status/{id}', [MejortorrentApiController::class, 'importStatus'])->name('import-status');
+    Route::get('/imports', [MejortorrentApiController::class, 'recentImports'])->name('imports.recent');
+    Route::delete('/imports/completed', [MejortorrentApiController::class, 'clearCompletedImports'])->name('imports.clear-completed');
     Route::post('/test-connection', [MejortorrentApiController::class, 'testConnection'])->name('test-connection');
     Route::get('/settings', [MejortorrentApiController::class, 'getSettings'])->name('settings');
     Route::post('/settings', [MejortorrentApiController::class, 'saveSettings'])->name('settings.save');

@@ -30,6 +30,12 @@ class ImportTracker
      */
     public function queue(string $id, string $type, string $url, ?string $title = null): array
     {
+        $recentIds = Cache::get('scraper-import:recent-ids', []);
+        $recentIds = is_array($recentIds) ? $recentIds : [];
+        array_unshift($recentIds, $id);
+        $recentIds = array_values(array_unique(array_slice($recentIds, 0, 40)));
+        Cache::put('scraper-import:recent-ids', $recentIds, now()->addHours(self::TTL_HOURS));
+
         return $this->put($id, [
             'id' => $id,
             'type' => $type,
@@ -39,6 +45,53 @@ class ImportTracker
             'message' => null,
             'result' => null,
         ]);
+    }
+
+    /**
+     * Devuelve las importaciones recientes registradas en caché.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function recent(): array
+    {
+        $recentIds = Cache::get('scraper-import:recent-ids', []);
+        if (! is_array($recentIds) || $recentIds === []) {
+            return [];
+        }
+
+        $items = [];
+        foreach ($recentIds as $id) {
+            if (! is_string($id) || $id === '') {
+                continue;
+            }
+            $status = $this->status($id);
+            if ($status !== null) {
+                $items[] = $status;
+            }
+        }
+
+        return $items;
+    }
+
+    public function clearCompleted(): void
+    {
+        $recentIds = Cache::get('scraper-import:recent-ids', []);
+        if (! is_array($recentIds) || $recentIds === []) {
+            return;
+        }
+
+        $activeIds = [];
+        foreach ($recentIds as $id) {
+            if (! is_string($id) || $id === '') {
+                continue;
+            }
+            $status = $this->status($id);
+            if ($status !== null && in_array($status['status'] ?? '', [self::STATUS_QUEUED, self::STATUS_RUNNING], true)) {
+                $activeIds[] = $id;
+            }
+        }
+
+        Cache::put('scraper-import:recent-ids', $activeIds, now()->addHours(self::TTL_HOURS));
     }
 
     public function running(string $id): void

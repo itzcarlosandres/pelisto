@@ -1,5 +1,5 @@
 <x-filament-panels::page>
-    <div wire:ignore x-data="mejortorrentScraper()" x-init="init()" class="space-y-5 font-sans relative">
+    <div wire:ignore x-data="mejortorrentScraper()" class="space-y-5 font-sans relative">
 
         <!-- 1. Stats and Quick Controls Bar -->
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
@@ -982,22 +982,62 @@
                     } catch (e) {}
                 },
 
-                restoreQueue() {
+                async restoreQueue() {
                     try {
                         const raw = localStorage.getItem('scraper_import_queue');
-                        if (!raw) return;
-                        const parsed = JSON.parse(raw);
-                        if (!Array.isArray(parsed)) return;
-                        const cutoff = Date.now() - (3 * 60 * 60 * 1000);
-                        this.importQueue = parsed.filter(q => q && q.url && (q.addedAt || Date.now()) >= cutoff);
-                        this.syncQueueUiState();
-                        if (this.importQueue.some(q => q.status === 'pending')) {
-                            this.processQueue();
-                        }
-                        if (this.importQueue.some(q => q.status === 'processing' && q.trackingId)) {
-                            this.pollActiveImports();
+                        if (raw) {
+                            const parsed = JSON.parse(raw);
+                            if (Array.isArray(parsed)) {
+                                const cutoff = Date.now() - (3 * 60 * 60 * 1000);
+                                this.importQueue = parsed.filter(q => q && q.url && (q.addedAt || Date.now()) >= cutoff);
+                            }
                         }
                     } catch (e) {}
+
+                    try {
+                        const res = await fetch('/admin/api/mejortorrent/imports', { headers: { 'Accept': 'application/json' } });
+                        const data = await res.json();
+                        if (data.success && Array.isArray(data.items)) {
+                            for (const srv of data.items) {
+                                if (!srv || !srv.id) continue;
+                                const mappedStatus = srv.status === 'completed'
+                                    ? 'completed'
+                                    : (srv.status === 'failed' ? 'error' : 'processing');
+                                const existing = this.importQueue.find(q => q.trackingId === srv.id || (srv.url && q.url === srv.url && q.status !== 'completed'));
+                                if (existing) {
+                                    existing.trackingId = srv.id;
+                                    existing.status = mappedStatus;
+                                    if (srv.title) existing.title = srv.title;
+                                    if (srv.status === 'completed' && srv.result?.url) existing.resultUrl = srv.result.url;
+                                    if (srv.status === 'failed' && srv.message) existing.error = srv.message;
+                                } else if (srv.url) {
+                                    const fallbackTitle = srv.title || decodeURIComponent(srv.url.split('/').filter(Boolean).pop() || srv.url);
+                                    this.importQueue.push({
+                                        id: Date.now() + Math.random(),
+                                        url: srv.url,
+                                        title: fallbackTitle,
+                                        imageUrl: null,
+                                        quality: null,
+                                        type: srv.type || 'movie',
+                                        status: mappedStatus,
+                                        trackingId: srv.id,
+                                        addedAt: srv.updated_at ? Date.parse(srv.updated_at) || Date.now() : Date.now(),
+                                        error: srv.status === 'failed' ? (srv.message || 'Error al procesar') : null,
+                                        resultUrl: srv.status === 'completed' ? (srv.result?.url || null) : null,
+                                    });
+                                }
+                            }
+                        }
+                    } catch (e) {}
+
+                    this.saveQueue();
+                    this.syncQueueUiState();
+                    if (this.importQueue.some(q => q.status === 'pending')) {
+                        this.processQueue();
+                    }
+                    if (this.importQueue.some(q => q.status === 'processing' && q.trackingId)) {
+                        this.pollActiveImports();
+                    }
                 },
 
                 syncQueueUiState() {
@@ -1015,10 +1055,19 @@
                     }
                 },
 
-                clearCompleted() {
+                async clearCompleted() {
                     this.importQueue = this.importQueue.filter(q => q.status === 'pending' || q.status === 'processing');
                     this.saveQueue();
                     this.syncQueueUiState();
+                    try {
+                        await fetch('/admin/api/mejortorrent/imports/completed', {
+                            method: 'DELETE',
+                            headers: {
+                                'Accept': 'application/json',
+                                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '{{ csrf_token() }}'
+                            }
+                        });
+                    } catch (e) {}
                 },
 
                 async processQueue() {
