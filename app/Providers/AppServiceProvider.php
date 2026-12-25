@@ -2,16 +2,19 @@
 
 namespace App\Providers;
 
+use App\Jobs\NotifyNetworkSatellitesJob;
 use App\Models\Comment;
 use App\Models\Episode;
 use App\Models\Genre;
 use App\Models\Language;
 use App\Models\Movie;
+use App\Models\NetworkSite;
 use App\Models\Quality;
 use App\Models\Season;
 use App\Models\Series;
 use App\Models\User;
 use App\Services\MembershipSettingsService;
+use App\Services\Network\SatelliteSyncService;
 use App\Services\SeoService;
 use App\Services\SettingsService;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -63,6 +66,28 @@ class AppServiceProvider extends ServiceProvider
             Cache::forget('catalog.languages');
             Cache::forget('catalog.languages_data');
         });
+
+        NetworkSite::saved(fn () => Cache::forget('network:has-active-satellites'));
+        NetworkSite::deleted(fn () => Cache::forget('network:has-active-satellites'));
+
+        $scheduleNetworkWebhook = function (Movie|Series $media): void {
+            if ($media->status !== 'published') {
+                return;
+            }
+            if (app(SatelliteSyncService::class)->isEnabled()) {
+                return;
+            }
+            $hasSatellites = Cache::remember('network:has-active-satellites', 60, fn (): bool => NetworkSite::active()->exists());
+            if (! $hasSatellites) {
+                return;
+            }
+            if (Cache::add('network:webhook-pending', true, 10)) {
+                NotifyNetworkSatellitesJob::dispatch()->delay(now()->addSeconds(10));
+            }
+        };
+
+        Movie::saved($scheduleNetworkWebhook);
+        Series::saved($scheduleNetworkWebhook);
         Language::deleted(function (): void {
             Cache::forget('catalog.languages');
             Cache::forget('catalog.languages_data');

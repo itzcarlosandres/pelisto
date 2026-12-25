@@ -14,6 +14,9 @@ use App\Models\Torrent;
 use App\Services\MediaNormalizer;
 use App\Services\SettingsService;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\Client\Pool;
+use Illuminate\Http\Client\Response;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -22,6 +25,12 @@ use Throwable;
 
 class SatelliteSyncService
 {
+    /** @var array<string, int> */
+    private array $genreCache = [];
+
+    /** @var array<string, bool> */
+    private array $qualityCache = [];
+
     public function __construct(
         protected SettingsService $settings,
     ) {}
@@ -165,6 +174,18 @@ class SatelliteSyncService
         $moviesSynced = 0;
         $seriesSynced = 0;
 
+        $lock = Cache::lock('network:satellite-sync', 120);
+        if (! $lock->get()) {
+            return [
+                'ok' => true,
+                'message' => 'Ya hay una sincronización en curso.',
+                'has_more' => false,
+                'movies_synced' => 0,
+                'series_synced' => 0,
+                'server_time' => '',
+            ];
+        }
+
         try {
             $query = ['page' => max(1, $page), 'limit' => $limit];
             if ($since !== '') {
@@ -195,12 +216,19 @@ class SatelliteSyncService
                 ];
             }
 
-            foreach ((array) ($data['movies'] ?? []) as $movieData) {
+            $moviesList = (array) ($data['movies'] ?? []);
+            $seriesList = (array) ($data['series'] ?? []);
+
+            if ($downloadFiles) {
+                $this->prefetchBatchAssets($moviesList, $seriesList, $apiToken);
+            }
+
+            foreach ($moviesList as $movieData) {
                 $this->upsertMovie($movieData, $apiToken, $downloadFiles);
                 $moviesSynced++;
             }
 
-            foreach ((array) ($data['series'] ?? []) as $seriesData) {
+            foreach ($seriesList as $seriesData) {
                 $this->upsertSeries($seriesData, $apiToken, $downloadFiles);
                 $seriesSynced++;
             }
@@ -238,6 +266,8 @@ class SatelliteSyncService
                 'series_synced' => $seriesSynced,
                 'server_time' => '',
             ];
+        } finally {
+            $lock->release();
         }
     }
 
@@ -423,8 +453,12 @@ class SatelliteSyncService
             if (empty($g['slug']) || empty($g['name'])) {
                 continue;
             }
-            $genre = Genre::firstOrCreate(['slug' => $g['slug']], ['name' => $g['name']]);
-            $genreIds[] = $genre->id;
+            $slug = (string) $g['slug'];
+            if (! isset($this->genreCache[$slug])) {
+                $genre = Genre::firstOrCreate(['slug' => $slug], ['name' => $g['name']]);
+                $this->genreCache[$slug] = $genre->id;
+            }
+            $genreIds[] = $this->genreCache[$slug];
         }
         $media->genres()->sync($genreIds);
     }
@@ -446,7 +480,10 @@ class SatelliteSyncService
                 continue;
             }
 
-            Quality::firstOrCreate(['name' => $t['quality']], MediaNormalizer::qualityAttributes($t['quality']));
+            if (! isset($this->qualityCache[$t['quality']])) {
+                Quality::firstOrCreate(['name' => $t['quality']], MediaNormalizer::qualityAttributes($t['quality']));
+                $this->qualityCache[$t['quality']] = true;
+            }
 
             $torrentFilePath = $t['torrent_file_path'] ?? null;
             if ($downloadFiles && ! empty($t['torrent_file_url']) && ! empty($torrentFilePath)) {
@@ -561,6 +598,91 @@ class SatelliteSyncService
                     'sort_order' => (int) ($video['sort_order'] ?? 0),
                 ]
             );
+        }
+    }
+
+    /**
+     * Descarga en paralelo (lotes de 6) las carátulas y .torrent faltantes antes de abrir transacciones DB.
+     *
+     * @param  array<int, array<string, mixed>>  $moviesList
+     * @param  array<int, array<string, mixed>>  $seriesList
+     */
+    private function prefetchBatchAssets(array $moviesList, array $seriesList, string $apiToken): void
+    {
+        $queue = [];
+        $enqueueAsset = function (?string $url, ?string $path, bool $auth = false) use (&$queue): void {
+            if (empty($url) || empty($path)) {
+                return;
+            }
+            $cleanPath = ltrim($path, '/');
+            if (str_contains($cleanPath, '..') || str_contains($cleanPath, '\\')) {
+                return;
+            }
+            if ($auth && ! str_starts_with($cleanPath, 'torrents/')) {
+                return;
+            }
+            if (Storage::disk('public')->exists($cleanPath)) {
+                return;
+            }
+            $queue[$cleanPath] = ['url' => $url, 'path' => $cleanPath, 'auth' => $auth];
+        };
+
+        foreach ($moviesList as $m) {
+            $enqueueAsset($m['poster_url'] ?? null, $m['poster_path'] ?? null);
+            $enqueueAsset($m['backdrop_url'] ?? null, $m['backdrop_path'] ?? null);
+            foreach ((array) ($m['torrents'] ?? []) as $t) {
+                $enqueueAsset($t['torrent_file_url'] ?? null, $t['torrent_file_path'] ?? null, true);
+            }
+        }
+
+        foreach ($seriesList as $s) {
+            $enqueueAsset($s['poster_url'] ?? null, $s['poster_path'] ?? null);
+            $enqueueAsset($s['backdrop_url'] ?? null, $s['backdrop_path'] ?? null);
+            foreach ((array) ($s['seasons'] ?? []) as $season) {
+                $enqueueAsset($season['poster_url'] ?? null, $season['poster_path'] ?? null);
+                foreach ((array) ($season['torrents'] ?? []) as $t) {
+                    $enqueueAsset($t['torrent_file_url'] ?? null, $t['torrent_file_path'] ?? null, true);
+                }
+                foreach ((array) ($season['episodes'] ?? []) as $ep) {
+                    $enqueueAsset($ep['still_url'] ?? null, $ep['still_path'] ?? null);
+                    foreach ((array) ($ep['torrents'] ?? []) as $t) {
+                        $enqueueAsset($t['torrent_file_url'] ?? null, $t['torrent_file_path'] ?? null, true);
+                    }
+                }
+            }
+        }
+
+        if ($queue === []) {
+            return;
+        }
+
+        foreach (array_chunk(array_values($queue), 6) as $chunk) {
+            try {
+                $responses = Http::pool(function (Pool $pool) use ($chunk, $apiToken): array {
+                    $reqs = [];
+                    foreach ($chunk as $idx => $item) {
+                        $pending = $pool->as((string) $idx)->timeout(12);
+                        if ($item['auth']) {
+                            $pending = $pending->withToken($apiToken);
+                        }
+                        $reqs[] = $pending->get($item['url']);
+                    }
+
+                    return $reqs;
+                });
+
+                foreach ($chunk as $idx => $item) {
+                    $res = $responses[(string) $idx] ?? null;
+                    if ($res instanceof Response && $res->successful()) {
+                        $minLen = $item['auth'] ? 20 : 100;
+                        if (strlen($res->body()) > $minLen) {
+                            Storage::disk('public')->put($item['path'], $res->body());
+                        }
+                    }
+                }
+            } catch (Throwable) {
+                // Continuar aunque falle algún lote de descarga
+            }
         }
     }
 
