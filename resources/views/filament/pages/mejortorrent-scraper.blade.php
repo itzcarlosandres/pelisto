@@ -769,6 +769,7 @@
                 connectionOk: false,
 
                 // Catálogo
+                apiBase: @js(url('/admin/api')),
                 activeSource: localStorage.getItem('scraper_active_source') === 'cinecalidad' ? 'cinecalidad' : 'mejortorrent',
                 cinecalidadSearch: '',
                 contentType: 'movies',
@@ -835,12 +836,12 @@
                     this.currentPage = page;
 
                     const endpoint = requestedSource === 'cinecalidad'
-                        ? '/admin/api/cinecalidad/movies'
+                        ? `${this.apiBase}/cinecalidad/movies`
                         : (this.contentType === 'documentales'
-                            ? '/admin/api/mejortorrent/documentales'
+                            ? `${this.apiBase}/mejortorrent/documentales`
                             : (this.contentType === 'series'
-                                ? '/admin/api/mejortorrent/series'
-                                : '/admin/api/mejortorrent/movies'));
+                                ? `${this.apiBase}/mejortorrent/series`
+                                : `${this.apiBase}/mejortorrent/movies`));
 
                     const query = requestedSource === 'cinecalidad'
                         ? `page=${page}&search=${encodeURIComponent(this.cinecalidadSearch || '')}`
@@ -1003,7 +1004,7 @@
                     } catch (e) {}
 
                     try {
-                        const res = await fetch('/admin/api/mejortorrent/imports', { headers: { 'Accept': 'application/json' } });
+                        const res = await fetch(`${this.apiBase}/mejortorrent/imports`, { headers: { 'Accept': 'application/json' } });
                         const data = await res.json();
                         if (data.success && Array.isArray(data.items)) {
                             for (const srv of data.items) {
@@ -1068,7 +1069,7 @@
                     this.saveQueue();
                     this.syncQueueUiState();
                     try {
-                        await fetch('/admin/api/mejortorrent/imports/completed', {
+                        await fetch(`${this.apiBase}/mejortorrent/imports/completed`, {
                             method: 'DELETE',
                             headers: {
                                 'Accept': 'application/json',
@@ -1092,10 +1093,10 @@
                             this.saveQueue();
 
                             const endpoint = nextItem.type === 'cinecalidad-movie'
-                                ? '/admin/api/cinecalidad/import-movie'
+                                ? `${this.apiBase}/cinecalidad/import-movie`
                                 : (nextItem.type === 'series'
-                                    ? '/admin/api/mejortorrent/import-series'
-                                    : '/admin/api/mejortorrent/import-movie');
+                                    ? `${this.apiBase}/mejortorrent/import-series`
+                                    : `${this.apiBase}/mejortorrent/import-movie`);
 
                             try {
                                 const res = await fetch(endpoint, {
@@ -1180,7 +1181,7 @@
                             if (activeItems.length === 0) break;
 
                             try {
-                                const res = await fetch('/admin/api/mejortorrent/imports', { headers: { 'Accept': 'application/json' } });
+                                const res = await fetch(`${this.apiBase}/mejortorrent/imports`, { headers: { 'Accept': 'application/json' } });
                                 if (res.ok) {
                                     const data = await res.json();
                                     if (data.success && Array.isArray(data.items)) {
@@ -1233,8 +1234,8 @@
                     this.isSyncingBatch = true;
 
                     const endpoint = this.contentType === 'series'
-                        ? '/admin/api/mejortorrent/sync-series'
-                        : '/admin/api/mejortorrent/sync-movies';
+                        ? `${this.apiBase}/mejortorrent/sync-series`
+                        : `${this.apiBase}/mejortorrent/sync-movies`;
 
                     try {
                         const res = await fetch(endpoint, {
@@ -1274,7 +1275,7 @@
                     this.connectionFeedback = null;
 
                     try {
-                        const res = await fetch('/admin/api/mejortorrent/test-connection', {
+                        const res = await fetch(`${this.apiBase}/mejortorrent/test-connection`, {
                             method: 'POST',
                             headers: {
                                 'Content-Type': 'application/json',
@@ -1296,7 +1297,7 @@
                 async saveSettings() {
                     this.isSavingSettings = true;
                     try {
-                        const res = await fetch('/admin/api/mejortorrent/settings', {
+                        const res = await fetch(`${this.apiBase}/mejortorrent/settings`, {
                             method: 'POST',
                             headers: {
                                 'Content-Type': 'application/json',
