@@ -59,6 +59,8 @@ class HomeLayoutService
                     $query->whereHas('torrents', fn (Builder $query): Builder => $query->where('quality', $section['quality']));
                 } elseif ($section['type'] === 'latest_documentales') {
                     $query->whereHas('genres', fn (Builder $query): Builder => $query->where('slug', 'documental'));
+                } elseif ($section['type'] === 'latest_series') {
+                    $query->whereDoesntHave('genres', fn (Builder $query): Builder => $query->where('slug', 'documental'));
                 }
                 $items = $this->sorted($this->applyCardRelations($query), $section['sort'])->take($count)->get();
             }

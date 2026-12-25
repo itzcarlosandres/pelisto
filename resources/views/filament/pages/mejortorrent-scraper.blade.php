@@ -1188,7 +1188,16 @@
                                         const byId = new Map(data.items.map(s => [s.id, s]));
                                         for (const q of activeItems) {
                                             const status = byId.get(q.trackingId);
-                                            if (!status) continue;
+                                            if (!status) {
+                                                try {
+                                                    const singleRes = await fetch(`${this.apiBase}/mejortorrent/import-status/${encodeURIComponent(q.trackingId)}`, { headers: { 'Accept': 'application/json' } });
+                                                    if (singleRes.status === 404) {
+                                                        q.status = 'error';
+                                                        q.error = 'Importación expirada o finalizada previamente.';
+                                                    }
+                                                } catch (e) {}
+                                                continue;
+                                            }
                                             if (status.title) q.title = status.title;
 
                                             if (status.status === 'completed') {

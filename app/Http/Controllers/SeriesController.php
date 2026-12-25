@@ -36,6 +36,8 @@ class SeriesController extends Controller
 
         if ($request->filled('genre')) {
             $query->whereHas('genres', fn ($q) => $q->where('slug', $request->genre));
+        } else {
+            $query->whereDoesntHave('genres', fn ($q) => $q->where('slug', 'documental'));
         }
         if ($request->filled('year')) {
             $query->where('first_air_year', $request->year);

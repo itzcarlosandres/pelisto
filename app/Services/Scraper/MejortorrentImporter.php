@@ -975,7 +975,7 @@ class MejortorrentImporter
             }
         : null;
 
-        if (preg_match('/\/(?:pelicula|serie)\/(\d+)/i', $url, $idMatch)) {
+        if (preg_match('/\/(?:pelicula|serie|documental)\/(\d+)/i', $url, $idMatch)) {
             $sourceId = (int) $idMatch[1];
             $map = $this->importedSourceMap($type === 'series' ? 'series' : 'movie');
             if (isset($map[$sourceId])) {
