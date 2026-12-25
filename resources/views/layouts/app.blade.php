@@ -115,8 +115,21 @@
     </footer>
     @endunless
     <dialog class="search-dialog" x-ref="searchDialog" aria-labelledby="search-dialog-title" @click="if ($event.target === $el) $el.close()" @keydown.escape.prevent.stop="$el.close()" @close="cancelSearch()">
-        <div class="search-dialog__header"><h2 id="search-dialog-title">Encuentra tu próxima historia</h2><button class="icon-button" type="button" @click="$refs.searchDialog.close()" aria-label="Cerrar búsqueda"><x-heroicon-o-x-mark class="size-5" /></button></div>
-        <form class="search-dialog__input" @submit.prevent="runSearch()"><x-heroicon-o-magnifying-glass class="size-5" /><label class="sr-only" for="global-search">Título de película o serie</label><input id="global-search" x-ref="searchInput" x-model="query" @input.debounce.300ms="runSearch()" type="search" placeholder="Películas, series…" autocomplete="off"><button class="icon-button" type="button" x-show="query.length" @click="clearSearch()" aria-label="Limpiar búsqueda"><x-heroicon-o-x-mark class="size-4" /></button></form>
+        <h2 id="search-dialog-title" class="sr-only">Buscar en el catálogo</h2>
+        <form class="search-dialog__input" @submit.prevent="runSearch()">
+            <span class="search-dialog__icon" aria-hidden="true">
+                <x-heroicon-o-magnifying-glass class="size-5" />
+            </span>
+            <label class="sr-only" for="global-search">Título de película o serie</label>
+            <input id="global-search" x-ref="searchInput" x-model="query" @input.debounce.300ms="runSearch()" type="search" placeholder="Busca películas, series o documentales…" autocomplete="off">
+            <button class="icon-button" type="button" x-show="query.length" @click="clearSearch()" aria-label="Limpiar búsqueda">
+                <x-heroicon-o-x-mark class="size-4" />
+            </button>
+            <button class="search-dialog__close" type="button" @click="$refs.searchDialog.close()" aria-label="Cerrar búsqueda">
+                <kbd>ESC</kbd>
+            </button>
+        </form>
+
         <div class="search-dialog__results" aria-live="polite" :aria-busy="loading">
             <div class="search-skeleton" x-show="loading" x-cloak aria-label="Buscando en el catálogo" aria-busy="true">
                 <span class="sr-only">Buscando en el catálogo…</span>
@@ -124,10 +137,54 @@
                 <div><i></i><span><b></b><em></em></span></div>
                 <div><i></i><span><b></b><em></em></span></div>
             </div>
-            <p class="search-state" x-show="error" x-text="error"></p>
-            <p class="search-state" x-show="!loading && !error && query.trim().length < 2">Escribe al menos 2 caracteres. Busca películas y series por su título.</p>
-            <p class="search-state" x-show="!loading && !error && query.trim().length >= 2 && !results.length">No encontramos coincidencias. Prueba con otro título.</p>
-            <template x-for="result in results" :key="result.type + result.url"><a class="search-result" :href="result.url"><img :src="result.poster" alt=""><span><strong x-text="result.title"></strong><small><span x-text="result.type_label"></span> · <span x-text="result.year || 'Año no disponible'"></span></small></span><x-heroicon-o-arrow-up-right class="size-4" /></a></template>
+
+            <p class="search-state search-state--error" x-show="error" x-text="error"></p>
+
+            <div class="search-empty" x-show="!loading && !error && query.trim().length < 2">
+                <p class="search-empty__hint">Escribe al menos 2 caracteres para buscar por título u original.</p>
+                <div class="search-empty__shortcuts">
+                    <span class="search-empty__label">Accesos rápidos</span>
+                    <div class="search-empty__pills">
+                        <a href="{{ route('movies.index') }}">Películas</a>
+                        <a href="{{ route('series.index') }}">Series</a>
+                        <a href="{{ route('series.index', ['genre' => 'documental']) }}">Documentales</a>
+                        <a href="{{ route('movies.index', ['quality' => '2160p 4K']) }}">4K UHD</a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="search-empty" x-show="!loading && !error && query.trim().length >= 2 && !results.length">
+                <p class="search-empty__hint">No encontramos coincidencias para "<strong x-text="query.trim()"></strong>". Prueba con otro título.</p>
+            </div>
+
+            <div class="search-results-list" x-show="!loading && !error && results.length">
+                <template x-for="result in results" :key="result.type + result.url">
+                    <a class="search-result" :href="result.url">
+                        <img :src="result.poster" alt="" loading="lazy">
+                        <span class="search-result__body">
+                            <strong x-text="result.title"></strong>
+                            <small>
+                                <span class="search-result__badge" x-text="result.type_label"></span>
+                                <span class="search-result__year" x-text="result.year || 'Año N/D'"></span>
+                            </small>
+                        </span>
+                        <span class="search-result__arrow" aria-hidden="true">
+                            <x-heroicon-o-arrow-up-right class="size-4" />
+                        </span>
+                    </a>
+                </template>
+            </div>
+        </div>
+
+        <div class="search-dialog__footer">
+            <span class="search-dialog__kbd-hints">
+                <span><kbd>Ctrl</kbd> + <kbd>K</kbd> abrir</span>
+                <span><kbd>Esc</kbd> cerrar</span>
+            </span>
+            <a class="search-dialog__all-link" x-show="query.trim().length >= 2" :href="'{{ route('movies.index') }}?q=' + encodeURIComponent(query.trim())">
+                <span>Ver todos los resultados</span>
+                <x-heroicon-o-arrow-right class="size-3.5" />
+            </a>
         </div>
     </dialog>
     @if(!empty($site['telegram_channel_url']))
