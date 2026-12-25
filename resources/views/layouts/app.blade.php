@@ -147,7 +147,7 @@
                     <div class="search-empty__pills">
                         <a href="{{ route('movies.index') }}">Películas</a>
                         <a href="{{ route('series.index') }}">Series</a>
-                        <a href="{{ route('series.index', ['genre' => 'documental']) }}">Documentales</a>
+                        <a href="{{ route('documentales.index') }}">Documentales</a>
                         <a href="{{ route('movies.index', ['quality' => '2160p 4K']) }}">4K UHD</a>
                     </div>
                 </div>

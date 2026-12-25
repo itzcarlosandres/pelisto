@@ -76,6 +76,7 @@ Route::get('/peliculas', [MovieController::class, 'index'])->name('movies.index'
 Route::get('/pelicula/{movie:slug}', [MovieController::class, 'show'])->name('movie.show');
 
 Route::get('/series', [SeriesController::class, 'index'])->name('series.index');
+Route::get('/documentales', [SeriesController::class, 'documentales'])->name('documentales.index');
 Route::get('/serie/{series:slug}', [SeriesController::class, 'show'])->name('series.show');
 Route::get('/serie/{series:slug}/temporada/{season:season_number}', [SeriesController::class, 'season'])
     ->scopeBindings()

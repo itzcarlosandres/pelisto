@@ -19,6 +19,16 @@ class SeriesController extends Controller
 {
     public function index(Request $request)
     {
+        return $this->renderCatalog($request, false);
+    }
+
+    public function documentales(Request $request)
+    {
+        return $this->renderCatalog($request, true);
+    }
+
+    protected function renderCatalog(Request $request, bool $onlyDocumentales)
+    {
         $userId = auth()->id();
         $with = ['genres', 'seasons', 'torrents'];
         if ($userId) {
@@ -34,7 +44,9 @@ class SeriesController extends Controller
             });
         }
 
-        if ($request->filled('genre')) {
+        if ($onlyDocumentales) {
+            $query->whereHas('genres', fn ($q) => $q->where('slug', 'documental'));
+        } elseif ($request->filled('genre')) {
             $query->whereHas('genres', fn ($q) => $q->where('slug', $request->genre));
         } else {
             $query->whereDoesntHave('genres', fn ($q) => $q->where('slug', 'documental'));

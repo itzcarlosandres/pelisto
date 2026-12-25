@@ -118,6 +118,10 @@ class SeoService
             $title = 'Descubrir películas y series — '.$site['name'];
             $description = 'Explora estrenos recientes, tendencias y recomendaciones de películas y series en '.$site['name'].'.';
         }
+        if (request()->routeIs('documentales.index')) {
+            $title = 'Catálogo de Documentales — '.$site['name'];
+            $description = 'Explora documentales y docuseries en HD y 4K disponibles para descargar en '.$site['name'].'.';
+        }
         if (request()->routeIs('membership.*')) {
             $title = 'Membresía — '.$site['name'];
             $description = 'Hazte miembro de '.$site['name'].': enlaces de descarga directa, insignia y prioridad en tus pedidos de contenido.';

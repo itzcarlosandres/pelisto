@@ -81,7 +81,7 @@ class SeoController extends Controller
     /** @param callable(string, ?string): void $emit */
     private function emitBasePages(callable $emit, SettingsService $settings): void
     {
-        $routes = ['home', 'movies.index', 'series.index', 'membership.index'];
+        $routes = ['home', 'movies.index', 'series.index', 'documentales.index', 'membership.index'];
         if ((bool) ($settings->site()['welcome_enabled'] ?? false)) {
             $routes[] = 'discover';
         }

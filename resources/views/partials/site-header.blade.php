@@ -1,6 +1,6 @@
 @php
     $seriesContext = request()->routeIs('series.*', 'downloads.series');
-    $docContext = $seriesContext && request()->query('genre') === 'documental';
+    $docContext = request()->routeIs('documentales.*') || ($seriesContext && request()->query('genre') === 'documental');
     $movieContext = request()->routeIs('movies.*', 'movie.*', 'downloads.movie');
     $defaultCatalog = $seriesContext ? 'series' : 'movies';
     $membershipBadge = auth()->check() ? auth()->user()->membershipBadge() : null;
@@ -9,7 +9,7 @@
     $navigationLinks = [
         ['label' => 'Películas', 'url' => route('movies.index'), 'active' => $movieContext, 'icon' => 'film'],
         ['label' => 'Series', 'url' => route('series.index'), 'active' => $seriesContext && ! $docContext, 'icon' => 'rectangle-stack'],
-        ['label' => 'Documentales', 'url' => route('series.index', ['genre' => 'documental']), 'active' => $docContext, 'icon' => 'book-open'],
+        ['label' => 'Documentales', 'url' => route('documentales.index'), 'active' => $docContext, 'icon' => 'book-open'],
     ];
     $filterIcons = ['genres' => 'tag', 'years' => 'calendar-days'];
 @endphp
