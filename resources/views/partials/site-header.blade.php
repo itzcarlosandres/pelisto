@@ -1,16 +1,17 @@
 @php
     $seriesContext = request()->routeIs('series.*', 'downloads.series');
+    $docContext = $seriesContext && request()->query('genre') === 'documental';
     $movieContext = request()->routeIs('movies.*', 'movie.*', 'downloads.movie');
     $defaultCatalog = $seriesContext ? 'series' : 'movies';
     $membershipBadge = auth()->check() ? auth()->user()->membershipBadge() : null;
     $isMember = auth()->check() && auth()->user()->isMember();
     $homeUrl = ! empty($site['welcome_enabled']) ? route('discover') : route('home');
     $navigationLinks = [
-        ['label' => 'Descubrir', 'url' => $homeUrl, 'active' => request()->routeIs('home', 'discover'), 'icon' => 'home'],
         ['label' => 'Películas', 'url' => route('movies.index'), 'active' => $movieContext, 'icon' => 'film'],
-        ['label' => 'Series', 'url' => route('series.index'), 'active' => $seriesContext, 'icon' => 'rectangle-stack'],
+        ['label' => 'Series', 'url' => route('series.index'), 'active' => $seriesContext && ! $docContext, 'icon' => 'rectangle-stack'],
+        ['label' => 'Documentales', 'url' => route('series.index', ['genre' => 'documental']), 'active' => $docContext, 'icon' => 'book-open'],
     ];
-    $filterIcons = ['genres' => 'tag', 'qualities' => 'sparkles', 'years' => 'calendar-days'];
+    $filterIcons = ['genres' => 'tag', 'years' => 'calendar-days'];
 @endphp
 <header @class(['site-header', 'site-header--home' => request()->routeIs('home')]) x-data="siteNavigation(@js($defaultCatalog))" @close-site-navigation.window="closeAll(false)" @keydown.escape.window="if (openMenu) closeDropdown(true)">
     <div class="site-shell site-header__inner">
@@ -19,7 +20,7 @@
             @foreach($navigationLinks as $link)
                 <a href="{{ $link['url'] }}" @class(['site-nav__link', 'is-active' => $link['active']]) @if($link['active']) aria-current="page" @endif><x-dynamic-component :component="'heroicon-o-'.$link['icon']" class="size-4" aria-hidden="true" />{{ $link['label'] }}</a>
             @endforeach
-            @foreach(['genres' => 'Géneros', 'qualities' => 'Calidades', 'years' => 'Año'] as $kind => $label)
+            @foreach(['genres' => 'Géneros', 'years' => 'Año'] as $kind => $label)
                 <div class="site-nav__disclosure">
                     <button id="nav-{{ $kind }}-trigger" class="site-nav__link" type="button" aria-expanded="false" :aria-expanded="openMenu === '{{ $kind }}'" aria-controls="nav-{{ $kind }}" @click="toggleDropdown('{{ $kind }}')" :class="{ 'is-open': openMenu === '{{ $kind }}' }"><x-dynamic-component :component="'heroicon-o-'.$filterIcons[$kind]" class="size-4" aria-hidden="true" />{{ $label }}<x-heroicon-o-chevron-down class="size-3.5" /></button>
                     <div id="nav-{{ $kind }}" class="site-nav-panel" x-show="openMenu === '{{ $kind }}'" x-cloak>
@@ -118,7 +119,7 @@
             @foreach($navigationLinks as $link)
                 <a href="{{ $link['url'] }}" @class(['is-active' => $link['active']]) @if($link['active']) aria-current="page" @endif>{{ $link['label'] }}<x-dynamic-component :component="'heroicon-o-'.$link['icon']" class="size-5" /></a>
             @endforeach
-            @foreach(['genres' => 'Géneros', 'qualities' => 'Calidades', 'years' => 'Año'] as $kind => $label)
+            @foreach(['genres' => 'Géneros', 'years' => 'Año'] as $kind => $label)
                 <div class="site-menu-section">
                     <button class="site-menu-section__trigger" type="button" aria-expanded="false" :aria-expanded="mobileSection === '{{ $kind }}'" aria-controls="mobile-{{ $kind }}" @click="mobileSection = mobileSection === '{{ $kind }}' ? null : '{{ $kind }}'">{{ $label }}<x-heroicon-o-chevron-down class="size-4" x-bind:class="{ 'is-rotated': mobileSection === '{{ $kind }}' }" /></button>
                     <div id="mobile-{{ $kind }}" x-show="mobileSection === '{{ $kind }}'" x-cloak>
