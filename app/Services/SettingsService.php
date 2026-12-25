@@ -19,6 +19,12 @@ class SettingsService
 
     protected const CACHE_TTL = 300;
 
+    /** @var array<string, string|null>|null */
+    protected ?array $memoryCache = null;
+
+    /** @var array<string, mixed>|null */
+    protected ?array $siteCache = null;
+
     /**
      * @return array<string, string|null>
      */
@@ -35,7 +41,15 @@ class SettingsService
                 ->all();
         };
 
-        return DB::transactionLevel() > 0 ? $load() : Cache::remember(self::CACHE_KEY, self::CACHE_TTL, $load);
+        if (DB::transactionLevel() > 0) {
+            return $load();
+        }
+
+        if ($this->memoryCache !== null) {
+            return $this->memoryCache;
+        }
+
+        return $this->memoryCache = Cache::remember(self::CACHE_KEY, self::CACHE_TTL, $load);
     }
 
     public function get(string $key, ?string $default = null): ?string
@@ -74,6 +88,10 @@ class SettingsService
     /** @return array<string, mixed> */
     public function site(): array
     {
+        if (DB::transactionLevel() === 0 && $this->siteCache !== null) {
+            return $this->siteCache;
+        }
+
         $stored = json_decode($this->get('site', '{}'), true);
         $site = array_replace(config('site'), is_array($stored) ? array_intersect_key($stored, config('site')) : []);
         $sections = $site['home_sections'] ?? [];
@@ -92,6 +110,10 @@ class SettingsService
         $site['deepseek_auto_seo'] = (bool) ((int) $this->get('deepseek_auto_seo', '1'));
         $site['deepseek_model'] = trim((string) $this->get('deepseek_model', ''))
             ?: (string) config('services.deepseek.model', 'deepseek-flash');
+
+        if (DB::transactionLevel() === 0) {
+            $this->siteCache = $site;
+        }
 
         return $site;
     }
@@ -119,6 +141,8 @@ class SettingsService
 
     public function flush(): void
     {
+        $this->memoryCache = null;
+        $this->siteCache = null;
         Cache::forget(self::CACHE_KEY);
     }
 }
