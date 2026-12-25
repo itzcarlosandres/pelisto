@@ -272,6 +272,12 @@
                             <svg class="w-3.5 h-3.5 text-purple-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
                             <span>Series TV</span>
                         </button>
+                        <button type="button" @click="setContentType('documentales')"
+                                :class="contentType === 'documentales' ? 'bg-white dark:bg-gray-700/90 text-emerald-600 dark:text-emerald-400 shadow-sm font-bold' : 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'"
+                                class="px-3 py-1.5 rounded-lg text-xs transition-all cursor-pointer inline-flex items-center gap-1.5">
+                            <svg class="w-3.5 h-3.5 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+                            <span>Documentales</span>
+                        </button>
                     </div>
 
                     <!-- Buscador moderno (Cinecalidad) -->
@@ -389,7 +395,7 @@
                                 <!-- Quality Badge Top-Left -->
                                 <div class="absolute top-1.5 left-1.5">
                                     <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[8px] font-black uppercase tracking-wider backdrop-blur-md shadow-xs"
-                                          :class="item.quality.includes('4K') ? 'bg-amber-400/95 text-black' : (contentType === 'series' ? 'bg-sky-600/90 text-white' : 'bg-indigo-600/90 text-white')"
+                                          :class="item.quality.includes('4K') ? 'bg-amber-400/95 text-black' : ((contentType === 'series' || contentType === 'documentales') ? 'bg-sky-600/90 text-white' : 'bg-indigo-600/90 text-white')"
                                           x-text="item.quality"></span>
                                 </div>
 
@@ -399,7 +405,7 @@
                                     <template x-if="item.is_imported">
                                         <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[8px] font-bold bg-emerald-500/95 text-white shadow-xs">
                                             <svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"/></svg>
-                                            <span x-text="activeSource === 'cinecalidad' ? 'En BD (LAT)' : (contentType === 'series' ? (item.episodes_count + ' eps') : 'En BD')"></span>
+                                            <span x-text="activeSource === 'cinecalidad' ? 'En BD (LAT)' : ((contentType === 'series' || contentType === 'documentales') ? (item.episodes_count + ' eps') : 'En BD')"></span>
                                         </span>
                                     </template>
 
@@ -472,7 +478,7 @@
                             <template x-if="!item.is_imported && !isItemInQueue(item.url)">
                                 <button type="button" @click="enqueueCard(item)"
                                         class="w-full py-1 rounded-lg text-white text-[10px] font-bold flex items-center justify-center gap-1 transition-all cursor-pointer shadow-xs"
-                                        :class="contentType === 'series' ? 'bg-sky-600 hover:bg-sky-500' : 'bg-indigo-600 hover:bg-indigo-500'">
+                                        :class="contentType === 'documentales' ? 'bg-emerald-600 hover:bg-emerald-500' : (contentType === 'series' ? 'bg-sky-600 hover:bg-sky-500' : 'bg-indigo-600 hover:bg-indigo-500')">
                                     <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
                                     </svg>
@@ -830,9 +836,11 @@
 
                     const endpoint = requestedSource === 'cinecalidad'
                         ? '/admin/api/cinecalidad/movies'
-                        : (this.contentType === 'series'
-                            ? '/admin/api/mejortorrent/series'
-                            : '/admin/api/mejortorrent/movies');
+                        : (this.contentType === 'documentales'
+                            ? '/admin/api/mejortorrent/documentales'
+                            : (this.contentType === 'series'
+                                ? '/admin/api/mejortorrent/series'
+                                : '/admin/api/mejortorrent/movies'));
 
                     const query = requestedSource === 'cinecalidad'
                         ? `page=${page}&search=${encodeURIComponent(this.cinecalidadSearch || '')}`
@@ -891,14 +899,14 @@
                 // Métodos de Cola de Importación
                 enqueueCard(item) {
                     if (item.is_imported) {
-                        const label = this.contentType === 'series' ? 'La serie' : 'La película';
+                        const label = this.contentType === 'documentales' ? 'El documental' : (this.contentType === 'series' ? 'La serie' : 'La película');
                         this.singleFeedback = { message: `${label} «${item.title}» ya fue importada en tu catálogo.`, success: false };
                         return;
                     }
                     if (this.isItemInQueue(item.url)) return;
 
                     const isCinecalidad = this.activeSource === 'cinecalidad' || item.url.includes('cinecalidad.my');
-                    const isSeries = !isCinecalidad && (this.contentType === 'series' || item.url.includes('/serie/'));
+                    const isSeries = !isCinecalidad && (this.contentType === 'series' || this.contentType === 'documentales' || item.url.includes('/serie/') || item.url.includes('/documental/'));
                     this.importQueue.push({
                         id: Date.now() + Math.random(),
                         url: item.url,
@@ -927,7 +935,7 @@
                     }
 
                     const isCinecalidad = url.includes('cinecalidad.my');
-                    const isSeries = !isCinecalidad && (url.includes('/serie/') || url.includes('/series'));
+                    const isSeries = !isCinecalidad && (url.includes('/serie/') || url.includes('/series') || url.includes('/documental/'));
                     const cleanTitle = url.split('/').filter(Boolean).pop() || url;
 
                     this.importQueue.push({

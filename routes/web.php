@@ -96,6 +96,7 @@ Route::post('/webhooks/nowpayments', NowPaymentsWebhookController::class)->name(
 Route::middleware(['auth', 'admin', 'throttle:admin-scraper'])->prefix('admin/api/mejortorrent')->name('admin.api.mejortorrent.')->group(function (): void {
     Route::get('/movies', [MejortorrentApiController::class, 'getMovies'])->name('movies');
     Route::get('/series', [MejortorrentApiController::class, 'getSeries'])->name('series');
+    Route::get('/documentales', [MejortorrentApiController::class, 'getDocumentales'])->name('documentales');
     Route::post('/import-movie', [MejortorrentApiController::class, 'importMovie'])->name('import-movie');
     Route::post('/import-series', [MejortorrentApiController::class, 'importSeries'])->name('import-series');
     Route::post('/sync-movies', [MejortorrentApiController::class, 'syncMovies'])->name('sync-movies');

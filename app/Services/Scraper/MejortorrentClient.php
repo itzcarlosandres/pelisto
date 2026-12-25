@@ -431,6 +431,17 @@ class MejortorrentClient
     }
 
     /**
+     * Obtiene el HTML del catálogo de documentales (/documentales).
+     */
+    public function getDocumentalesCatalogHtml(int $page = 1): ?string
+    {
+        $base = $this->getBaseUrl();
+        $url = $page > 1 ? "{$base}/documentales/page/{$page}" : "{$base}/documentales";
+
+        return $this->fetchHtml($url);
+    }
+
+    /**
      * Solicita el desafío Proof of Work para autorizar la descarga de un torrent.
      */
     public function requestPowChallenge(int $contentId, string $tabla = 'peliculas', ?string $referer = null): ?string

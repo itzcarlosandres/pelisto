@@ -4,6 +4,7 @@ namespace App\Services\Scraper;
 
 use App\Jobs\EnrichMediaWithAiJob;
 use App\Models\Episode;
+use App\Models\Genre;
 use App\Models\Movie;
 use App\Models\Quality;
 use App\Models\Season;
@@ -334,6 +335,14 @@ class MejortorrentImporter
         $this->guardUniqueIdentifiers($series, Series::class);
         $series->save();
 
+        if (stripos($url, '/documental/') !== false) {
+            $docGenre = Genre::firstOrCreate(
+                ['slug' => 'documental'],
+                ['name' => 'Documental']
+            );
+            $series->genres()->syncWithoutDetaching([$docGenre->id]);
+        }
+
         // 3b. Completar temporadas y capítulos con TMDb/IMDb (pósteres e imágenes de episodio)
         if ($enriched && $downloadImages) {
             try {
@@ -451,7 +460,7 @@ class MejortorrentImporter
             $series->touch();
         }
 
-        if (preg_match('/\/serie\/(\d+)/i', $url, $seriesIdMatch)) {
+        if (preg_match('/\/(?:serie|documental)\/(\d+)/i', $url, $seriesIdMatch)) {
             $this->recordImportedSource('series', (int) $seriesIdMatch[1], (int) $series->id);
         }
 
@@ -660,6 +669,45 @@ class MejortorrentImporter
             'items' => $items,
             'pagination' => $pagination,
             'quality' => $quality,
+        ];
+    }
+
+    /**
+     * Obtiene el catálogo en vivo de documentales anotado con el estado de la BD local.
+     *
+     * @return array{items: array<int, array>, pagination: array, quality: string}
+     */
+    public function getDocumentalesCatalog(int $page = 1, bool $annotate = true): array
+    {
+        $html = $this->client->getDocumentalesCatalogHtml($page);
+        if (! $html) {
+            return [
+                'items' => [],
+                'pagination' => ['current_page' => $page, 'has_next' => false, 'has_prev' => false],
+                'quality' => 'all',
+            ];
+        }
+
+        $cards = $this->parser->parseDocumentalesCards($html, $this->client->getBaseUrl());
+        $pagination = $this->parser->parsePagination($html, $page);
+
+        if (count($cards) < 36 && ! empty($pagination['has_next'])) {
+            $needed = 36 - count($cards);
+            $nextHtml = $this->client->getDocumentalesCatalogHtml($page + 1);
+            if ($nextHtml) {
+                $nextCards = $this->parser->parseDocumentalesCards($nextHtml, $this->client->getBaseUrl());
+                $existingUrls = array_column($cards, 'url');
+                $uniqueNextCards = array_filter($nextCards, fn ($c) => ! in_array($c['url'], $existingUrls, true));
+                $cards = array_merge($cards, array_slice($uniqueNextCards, 0, $needed));
+            }
+        }
+
+        $items = $annotate ? $this->annotateSeriesCards($cards) : $cards;
+
+        return [
+            'items' => $items,
+            'pagination' => $pagination,
+            'quality' => 'all',
         ];
     }
 

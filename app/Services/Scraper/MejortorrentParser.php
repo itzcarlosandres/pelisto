@@ -161,12 +161,18 @@ class MejortorrentParser
     /**
      * Parsea las tarjetas de series desde el HTML del catálogo (/series, /series/hd, /series/4k).
      */
-    public function parseSeriesCards(string $html, string $baseUrl = 'https://dontorrent.tips'): array
+    public function parseDocumentalesCards(string $html, string $baseUrl = 'https://dontorrent.tips'): array
+    {
+        return $this->parseSeriesCards($html, $baseUrl, 'documental');
+    }
+
+    public function parseSeriesCards(string $html, string $baseUrl = 'https://dontorrent.tips', string $pathPrefix = 'serie'): array
     {
         $series = [];
         $uniqueUrls = [];
 
-        preg_match_all('/<a[^>]+href="(\/serie\/[^"]+)"[^>]*>(.*?)<\/a>/si', $html, $matches, PREG_SET_ORDER);
+        $quotedPrefix = preg_quote($pathPrefix, '/');
+        preg_match_all('/<a[^>]+href="(\/'.$quotedPrefix.'\/[^"]+)"[^>]*>(.*?)<\/a>/si', $html, $matches, PREG_SET_ORDER);
 
         foreach ($matches as $m) {
             $path = $m[1];

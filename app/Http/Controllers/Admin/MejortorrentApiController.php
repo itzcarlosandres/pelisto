@@ -80,6 +80,32 @@ class MejortorrentApiController extends Controller
     }
 
     /**
+     * Obtiene la página solicitada del catálogo de documentales en vivo.
+     */
+    public function getDocumentales(Request $request): JsonResponse
+    {
+        $page = max(1, (int) $request->input('page', 1));
+
+        try {
+            $data = $this->importer->getDocumentalesCatalog($page, true);
+
+            return response()->json([
+                'success' => true,
+                'items' => $data['items'],
+                'pagination' => $data['pagination'],
+                'quality' => $data['quality'],
+            ]);
+        } catch (\Throwable $e) {
+            Log::error("MejortorrentApiController getDocumentales error: {$e->getMessage()}");
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Error al obtener documentales del catálogo en vivo: '.$e->getMessage(),
+            ], 500);
+        }
+    }
+
+    /**
      * Encola la importación de una película individual por su URL.
      */
     public function importMovie(Request $request, ImportTracker $tracker): JsonResponse
