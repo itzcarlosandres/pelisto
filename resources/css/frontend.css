@@ -1772,4 +1772,23 @@ dialog::backdrop { background: rgba(4, 7, 13, 0.78); backdrop-filter: blur(8px);
     pointer-events: none;
     z-index: 35;
 }
-@media (prefers-reduced-motion: reduce) { .xmas-snow, .xmas-atmosphere { display: none; } }
+.xmas-sleigh {
+    position: fixed;
+    top: 66px;
+    left: 0;
+    width: 165px;
+    pointer-events: none;
+    z-index: 35;
+    opacity: 0;
+    filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.55));
+    animation: xmas-sleigh-fly 28s linear infinite;
+}
+@keyframes xmas-sleigh-fly {
+    0% { transform: translate3d(-200px, 14px, 0) rotate(-3deg); opacity: 0; }
+    5% { opacity: 0.88; }
+    25% { transform: translate3d(38vw, -6px, 0) rotate(-1deg); }
+    50% { transform: translate3d(82vw, 6px, 0) rotate(2deg); }
+    62% { transform: translate3d(112vw, -10px, 0) rotate(3deg); opacity: 0.88; }
+    65%, 100% { transform: translate3d(115vw, -10px, 0); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .xmas-snow, .xmas-atmosphere, .xmas-sleigh { display: none; } }

@@ -198,6 +198,34 @@
     @endif
     @if(now()->month === 12 && now()->day < 31)
         <div class="xmas-atmosphere" aria-hidden="true"></div>
+        <div class="xmas-sleigh" aria-hidden="true">
+            <svg viewBox="0 0 220 56" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <!-- Riendas -->
+                <path d="M58 34 C90 29, 125 28, 178 24" stroke="rgba(253, 224, 71, 0.45)" stroke-width="1" stroke-dasharray="2 2"/>
+                <!-- Trineo + Santa -->
+                <path d="M12 44 C18 48, 46 48, 56 41 M20 44 L22 39 M44 44 L47 38" stroke="#FCD34D" stroke-width="2" stroke-linecap="round"/>
+                <path d="M16 32 C16 38, 22 41, 35 41 L50 41 C54 41, 57 36, 56 30 L45 32 C40 33, 27 33, 16 32 Z" fill="#DC2626"/>
+                <circle cx="34" cy="24" r="4.5" fill="#FDE68A"/>
+                <path d="M29 21 C31 15, 39 14, 42 19 L34 21 Z" fill="#EF4444"/>
+                <circle cx="43" cy="18.5" r="1.6" fill="#F8FAFC"/>
+                <path d="M25 32 C26 26, 39 26, 41 32 Z" fill="#B91C1C"/>
+                <!-- Reno trasero -->
+                <g transform="translate(115, 14)">
+                    <path d="M4 18 L18 16 L24 10 L27 11 L24 17 L28 24 M18 16 L20 26 M8 18 L5 26 M10 18 L12 26" stroke="#E2E8F0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                    <path d="M24 10 L23 5 M25 8 L28 6" stroke="#FCD34D" stroke-width="1.3" stroke-linecap="round"/>
+                </g>
+                <!-- Reno líder (Rodolfo) -->
+                <g transform="translate(162, 10)">
+                    <path d="M4 18 L18 16 L24 10 L27 11 L24 17 L28 24 M18 16 L20 26 M8 18 L5 26 M10 18 L12 26" stroke="#F8FAFC" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                    <path d="M24 10 L23 5 M25 8 L28 6" stroke="#FCD34D" stroke-width="1.3" stroke-linecap="round"/>
+                    <circle cx="28" cy="11.2" r="1.8" fill="#EF4444"/>
+                </g>
+                <!-- Destellos -->
+                <circle cx="6" cy="36" r="1.2" fill="#FDE68A" opacity="0.8"/>
+                <circle cx="2" cy="40" r="0.9" fill="#FDE68A" opacity="0.5"/>
+                <circle cx="96" cy="28" r="1" fill="#F8FAFC" opacity="0.5"/>
+            </svg>
+        </div>
         <canvas id="xmas-snow-canvas" class="xmas-snow" aria-hidden="true"></canvas>
         <script>
             (() => {
