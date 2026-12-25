@@ -48,7 +48,7 @@ class HomeLayoutService
                 return [...$section, 'media_type' => null, 'content' => collect()];
             }
 
-            $isSeries = in_array($section['type'], ['latest_series', 'manual_series'], true);
+            $isSeries = in_array($section['type'], ['latest_series', 'latest_documentales', 'manual_series'], true);
             $type = $isSeries ? 'series' : 'movie';
             $count = max(1, min(48, (int) $section['count']));
             if (str_starts_with($section['type'], 'manual_')) {
@@ -57,6 +57,8 @@ class HomeLayoutService
                 $query = $isSeries ? Series::published() : Movie::published();
                 if ($section['type'] === 'quality_movies') {
                     $query->whereHas('torrents', fn (Builder $query): Builder => $query->where('quality', $section['quality']));
+                } elseif ($section['type'] === 'latest_documentales') {
+                    $query->whereHas('genres', fn (Builder $query): Builder => $query->where('slug', 'documental'));
                 }
                 $items = $this->sorted($this->applyCardRelations($query), $section['sort'])->take($count)->get();
             }

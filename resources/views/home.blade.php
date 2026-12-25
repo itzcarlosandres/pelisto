@@ -82,7 +82,7 @@
         @endif
     @else
     <section class="catalog-section">
-        <div class="section-heading"><h2>{{ $section['title'] }}</h2><a href="{{ route($section['media_type'] === 'series' ? 'series.index' : 'movies.index', $section['type'] === 'quality_movies' ? ['quality' => $section['quality']] : []) }}">Ver todas <x-heroicon-o-arrow-right class="size-4" /></a></div>
+        <div class="section-heading"><h2>{{ $section['title'] }}</h2><a href="{{ route($section['media_type'] === 'series' ? 'series.index' : 'movies.index', $section['type'] === 'quality_movies' ? ['quality' => $section['quality']] : ($section['type'] === 'latest_documentales' ? ['genre' => 'documental'] : [])) }}">Ver todas <x-heroicon-o-arrow-right class="size-4" /></a></div>
         <div class="poster-grid configurable-grid" style="--grid-desktop: {{ (int) $section['desktop'] }}; --grid-tablet: {{ (int) $section['tablet'] }}; --grid-mobile: {{ (int) $section['mobile'] }};">@foreach($section['content'] as $item) @include('partials.catalog-card', ['item' => $item, 'type' => $section['media_type']]) @endforeach</div>
     </section>
     @endif

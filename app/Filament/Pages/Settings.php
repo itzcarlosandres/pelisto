@@ -170,7 +170,7 @@ class Settings extends Page
                                 Toggle::make('enabled')->label('Visible en la portada')->default(true)->live()->inline(false),
                             ])->columns(['md' => 3]),
                             Group::make([
-                                Select::make('type')->validationMessages($this->messages())->label('Qué mostrar')->options(['latest_movies' => 'Últimas películas', 'latest_series' => 'Últimas series', 'quality_movies' => 'Películas por calidad', 'manual_movies' => 'Películas elegidas', 'manual_series' => 'Series elegidas', 'discovery' => 'Selector “¿No sabes qué ver?”'])->required()->default('latest_movies')->live(),
+                                Select::make('type')->validationMessages($this->messages())->label('Qué mostrar')->options(['latest_movies' => 'Últimas películas', 'latest_series' => 'Últimas series', 'latest_documentales' => 'Últimos documentales', 'quality_movies' => 'Películas por calidad', 'manual_movies' => 'Películas elegidas', 'manual_series' => 'Series elegidas', 'discovery' => 'Selector “¿No sabes qué ver?”'])->required()->default('latest_movies')->live(),
                                 $this->number('count', 'Cantidad de títulos', 1, 48, 7)->live(onBlur: true)->visible(fn (Get $get): bool => $get('type') !== 'discovery')->dehydratedWhenHidden(),
                                 Select::make('sort')->validationMessages($this->messages())->label('Orden automático')->options(HomeLayoutService::SORTS)->required()->default('date')->visible(fn (Get $get): bool => $get('type') !== 'discovery' && ! str_starts_with($get('type') ?? '', 'manual_'))->dehydratedWhenHidden(),
                                 Select::make('quality')->validationMessages($this->messages())->label('Calidad')->options(fn (): array => Quality::where('is_active', true)->orderBy('sort_order')->pluck('name', 'name')->all() + collect(config('site.home_sections'))->pluck('quality')->filter()->mapWithKeys(fn (string $quality): array => [$quality => $quality])->all())->visible(fn (Get $get): bool => $get('type') === 'quality_movies')->required(),
@@ -352,6 +352,7 @@ class Settings extends Page
     {
         $type = match ($state['type'] ?? '') {
             'latest_series' => 'Últimas series',
+            'latest_documentales' => 'Últimos documentales',
             'manual_series' => 'Series elegidas',
             'manual_movies' => 'Películas elegidas',
             'discovery' => 'Selector de títulos',
