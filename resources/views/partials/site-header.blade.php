@@ -13,7 +13,7 @@
     ];
     $filterIcons = ['genres' => 'tag', 'years' => 'calendar-days'];
 @endphp
-<header @class(['site-header', 'site-header--home' => request()->routeIs('home')]) x-data="siteNavigation(@js($defaultCatalog))" @close-site-navigation.window="closeAll(false)" @keydown.escape.window="if (openMenu) closeDropdown(true)">
+<header @class(['site-header', 'site-header--home' => request()->routeIs('home', 'discover')]) x-data="siteNavigation(@js($defaultCatalog))" @close-site-navigation.window="closeAll(false)" @keydown.escape.window="if (openMenu) closeDropdown(true)">
     <div class="site-shell site-header__inner">
         <a href="{{ $homeUrl }}" class="site-brand" x-ref="brand" aria-label="{{ $site['name'] }} — Inicio">@include('partials.site-brand')</a>
         <nav class="site-nav" aria-label="Navegación principal" @click.outside="if (openMenu) closeDropdown(true)">
