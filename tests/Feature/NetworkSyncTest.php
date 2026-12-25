@@ -140,6 +140,24 @@ class NetworkSyncTest extends TestCase
         $this->assertSame('Pelicula LAT', $synced->title);
         $this->assertSame(1, $synced->torrents()->count());
         $this->assertSame(1, $synced->genres()->count());
+
+        // Probar también feed completo (all) incluyendo Series + Temporadas + Episodios
+        $allToken = NetworkSite::generateToken();
+        NetworkSite::create([
+            'name' => 'Satelite All',
+            'url' => 'https://all.test',
+            'token_hash' => $allToken['hash'],
+            'token_prefix' => $allToken['prefix'],
+            'filter_type' => 'all',
+            'is_active' => true,
+        ]);
+
+        $this->withToken($allToken['plain'])
+            ->getJson('/api/v1/network/feed')
+            ->assertOk()
+            ->assertJsonPath('ok', true)
+            ->assertJsonCount(1, 'series')
+            ->assertJsonPath('series.0.title', 'Serie Demo');
     }
 
     public function test_only_admins_can_access_network_admin_pages(): void

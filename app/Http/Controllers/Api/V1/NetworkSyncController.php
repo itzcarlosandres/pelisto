@@ -96,8 +96,6 @@ class NetworkSyncController extends Controller
                     'seasons.episodes.torrents',
                     'seasons.episodes.activeDownloadLinks',
                     'seasons.episodes.activeVideos',
-                    'activeDownloadLinks',
-                    'activeVideos',
                 ])
                 ->orderBy('updated_at')
                 ->orderBy('id');
@@ -325,26 +323,8 @@ class NetworkSyncController extends Controller
                     ])->values()->all(),
                 ])->values()->all(),
             ])->values()->all(),
-            'download_links' => $series->activeDownloadLinks->map(fn ($l): array => [
-                'server' => $l->server,
-                'url' => $l->url,
-                'quality' => $l->quality,
-                'file_size' => $l->file_size,
-                'parts_count' => $l->parts_count,
-                'password' => $l->password,
-                'audio_languages' => $l->audio_languages,
-                'is_active' => $l->is_active,
-                'sort_order' => $l->sort_order,
-            ])->values()->all(),
-            'videos' => $series->activeVideos->map(fn ($v): array => [
-                'server_name' => $v->server_name,
-                'title' => $v->title,
-                'language' => $v->language,
-                'quality' => $v->quality,
-                'embed_url' => $v->embed_url,
-                'is_active' => $v->is_active,
-                'sort_order' => $v->sort_order,
-            ])->values()->all(),
+            'download_links' => [],
+            'videos' => [],
         ];
     }
 
