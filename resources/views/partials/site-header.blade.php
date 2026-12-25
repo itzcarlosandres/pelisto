@@ -1,4 +1,5 @@
 @php
+    $isXmas = now()->month === 12 && now()->day < 31;
     $seriesContext = request()->routeIs('series.*', 'downloads.series');
     $docContext = request()->routeIs('documentales.*') || ($seriesContext && request()->query('genre') === 'documental');
     $movieContext = request()->routeIs('movies.*', 'movie.*', 'downloads.movie');
@@ -13,7 +14,7 @@
     ];
     $filterIcons = ['genres' => 'tag', 'years' => 'calendar-days'];
 @endphp
-<header @class(['site-header', 'site-header--home' => request()->routeIs('home', 'discover')]) x-data="siteNavigation(@js($defaultCatalog))" @close-site-navigation.window="closeAll(false)" @keydown.escape.window="if (openMenu) closeDropdown(true)">
+<header @class(['site-header', 'site-header--home' => request()->routeIs('home', 'discover'), 'site-header--xmas' => $isXmas]) x-data="siteNavigation(@js($defaultCatalog))" @close-site-navigation.window="closeAll(false)" @keydown.escape.window="if (openMenu) closeDropdown(true)">
     <div class="site-shell site-header__inner">
         <a href="{{ $homeUrl }}" class="site-brand" x-ref="brand" aria-label="{{ $site['name'] }} — Inicio">@include('partials.site-brand')</a>
         <nav class="site-nav" aria-label="Navegación principal" @click.outside="if (openMenu) closeDropdown(true)">
@@ -130,4 +131,13 @@
         </nav>
         <div class="site-menu-dialog__footer"><button class="site-search-button" type="button" @click="requestSearch()"><x-heroicon-o-magnifying-glass class="size-4" /> Buscar películas y series</button></div>
     </dialog>
+    @if($isXmas)
+        <div class="xmas-garland" aria-hidden="true">
+            <ul class="xmas-lights">
+                @for($i = 0; $i < 24; $i++)
+                    <li class="xmas-light xmas-light--{{ $i % 4 }}"></li>
+                @endfor
+            </ul>
+        </div>
+    @endif
 </header>
