@@ -196,5 +196,66 @@
             <span class="home-telegram-fab__label">{{ $site['telegram_button_text'] ?? 'Únete a Telegram' }}</span>
         </a>
     @endif
+    @if(now()->month === 12 && now()->day < 31)
+        <div class="xmas-atmosphere" aria-hidden="true"></div>
+        <canvas id="xmas-snow-canvas" class="xmas-snow" aria-hidden="true"></canvas>
+        <script>
+            (() => {
+                if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+                const canvas = document.getElementById('xmas-snow-canvas');
+                if (!canvas) return;
+                const ctx = canvas.getContext('2d');
+                if (!ctx) return;
+
+                let w = 0, h = 0, raf = 0;
+                const count = window.innerWidth < 768 ? 18 : 34;
+                const flakes = [];
+
+                const resize = () => {
+                    w = canvas.width = window.innerWidth;
+                    h = canvas.height = window.innerHeight;
+                };
+                resize();
+                window.addEventListener('resize', resize, { passive: true });
+
+                for (let i = 0; i < count; i++) {
+                    flakes.push({
+                        x: Math.random() * w,
+                        y: Math.random() * h,
+                        r: 1.1 + Math.random() * 2.1,
+                        vy: 0.35 + Math.random() * 0.65,
+                        vx: (Math.random() - 0.5) * 0.3,
+                        a: 0.18 + Math.random() * 0.42,
+                        phase: Math.random() * Math.PI * 2,
+                    });
+                }
+
+                const draw = () => {
+                    if (document.hidden) {
+                        raf = requestAnimationFrame(draw);
+                        return;
+                    }
+                    ctx.clearRect(0, 0, w, h);
+                    for (const f of flakes) {
+                        f.phase += 0.012;
+                        f.y += f.vy;
+                        f.x += f.vx + Math.sin(f.phase) * 0.25;
+                        if (f.y > h + 6) {
+                            f.y = -6;
+                            f.x = Math.random() * w;
+                        }
+                        if (f.x > w + 6) f.x = -6;
+                        if (f.x < -6) f.x = w + 6;
+                        ctx.beginPath();
+                        ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+                        ctx.fillStyle = `rgba(241, 245, 249, ${f.a})`;
+                        ctx.fill();
+                    }
+                    raf = requestAnimationFrame(draw);
+                };
+                raf = requestAnimationFrame(draw);
+            })();
+        </script>
+    @endif
 </body>
 </html>

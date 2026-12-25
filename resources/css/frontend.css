@@ -1741,3 +1741,35 @@ dialog::backdrop { background: rgba(4, 7, 13, 0.78); backdrop-filter: blur(8px);
 @media (max-width: 1100px) and (min-width: 901px) { .configurable-grid { grid-template-columns: repeat(min(var(--grid-desktop, 7), 5), minmax(0, 1fr)); } }
 @media (max-width: 900px) and (min-width: 601px) { .configurable-grid { grid-template-columns: repeat(var(--grid-tablet, 4), minmax(0, 1fr)); } }
 @media (max-width: 600px) { .configurable-grid { grid-template-columns: repeat(var(--grid-mobile, 2), minmax(0, 1fr)); } }
+
+/* Efecto temporal de Navidad (se retira automáticamente el 31 de diciembre) */
+.brand-mark-wrap { position: relative; display: inline-flex; align-items: center; }
+.brand-mark-wrap--xmas .brand-mark__xmas-hat {
+    position: absolute;
+    top: -11px;
+    left: -9px;
+    width: 24px;
+    height: 19px;
+    pointer-events: none;
+    transform: rotate(-15deg);
+    transform-origin: center;
+    filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.55));
+    z-index: 2;
+}
+.xmas-atmosphere {
+    position: fixed;
+    inset: 0 0 auto 0;
+    height: 120px;
+    pointer-events: none;
+    z-index: 34;
+    background: radial-gradient(60% 100% at 50% 0%, rgba(226, 232, 240, 0.08), transparent 75%);
+}
+.xmas-snow {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 35;
+}
+@media (prefers-reduced-motion: reduce) { .xmas-snow, .xmas-atmosphere { display: none; } }
