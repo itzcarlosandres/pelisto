@@ -23,6 +23,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 
@@ -41,6 +42,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        if (app()->isProduction() || request()->isSecure()) {
+            URL::forceScheme('https');
+        }
+
         app(MembershipSettingsService::class)->applyToConfig();
         Relation::morphMap(['movie' => Movie::class, 'series' => Series::class]);
         Gate::define('direct_downloads', fn (?User $user = null): bool => ! (bool) config('membership.require_membership', true) || ($user !== null && $user->hasMembershipBenefit('direct_downloads')));

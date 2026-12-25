@@ -106,7 +106,7 @@
                     </div>
                 </div>
             @else
-                <a class="site-account-link" href="{{ route('login') }}"><x-heroicon-o-user-circle class="size-5" />Acceder</a>
+                <a class="site-account-link" href="{{ route('login') }}" rel="nofollow"><x-heroicon-o-user-circle class="size-5" />Acceder</a>
             @endauth
             <button class="site-menu-toggle" type="button" x-ref="menuTrigger" @click="openMobile()" aria-label="Abrir menú" aria-controls="site-mobile-navigation" aria-haspopup="dialog" :aria-expanded="mobileOpen"><x-heroicon-o-bars-3 class="size-5" /></button>
         </div>

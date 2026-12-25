@@ -18,7 +18,7 @@ class SeoController extends Controller
     public function robots(SettingsService $settings): Response
     {
         $text = $settings->indexable()
-            ? "User-agent: *\nDisallow: /admin\nDisallow: /buscar\nDisallow: /acceder\nDisallow: /registro\nDisallow: /mi-cuenta\nDisallow: /vincular\nDisallow: /descargas/\nDisallow: /torrents/\nDisallow: /serie/torrent/\nSitemap: ".route('seo.sitemap')."\n"
+            ? "User-agent: *\nDisallow: /admin\nDisallow: /buscar\nDisallow: /acceder\nDisallow: /registro\nDisallow: /mi-cuenta\nDisallow: /vincular\nDisallow: /descargas/\nDisallow: /torrents/\nDisallow: /serie/torrent/\nDisallow: /peliculas?*\nDisallow: /series?*\nSitemap: ".route('seo.sitemap')."\n"
             : "User-agent: *\nDisallow: /\n";
 
         return response($text, 200, ['Content-Type' => 'text/plain; charset=UTF-8']);
@@ -57,7 +57,7 @@ class SeoController extends Controller
                 };
 
                 match ($section) {
-                    'pages' => $this->emitBasePages($emit),
+                    'pages' => $this->emitBasePages($emit, $settings),
                     'movies' => $this->emitMovies($emit),
                     'series' => $this->emitSeries($emit),
                     'seasons' => $this->emitSeasons($emit),
@@ -79,9 +79,14 @@ class SeoController extends Controller
     }
 
     /** @param callable(string, ?string): void $emit */
-    private function emitBasePages(callable $emit): void
+    private function emitBasePages(callable $emit, SettingsService $settings): void
     {
-        foreach (['home', 'discover', 'movies.index', 'series.index', 'membership.index'] as $name) {
+        $routes = ['home', 'movies.index', 'series.index', 'membership.index'];
+        if ((bool) ($settings->site()['welcome_enabled'] ?? false)) {
+            $routes[] = 'discover';
+        }
+
+        foreach ($routes as $name) {
             $emit(route($name));
         }
     }
