@@ -107,7 +107,46 @@
                     </div>
                 </div>
             @else
-                <a class="site-account-link" href="{{ route('login') }}" rel="nofollow"><x-heroicon-o-user-circle class="size-5" />Acceder</a>
+                <div class="site-account-wrap">
+                    <a class="site-account-link" href="{{ route('login') }}" rel="nofollow"><x-heroicon-o-user-circle class="size-5" />Acceder</a>
+                    @unless(request()->routeIs('login', 'register'))
+                        <aside class="register-callout"
+                               aria-label="Invitación a registrarse"
+                               x-data="{ open: false }"
+                               x-init="setTimeout(() => { try { if (!localStorage.getItem('hide_register_callout')) open = true; } catch (e) { open = true; } }, 850)"
+                               x-show="open"
+                               x-cloak
+                               x-transition:enter="transition ease-out duration-200"
+                               x-transition:enter-start="opacity-0 translate-y-1 scale-95"
+                               x-transition:enter-end="opacity-100 translate-y-0 scale-100"
+                               x-transition:leave="transition ease-in duration-150"
+                               x-transition:leave-start="opacity-100 translate-y-0 scale-100"
+                               x-transition:leave-end="opacity-0 translate-y-1 scale-95">
+                            <span class="register-callout__arrow" aria-hidden="true">
+                                <svg viewBox="0 0 36 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+                                    <path d="M6 30 C10 18, 18 12, 24 4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+                                    <path d="M17 6 L24.5 3.5 L26.5 11" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                                </svg>
+                            </span>
+                            <div class="register-callout__card">
+                                <button type="button"
+                                        class="register-callout__close"
+                                        aria-label="Cerrar aviso de registro"
+                                        @click="open = false; try { localStorage.setItem('hide_register_callout', '1'); } catch (e) {}">
+                                    <x-heroicon-o-x-mark class="size-3.5" />
+                                </button>
+                                <div class="register-callout__copy">
+                                    <strong>¡Regístrate gratis!</strong>
+                                    <p>Guarda tu lista, vota y solicita películas o series.</p>
+                                </div>
+                                <a class="register-callout__cta" href="{{ route('register') }}" rel="nofollow">
+                                    <span>Crear cuenta</span>
+                                    <x-heroicon-o-arrow-right class="size-3.5" aria-hidden="true" />
+                                </a>
+                            </div>
+                        </aside>
+                    @endunless
+                </div>
             @endauth
             <button class="site-menu-toggle" type="button" x-ref="menuTrigger" @click="openMobile()" aria-label="Abrir menú" aria-controls="site-mobile-navigation" aria-haspopup="dialog" :aria-expanded="mobileOpen"><x-heroicon-o-bars-3 class="size-5" /></button>
         </div>

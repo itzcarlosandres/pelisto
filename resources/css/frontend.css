@@ -1897,4 +1897,109 @@ dialog::backdrop { background: rgba(4, 7, 13, 0.78); backdrop-filter: blur(8px);
 @media (prefers-reduced-motion: reduce) {
     .xmas-snow, .xmas-atmosphere, .xmas-sleigh { display: none; }
     .xmas-light { animation: none; opacity: 0.85; }
+    .register-callout__arrow { animation: none; }
+}
+
+/* Banner flotante para invitar al registro bajo "Acceder" */
+.site-account-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+}
+.register-callout {
+    position: absolute;
+    top: calc(100% + 14px);
+    right: 0;
+    z-index: 60;
+    width: 268px;
+}
+.register-callout__arrow {
+    position: absolute;
+    top: -28px;
+    right: 26px;
+    width: 34px;
+    height: 30px;
+    color: var(--cinema-accent, #818cf8);
+    pointer-events: none;
+    filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.55));
+    animation: register-arrow-bob 1.5s ease-in-out infinite;
+}
+@keyframes register-arrow-bob {
+    0%, 100% { transform: translate(0, 0); }
+    50% { transform: translate(2px, -5px); }
+}
+.register-callout__card {
+    position: relative;
+    display: grid;
+    gap: 10px;
+    padding: 14px 15px;
+    border-radius: 14px;
+    background: rgba(11, 16, 28, 0.94);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid color-mix(in srgb, var(--cinema-accent, #6366f1) 42%, rgba(255, 255, 255, 0.14));
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.62);
+}
+.register-callout__close {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    width: 22px;
+    height: 22px;
+    border: 0;
+    border-radius: 999px;
+    display: grid;
+    place-items: center;
+    background: rgba(255, 255, 255, 0.08);
+    color: rgba(226, 232, 240, 0.78);
+    cursor: pointer;
+    transition: background-color 150ms ease, color 150ms ease;
+}
+.register-callout__close:hover {
+    background: rgba(255, 255, 255, 0.16);
+    color: #ffffff;
+}
+.register-callout__copy strong {
+    display: block;
+    padding-right: 22px;
+    font-size: 0.88rem;
+    font-weight: 800;
+    color: #ffffff;
+}
+.register-callout__copy p {
+    margin: 4px 0 0;
+    font-size: 0.76rem;
+    line-height: 1.45;
+    color: rgba(226, 232, 240, 0.82);
+}
+.register-callout__cta {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    background: var(--cinema-btn-primary-bg, var(--cinema-accent, #6366f1));
+    color: var(--cinema-btn-primary-text, #ffffff);
+    font-size: 0.79rem;
+    font-weight: 700;
+    text-decoration: none;
+    transition: transform 160ms ease, opacity 160ms ease;
+}
+.register-callout__cta:hover {
+    transform: translateY(-1px);
+    opacity: 0.94;
+}
+@media (max-width: 640px) {
+    .register-callout {
+        position: fixed;
+        top: auto;
+        bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+        left: 14px;
+        right: 14px;
+        width: auto;
+    }
+    .register-callout__arrow {
+        display: none;
+    }
 }
