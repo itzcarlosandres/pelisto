@@ -15,7 +15,7 @@ class DashboardHighlights extends Widget
 
     protected int|string|array $columnSpan = 'full';
 
-    protected static ?int $sort = 2;
+    protected static ?int $sort = 5;
 
     /**
      * @return array{mostDownloaded: Collection<int, array{title: string, type: string, downloads: int, route: string, posterUrl: string}>, popularTitles: Collection<int, array{title: string, type: string, views: int, route: string, posterUrl: string}>, requestedTitles: Collection<int, array{title: string, type: string, requests: int, route: string, posterUrl: string}>}
