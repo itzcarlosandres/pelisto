@@ -14,7 +14,7 @@ class LauncherUsageStats extends StatsOverviewWidget
 
     protected int|string|array $columnSpan = 'full';
 
-    protected static ?int $sort = 2;
+    protected static ?int $sort = 99;
 
     protected function getStats(): array
     {
