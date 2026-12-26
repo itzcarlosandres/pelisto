@@ -1050,7 +1050,11 @@ class MejortorrentImporter
                 continue;
             }
 
-            $cards = $this->parser->parseSeriesCards($html, $this->client->getBaseUrl());
+            $baseUrl = $this->client->getBaseUrl();
+            $cards = array_merge(
+                $this->parser->parseSeriesCards($html, $baseUrl, 'serie'),
+                $this->parser->parseSeriesCards($html, $baseUrl, 'documental')
+            );
             foreach ($cards as $card) {
                 $cardSlug = $this->normalizeMatchSlug((string) ($card['slug'] ?? ''));
                 if ($cardSlug !== '' && ($cardSlug === $targetSlug || str_contains($cardSlug, $targetSlug) || str_contains($targetSlug, $cardSlug))) {

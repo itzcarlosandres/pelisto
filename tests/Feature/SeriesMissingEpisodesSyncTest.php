@@ -139,4 +139,53 @@ class SeriesMissingEpisodesSyncTest extends TestCase
         $this->assertSame(6, Torrent::where('series_id', $series->id)->count());
         $this->assertSame(6, $series->fresh()->number_of_episodes);
     }
+
+    public function test_discovers_source_url_via_client_search_when_not_stored(): void
+    {
+        Cache::flush();
+
+        $series = Series::create([
+            'title' => 'Caldas: El último barco',
+            'slug' => 'caldas-el-ultimo-barco',
+            'synopsis' => 'Serie de prueba.',
+            'status' => 'published',
+            'number_of_seasons' => 1,
+            'number_of_episodes' => 1,
+        ]);
+
+        $season = Season::create([
+            'series_id' => $series->id,
+            'season_number' => 1,
+            'name' => 'Temporada 1',
+        ]);
+
+        Episode::create([
+            'series_id' => $series->id,
+            'season_id' => $season->id,
+            'episode_number' => 1,
+            'name' => 'Capítulo 1x01',
+        ]);
+
+        $client = Mockery::mock(MejortorrentClient::class);
+        $client->shouldReceive('getBaseUrl')->andReturn('https://dontorrent.tips');
+        $client->shouldReceive('search')->with('Caldas: El último barco')->once()->andReturn(
+            '<a href="/serie/12345/Caldas-El-ultimo-barco">Caldas</a>'
+        );
+
+        $importer = new MejortorrentImporter(
+            $client,
+            new MejortorrentParser,
+            Mockery::mock(TorrentStorageService::class),
+            Mockery::mock(MovieMetadataService::class),
+            Mockery::mock(SeriesMetadataService::class),
+            Mockery::mock(ImageService::class),
+            Mockery::mock(TranslationService::class),
+            new MediaNormalizer
+        );
+
+        $found = $importer->findIncompleteSeries(3, false);
+
+        $this->assertCount(1, $found);
+        $this->assertSame(['https://dontorrent.tips/serie/12345/Caldas-El-ultimo-barco'], $found[0]['urls']);
+    }
 }

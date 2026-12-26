@@ -442,6 +442,21 @@ class MejortorrentClient
     }
 
     /**
+     * Busca títulos en el portal (/buscar/{query}).
+     */
+    public function search(string $query): ?string
+    {
+        $trimmed = trim($query);
+        if ($trimmed === '') {
+            return null;
+        }
+
+        $base = $this->getBaseUrl();
+
+        return $this->fetchHtml("{$base}/buscar/".rawurlencode($trimmed));
+    }
+
+    /**
      * Solicita el desafío Proof of Work para autorizar la descarga de un torrent.
      */
     public function requestPowChallenge(int $contentId, string $tabla = 'peliculas', ?string $referer = null): ?string
