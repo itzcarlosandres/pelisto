@@ -1,15 +1,19 @@
 @php
-    $isSeries = $type === 'series';
+    $isSeries = $type === 'series' || $item instanceof \App\Models\Series;
+    $isDoc = $isSeries && $item->relationLoaded('genres') && $item->genres->contains('slug', 'documental');
+    $typeVariant = $isDoc ? 'doc' : ($isSeries ? 'series' : 'movie');
     $year = $isSeries ? $item->first_air_year : $item->release_year;
     $rating = $item->imdb_rating ?: $item->rating_tmdb;
-    $downloadsCount = $item->relationLoaded('torrents') ? (int) $item->torrents->sum('downloads_count') : 0;
-    $isHot = (bool) $item->is_featured || (int) $item->views_count >= 150 || $downloadsCount >= 15;
+    $seasonsCount = $isSeries ? max(1, (int) $item->number_of_seasons) : 0;
 
     $communityAvg = $item->ratings_avg_score ? round((float) $item->ratings_avg_score, 1) : null;
     $communityCount = (int) ($item->ratings_count ?? 0);
     $userRating = auth()->check() && $item->relationLoaded('ratings')
         ? $item->ratings->first()?->score
         : null;
+    $displayRating = $userRating
+        ? 'Tú: '.$userRating.'★'
+        : ($communityCount > 0 ? number_format((float) $communityAvg, 1) : ($rating ? number_format((float) $rating, 1) : null));
 
     $torrentMetadata = app(\App\Services\CardTorrentMetadataService::class)->for($item, $cardLanguages, $cardQualityPriorities);
     $torrentMetadataLabel = $torrentMetadata
@@ -18,54 +22,112 @@
             .($torrentMetadata['languages']->isNotEmpty() ? ' · Audio: '.$torrentMetadata['languages']->pluck('name')->join(', ') : '')
         : null;
 @endphp
-<article class="poster-entry"><a class="poster-card" href="{{ route($isSeries ? 'series.show' : 'movie.show', $item->slug) }}">
-    <div class="poster-card__image @if($item->poster_path) is-loading @endif">
-        @if($item->poster_path)<img src="{{ $item->poster_url }}" alt="" width="300" height="450" loading="lazy" decoding="async" onload="this.parentElement.classList.remove('is-loading')" onerror="this.parentElement.classList.remove('is-loading')">@else<div class="poster-card__fallback" aria-hidden="true"><x-heroicon-o-film class="size-8" /><span>{{ $item->title }}</span></div>@endif
-        <div class="poster-card__badges">
-            @if($userRating)
-                <span class="poster-card__rating poster-card__rating--user" title="Tu valoración: {{ $userRating }}/5 estrellas"><x-heroicon-s-star class="size-3" />Tú: {{ $userRating }}★</span>
+<article class="poster-entry poster-entry--{{ $typeVariant }}">
+    <a class="poster-card poster-card--{{ $typeVariant }}" href="{{ route($isSeries ? 'series.show' : 'movie.show', $item->slug) }}">
+        <div class="poster-card__image @if($item->poster_path) is-loading @endif">
+            @if($item->poster_path)
+                <img src="{{ $item->poster_url }}" alt="{{ $item->title }}" width="300" height="450" loading="lazy" decoding="async" onload="this.parentElement.classList.remove('is-loading')" onerror="this.parentElement.classList.remove('is-loading')">
+            @else
+                <div class="poster-card__fallback" aria-hidden="true">
+                    <svg class="size-9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M4 11v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8Z"/>
+                        <path d="m4 11 1.5-5.2A2 2 0 0 1 7.4 4.3l11.2-1.8a1.5 1.5 0 0 1 1.7 1.2l.4 2.5L4 11Z"/>
+                        <path d="m9 4.1 2.2 5.2M14.5 3.2l2.2 5.2"/>
+                    </svg>
+                    <span>{{ $item->title }}</span>
+                </div>
             @endif
-            @if($communityCount > 0 && (!$userRating || $communityCount > 1))
-                <span class="poster-card__rating poster-card__rating--community" title="Valoración de la comunidad: {{ number_format((float) $communityAvg, 1) }}/5 ({{ $communityCount }} {{ $communityCount === 1 ? 'voto' : 'votos' }})"><x-heroicon-s-star class="size-3" />{{ number_format((float) $communityAvg, 1) }}@if(!$userRating)<small>({{ $communityCount }})</small>@endif</span>
-            @endif
-            @if($rating && (!$userRating || $communityCount === 0))
-                <span class="poster-card__rating poster-card__rating--external" title="Calificación IMDb / TMDb: {{ $rating }}"><x-heroicon-s-star class="size-3" />{{ $rating }}</span>
-            @endif
-        </div>
-        @if($isHot)<span class="poster-card__hot" aria-label="Título popular"><x-heroicon-s-fire class="size-3" />Hot</span>@endif
-        @if($torrentMetadata || $isSeries)
-            <div class="poster-card__torrent" @if($torrentMetadata) aria-label="{{ $torrentMetadataLabel }}" @endif>
-                @if($isSeries)
-                    <span class="poster-card__seasons" title="{{ $item->number_of_seasons }} {{ $item->number_of_seasons === 1 ? 'temporada' : 'temporadas' }}"><x-heroicon-o-rectangle-stack class="size-3" />{{ $item->number_of_seasons }} {{ $item->number_of_seasons === 1 ? 'Temporada' : 'Temporadas' }}</span>
+
+            <div class="poster-card__top">
+                @if($displayRating)
+                    <span @class([
+                        'poster-card__pill',
+                        'poster-card__pill--rating',
+                        'poster-card__pill--user' => (bool) $userRating,
+                        'poster-card__pill--community' => ! $userRating && $communityCount > 0,
+                    ]) title="Valoración {{ $displayRating }}">
+                        <x-heroicon-s-star class="size-3" aria-hidden="true" />
+                        <span>{{ $displayRating }}</span>
+                    </span>
+                @else
+                    <span></span>
                 @endif
-                @if($torrentMetadata)
-                    @php
-                        $qualitySlug = Str::slug((string) $torrentMetadata['quality']);
-                        $qualityColor = ($cardQualityColors ?? [])[$torrentMetadata['quality']] ?? null;
-                        $qualityClass = $qualityColor
-                            ? 'poster-card__quality--color-'.Str::slug((string) $qualityColor)
-                            : 'poster-card__quality--'.$qualitySlug;
-                    @endphp
-                    <span class="poster-card__torrent-primary"><x-heroicon-o-speaker-wave class="size-3" /><strong class="poster-card__quality {{ $qualityClass }}">{{ $torrentMetadata['quality'] }}</strong>@if($torrentMetadata['size'])<span>{{ $torrentMetadata['size'] }}</span>@endif</span>
-                    @if($torrentMetadata['languages']->isNotEmpty())<span class="poster-card__torrent-languages">@foreach($torrentMetadata['languages'] as $language)<span title="{{ $language->name }}"><span aria-hidden="true" @class(['poster-card__flag', 'poster-card__flag--mx' => $language->code === 'lat', 'poster-card__flag--es' => $language->code === 'cas', 'poster-card__flag--us' => $language->code === 'eng'])>@unless(in_array($language->code, ['lat', 'cas', 'eng'], true)){{ $language->flag }}@endunless</span><b>{{ Str::upper($language->code) }}</b></span>@endforeach</span>@endif
+
+                @if($isDoc)
+                    <span class="poster-card__pill poster-card__pill--doc">Documental</span>
+                @elseif($isSeries)
+                    <span class="poster-card__pill poster-card__pill--seasons" title="{{ $seasonsCount }} {{ $seasonsCount === 1 ? 'temporada' : 'temporadas' }}">{{ $seasonsCount }} {{ $seasonsCount === 1 ? 'Temp.' : 'Temps.' }}</span>
                 @endif
             </div>
-        @endif
-        <div class="poster-card__play" aria-hidden="true">
-            <span class="poster-card__play-btn">
-                <x-heroicon-s-play class="size-11" />
-            </span>
+
+            <div class="poster-card__play" aria-hidden="true">
+                <span class="poster-card__play-btn">
+                    <svg class="size-11" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                        <path d="M7.5 5.653c0-1.427 1.529-2.33 2.779-1.643l11.54 6.347c1.295.712 1.295 2.573 0 3.286L10.28 19.99c-1.25.687-2.779-.217-2.779-1.643V5.653Z"/>
+                    </svg>
+                </span>
+            </div>
+
+            @if($torrentMetadata)
+                @if($torrentMetadata['languages']->isNotEmpty())
+                    <div class="poster-card__langs-bar" @if($torrentMetadataLabel) aria-label="{{ $torrentMetadataLabel }}" @endif>
+                        @foreach($torrentMetadata['languages']->take(3) as $language)
+                            @php($langCode = strtolower((string) $language->code))
+                            <span class="poster-card__lang-chip" title="{{ $language->name }}">
+                                <span aria-hidden="true" @class([
+                                    'poster-card__flag',
+                                    'poster-card__flag--mx' => $langCode === 'lat',
+                                    'poster-card__flag--es' => $langCode === 'cas',
+                                    'poster-card__flag--us' => $langCode === 'eng',
+                                ])>@unless(in_array($langCode, ['lat', 'cas', 'eng'], true)){{ $language->flag }}@endunless</span>
+                                <span>{{ Str::upper($language->code) }}</span>
+                            </span>
+                        @endforeach
+                    </div>
+                @endif
+
+                @php
+                    $qualitySlug = Str::slug((string) $torrentMetadata['quality']);
+                    $qualityColor = ($cardQualityColors ?? [])[$torrentMetadata['quality']] ?? null;
+                    $qualityClass = $qualityColor
+                        ? 'poster-card__quality--color-'.Str::slug((string) $qualityColor)
+                        : 'poster-card__quality--'.$qualitySlug;
+                @endphp
+                <div class="poster-card__specs">
+                    <div class="poster-card__quality-group">
+                        <strong class="poster-card__quality {{ $qualityClass }}">{{ $torrentMetadata['quality'] }}</strong>
+                        @if($torrentMetadata['size'])
+                            <span class="poster-card__size">{{ $torrentMetadata['size'] }}</span>
+                        @endif
+                    </div>
+                </div>
+            @endif
         </div>
-    </div>
-    <h3>{{ $item->title }}</h3>
-    <p>
-        <span>{{ $year ?: 'Sin año' }}</span>
-        @if($userRating)
-            <span class="poster-card__meta-rating poster-card__meta-rating--user" title="Tu valoración: {{ $userRating }}/5 estrellas"><x-heroicon-s-star class="size-3 inline-block" /> Tú: {{ $userRating }}/5</span>
-        @elseif($communityCount > 0)
-            <span class="poster-card__meta-rating poster-card__meta-rating--community" title="{{ $communityCount }} {{ $communityCount === 1 ? 'valoración' : 'valoraciones' }}"><x-heroicon-s-star class="size-3 inline-block" /> {{ number_format((float) $communityAvg, 1) }}/5</span>
-        @endif
-        @unless($isSeries)<span>Película</span>@endunless
-    </p>
-</a>
+
+        <div class="poster-card__body">
+            <h3>{{ $item->title }}</h3>
+            <p class="poster-card__meta">
+                <span>{{ $year ?: 'Sin año' }}</span>
+                <span class="poster-card__dot" aria-hidden="true"></span>
+                <span class="poster-card__type poster-card__type--{{ $typeVariant }}">
+                    @if($isDoc)
+                        <x-heroicon-o-book-open class="size-3.5" aria-hidden="true" />
+                        <span>Documental</span>
+                    @elseif($isSeries)
+                        <x-heroicon-o-rectangle-stack class="size-3.5" aria-hidden="true" />
+                        <span>Serie</span>
+                    @else
+                        <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <rect x="3" y="5" width="18" height="14" rx="2.5"/>
+                            <path d="m10 9.5 5 2.5-5 2.5v-5Z" fill="currentColor" stroke="none"/>
+                        </svg>
+                        <span>Película</span>
+                    @endif
+                </span>
+                @if($torrentMetadata)
+                    <span class="poster-card__mobile-quality">{{ $torrentMetadata['quality'] }}@if($torrentMetadata['size']) · {{ $torrentMetadata['size'] }}@endif</span>
+                @endif
+            </p>
+        </div>
+    </a>
 </article>
