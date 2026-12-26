@@ -72,7 +72,9 @@
                 @if($torrentMetadata['languages']->isNotEmpty())
                     <div class="poster-card__langs-bar" @if($torrentMetadataLabel) aria-label="{{ $torrentMetadataLabel }}" @endif>
                         @foreach($torrentMetadata['languages']->take(3) as $language)
-                            @php($langCode = strtolower((string) $language->code))
+                            @php
+                                $langCode = strtolower((string) $language->code);
+                            @endphp
                             <span class="poster-card__lang-chip" title="{{ $language->name }}">
                                 <span aria-hidden="true" @class([
                                     'poster-card__flag',
