@@ -139,10 +139,15 @@ class SettingsService
         $this->flush();
     }
 
-    public function flush(): void
+    public function clearMemoryCache(): void
     {
         $this->memoryCache = null;
         $this->siteCache = null;
+    }
+
+    public function flush(): void
+    {
+        $this->clearMemoryCache();
         Cache::forget(self::CACHE_KEY);
     }
 }

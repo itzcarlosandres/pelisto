@@ -44,15 +44,8 @@ Schedule::command(MejortorrentScrapeCommand::class, ['--from-settings'])
     ->runInBackground()
     ->when(fn () => (bool) app(SettingsService::class)->get('mejortorrent_cron_enabled', false));
 
-$telegramCron = '* * * * *';
-try {
-    $telegramCron = app(TelegramPublisherService::class)->cronExpression();
-} catch (Throwable) {
-    // Usar frecuencia predeterminada si aún no existe la base de datos.
-}
-
 Schedule::command(PublishTelegramCommand::class)
-    ->cron($telegramCron)
+    ->everyMinute()
     ->withoutOverlapping(5)
     ->when(fn () => app(TelegramPublisherService::class)->isAutopilotEnabled());
 

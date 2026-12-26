@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Services\SettingsService;
 use App\Services\TelegramPublisherService;
 use Illuminate\Console\Command;
 use Throwable;
@@ -20,7 +21,7 @@ class TelegramWorkCommand extends Command
 
     private bool $shouldStop = false;
 
-    public function handle(TelegramPublisherService $telegram): int
+    public function handle(TelegramPublisherService $telegram, SettingsService $settings): int
     {
         $sleepSeconds = max(15, (int) $this->option('sleep'));
 
@@ -34,6 +35,7 @@ class TelegramWorkCommand extends Command
 
         while (! $this->shouldStop) {
             try {
+                $settings->clearMemoryCache();
                 $result = $telegram->dispatchNext(false, false);
 
                 if ($result['dispatched']) {
