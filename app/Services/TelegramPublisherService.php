@@ -258,32 +258,79 @@ class TelegramPublisherService
                 ];
             }
 
-            $sent = $this->sendItem($token, $channelId, $item);
-
-            $this->settings->setMany([
-                'telegram_last_run_at' => now()->toDateTimeString(),
-                'telegram_last_status' => $sent['ok'] ? 'ok' : 'error',
-                'telegram_last_error' => $sent['ok'] ? '' : $sent['message'],
-            ]);
-
-            if (! $sent['ok']) {
-                return [
-                    'dispatched' => false,
-                    'message' => $sent['message'],
-                ];
-            }
-
-            $item->telegram_sent_at = now();
-            $item->saveQuietly();
-
-            return [
-                'dispatched' => true,
-                'message' => "Publicado en Telegram: {$item->title}",
-                'item' => $item,
-            ];
+            return $this->sendAndMark($token, $channelId, $item);
         } finally {
             $lock->release();
         }
+    }
+
+    /**
+     * Publica inmediatamente una película o serie recién publicada si el piloto automático está activo.
+     *
+     * @return array{dispatched: bool, message: string, retry?: bool, item?: Movie|Series}
+     */
+    public function dispatchItem(Movie|Series $item): array
+    {
+        $token = trim((string) $this->settings->get('telegram_bot_token', ''));
+        $channelId = trim((string) $this->settings->get('telegram_channel_id', ''));
+
+        if ($token === '' || $channelId === '') {
+            return ['dispatched' => false, 'message' => 'Falta configurar el Token del Bot o el ID del Canal de Telegram.'];
+        }
+
+        if (! $this->isAutopilotEnabled()) {
+            return ['dispatched' => false, 'message' => 'El piloto automático de Telegram está desactivado.'];
+        }
+
+        if (! $this->canDispatchToday()) {
+            return ['dispatched' => false, 'message' => 'Se alcanzó el límite máximo diario de envíos a Telegram.'];
+        }
+
+        $lock = Cache::lock('telegram:dispatch-next', 45);
+        if (! $lock->get()) {
+            return ['dispatched' => false, 'retry' => true, 'message' => 'Ya hay un envío a Telegram en curso.'];
+        }
+
+        try {
+            $fresh = $item->fresh(['genres', 'torrents']);
+            if (! $fresh || $fresh->status !== 'published' || $fresh->telegram_sent_at !== null) {
+                return ['dispatched' => false, 'message' => 'El título ya fue enviado o no está publicado.'];
+            }
+
+            return $this->sendAndMark($token, $channelId, $fresh);
+        } finally {
+            $lock->release();
+        }
+    }
+
+    /**
+     * @return array{dispatched: bool, message: string, item?: Movie|Series}
+     */
+    protected function sendAndMark(string $token, string $channelId, Movie|Series $item): array
+    {
+        $sent = $this->sendItem($token, $channelId, $item);
+
+        $this->settings->setMany([
+            'telegram_last_run_at' => now()->toDateTimeString(),
+            'telegram_last_status' => $sent['ok'] ? 'ok' : 'error',
+            'telegram_last_error' => $sent['ok'] ? '' : $sent['message'],
+        ]);
+
+        if (! $sent['ok']) {
+            return [
+                'dispatched' => false,
+                'message' => $sent['message'],
+            ];
+        }
+
+        $item->telegram_sent_at = now();
+        $item->saveQuietly();
+
+        return [
+            'dispatched' => true,
+            'message' => "Publicado en Telegram: {$item->title}",
+            'item' => $item,
+        ];
     }
 
     public function renderMessage(Movie|Series $item, ?string $template = null): string

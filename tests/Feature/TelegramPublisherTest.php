@@ -3,12 +3,14 @@
 namespace Tests\Feature;
 
 use App\Filament\Pages\TelegramSettings;
+use App\Jobs\PublishToTelegramJob;
 use App\Models\Movie;
 use App\Models\User;
 use App\Services\SettingsService;
 use App\Services\TelegramPublisherService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
 
 class TelegramPublisherTest extends TestCase
@@ -38,6 +40,8 @@ class TelegramPublisherTest extends TestCase
 
     public function test_it_dispatches_pending_movie_and_respects_daily_limit(): void
     {
+        Queue::fake();
+
         Http::fake([
             'https://api.telegram.org/bot*/sendMessage' => Http::response([
                 'ok' => true,
@@ -69,6 +73,8 @@ class TelegramPublisherTest extends TestCase
 
     public function test_it_respects_configured_dispatch_interval(): void
     {
+        Queue::fake();
+
         Http::fake([
             'https://api.telegram.org/bot*/sendMessage' => Http::response([
                 'ok' => true,
@@ -129,5 +135,22 @@ class TelegramPublisherTest extends TestCase
         $this->actingAs($admin)
             ->get(TelegramSettings::getUrl())
             ->assertOk();
+    }
+
+    public function test_publishing_movie_dispatches_instant_telegram_job_when_autopilot_enabled(): void
+    {
+        Queue::fake();
+
+        app(SettingsService::class)->set('telegram_autopilot_enabled', '1');
+
+        $movie = Movie::create([
+            'title' => 'Estreno Instantáneo',
+            'slug' => 'estreno-instantaneo',
+            'status' => 'published',
+        ]);
+
+        Queue::assertPushed(PublishToTelegramJob::class, function (PublishToTelegramJob $job) use ($movie): bool {
+            return $job->modelClass === Movie::class && $job->modelId === $movie->id;
+        });
     }
 }

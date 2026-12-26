@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Jobs\NotifyNetworkSatellitesJob;
+use App\Jobs\PublishToTelegramJob;
 use App\Models\Comment;
 use App\Models\Episode;
 use App\Models\Genre;
@@ -17,6 +18,7 @@ use App\Services\MembershipSettingsService;
 use App\Services\Network\SatelliteSyncService;
 use App\Services\SeoService;
 use App\Services\SettingsService;
+use App\Services\TelegramPublisherService;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\Request;
@@ -57,6 +59,26 @@ class AppServiceProvider extends ServiceProvider
 
         Genre::saved(fn () => Cache::forget('catalog.nav_genres'));
         Genre::deleted(fn () => Cache::forget('catalog.nav_genres'));
+
+        $dispatchInstantTelegram = static function (Movie|Series $model): void {
+            if ($model->status !== 'published' || $model->telegram_sent_at !== null) {
+                return;
+            }
+
+            if (! ($model->wasRecentlyCreated || $model->wasChanged('status'))) {
+                return;
+            }
+
+            if (! app(TelegramPublisherService::class)->isAutopilotEnabled()) {
+                return;
+            }
+
+            PublishToTelegramJob::dispatch($model::class, (int) $model->id)
+                ->delay(now()->addSeconds(20));
+        };
+
+        Movie::saved($dispatchInstantTelegram);
+        Series::saved($dispatchInstantTelegram);
         Quality::saved(function (): void {
             Cache::forget('catalog.nav_qualities');
             Cache::forget('catalog.quality_priorities');
