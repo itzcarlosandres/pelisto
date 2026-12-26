@@ -28,6 +28,8 @@ class MejortorrentImporter
 {
     protected ?string $lastError = null;
 
+    protected int $lastAddedEpisodes = 0;
+
     public function __construct(
         protected MejortorrentClient $client,
         protected MejortorrentParser $parser,
@@ -42,6 +44,11 @@ class MejortorrentImporter
     public function getLastError(): ?string
     {
         return $this->lastError;
+    }
+
+    public function getLastAddedEpisodes(): int
+    {
+        return $this->lastAddedEpisodes;
     }
 
     /**
@@ -267,6 +274,7 @@ class MejortorrentImporter
     public function importSeriesByUrl(string $url, bool $downloadImages = true): ?Series
     {
         $this->lastError = null;
+        $this->lastAddedEpisodes = 0;
 
         $html = $this->client->fetchHtml($url, false);
         if (! $html) {
@@ -293,25 +301,30 @@ class MejortorrentImporter
             ->first();
 
         $series = $existing ?: new Series;
+        $wasExisting = (bool) $existing;
+        $skipFullMetadataLookup = $existing && ! empty($existing->tmdb_id) && ! empty($existing->poster_path);
 
-        // 2. Enriquecer metadatos de la serie mediante TMDb / IMDb
-        $enriched = false;
-        try {
-            $candidates = $this->seriesMetadata->search($data['title']);
-            $candidate = $candidates->first();
+        // 2. Enriquecer metadatos de la serie mediante TMDb / IMDb (omitir si ya está completa)
+        $enriched = $skipFullMetadataLookup;
+        if (! $skipFullMetadataLookup) {
+            try {
+                $candidates = $this->seriesMetadata->search($data['title']);
+                $candidate = $candidates->first();
 
-            if ($candidate) {
-                $payload = $this->seriesMetadata->prepare($candidate['source'], $candidate['id']);
+                if ($candidate) {
+                    $payload = $this->seriesMetadata->prepare($candidate['source'], $candidate['id']);
 
-                if (! $existing && ! empty($payload['tmdb_id'])) {
-                    $series = Series::where('tmdb_id', $payload['tmdb_id'])->first() ?? $series;
+                    if (! $existing && ! empty($payload['tmdb_id'])) {
+                        $series = Series::where('tmdb_id', $payload['tmdb_id'])->first() ?? $series;
+                        $wasExisting = $series->exists;
+                    }
+
+                    $series = $this->seriesMetadata->applyTo($series, $payload);
+                    $enriched = true;
                 }
-
-                $series = $this->seriesMetadata->applyTo($series, $payload);
-                $enriched = true;
+            } catch (\Throwable $metaEx) {
+                Log::warning("MejortorrentImporter: Enriquecimiento TMDb/IMDb falló para serie {$data['title']}: {$metaEx->getMessage()}");
             }
-        } catch (\Throwable $metaEx) {
-            Log::warning("MejortorrentImporter: Enriquecimiento TMDb/IMDb falló para serie {$data['title']}: {$metaEx->getMessage()}");
         }
 
         // 3. Fallback a metadatos de MejorTorrent si no hubo enriquecimiento
@@ -355,6 +368,7 @@ class MejortorrentImporter
         // 4. Procesar y descargar el torrent de cada episodio
         $episodesScraped = $data['episodes'] ?? [];
         $seasonsFound = [];
+        $addedEpisodesCount = 0;
 
         foreach ($episodesScraped as $ep) {
             $seasonNum = $ep['season_number'];
@@ -422,6 +436,7 @@ class MejortorrentImporter
                                         'audio_languages' => $this->normalizer->normalizeAudioLanguages(['Castellano']),
                                         'is_verified' => true,
                                     ]);
+                                    $addedEpisodesCount++;
                                 } else {
                                     Torrent::updateOrCreate(
                                         [
@@ -440,6 +455,7 @@ class MejortorrentImporter
                                             'is_verified' => true,
                                         ]
                                     );
+                                    $addedEpisodesCount++;
                                 }
                             }
                         }
@@ -451,14 +467,19 @@ class MejortorrentImporter
         }
 
         // Actualizar contadores en Serie
-        $wasExisting = $series->exists;
-        $series->number_of_seasons = count($seasonsFound) ?: 1;
+        $this->lastAddedEpisodes = $addedEpisodesCount;
+        $series->number_of_seasons = max(
+            (int) $series->seasons()->count(),
+            count($seasonsFound) ?: 1
+        );
         $series->number_of_episodes = Episode::where('series_id', $series->id)->count();
         $series->save();
 
-        if ($wasExisting) {
+        if ($wasExisting && $addedEpisodesCount > 0) {
             $series->touch();
         }
+
+        $this->recordSeriesSourceUrl((int) $series->id, $url);
 
         if (preg_match('/\/(?:serie|documental)\/(\d+)/i', $url, $seriesIdMatch)) {
             $this->recordImportedSource('series', (int) $seriesIdMatch[1], (int) $series->id);
@@ -822,11 +843,15 @@ class MejortorrentImporter
 
     /**
      * Sincroniza automáticamente series nuevas (página 1) y continúa con páginas anteriores si faltan para completar el límite.
+     * En página 1 también revisa hasta 2 series ya importadas (con cooldown de 2h) por si subieron capítulos nuevos.
      *
-     * @return array{imported: int}
+     * @return array{imported: int, updated_series: int, added_episodes: int}
      */
     public function syncLatestSeries(int $limit = 4, string $quality = 'all'): array
     {
+        $updatedSeries = 0;
+        $addedEpisodes = 0;
+
         $imported = $this->syncCatalogPages(
             limit: $limit,
             cursorKey: "scraper_backlog_page:series:{$quality}",
@@ -836,9 +861,209 @@ class MejortorrentImporter
 
                 return $series !== null && $series->wasRecentlyCreated;
             },
+            maxExistingUpdatesOnPage1: 2,
+            updateExistingCard: function (array $card) use (&$updatedSeries, &$addedEpisodes): bool {
+                $seriesId = (int) ($card['existing_id'] ?? 0);
+                if ($seriesId <= 0) {
+                    return false;
+                }
+
+                $cooldownKey = "scraper_series_p1_recheck:{$seriesId}";
+                if (Cache::has($cooldownKey)) {
+                    return false;
+                }
+
+                Cache::put($cooldownKey, true, now()->addHours(2));
+                $series = $this->importSeriesByUrl($card['url'], false);
+
+                if ($series && $this->lastAddedEpisodes > 0) {
+                    $updatedSeries++;
+                    $addedEpisodes += $this->lastAddedEpisodes;
+
+                    return true;
+                }
+
+                return false;
+            },
         );
 
-        return ['imported' => $imported];
+        return [
+            'imported' => $imported,
+            'updated_series' => $updatedSeries,
+            'added_episodes' => $addedEpisodes,
+        ];
+    }
+
+    /**
+     * Detecta series publicadas que tienen capítulos sin torrent o saltos en la numeración (ej. faltan 1-3).
+     *
+     * @return array<int, array{series: Series, urls: array<int, string>, reason: string}>
+     */
+    public function findIncompleteSeries(int $limit = 5, bool $respectCooldown = true): array
+    {
+        $sourceUrlsMap = $this->seriesSourceUrlsMap();
+
+        $candidates = Series::query()
+            ->published()
+            ->with(['seasons.episodes' => fn ($q) => $q->withCount('torrents')])
+            ->latest('updated_at')
+            ->limit(80)
+            ->get();
+
+        $results = [];
+
+        foreach ($candidates as $series) {
+            if (count($results) >= $limit) {
+                break;
+            }
+
+            if ($respectCooldown && Cache::has("scraper_series_incomplete_check:{$series->id}")) {
+                continue;
+            }
+
+            $reason = $this->detectSeriesGapReason($series);
+            if ($reason === null) {
+                continue;
+            }
+
+            $urls = $sourceUrlsMap[$series->id] ?? [];
+            if (empty($urls)) {
+                $urls = $this->discoverSeriesSourceUrls($series);
+                foreach ($urls as $discoveredUrl) {
+                    $this->recordSeriesSourceUrl((int) $series->id, $discoveredUrl);
+                }
+            }
+
+            if (empty($urls)) {
+                continue;
+            }
+
+            $results[] = [
+                'series' => $series,
+                'urls' => $urls,
+                'reason' => $reason,
+            ];
+        }
+
+        return $results;
+    }
+
+    /**
+     * Re-escanea un lote pequeño de series incompletas para importar únicamente los capítulos faltantes.
+     *
+     * @return array{checked: int, updated: int, added_episodes: int}
+     */
+    public function syncIncompleteSeries(int $limit = 3, bool $respectCooldown = true): array
+    {
+        $this->client->resetCaptchaFlag();
+        $incomplete = $this->findIncompleteSeries($limit, $respectCooldown);
+
+        $checked = 0;
+        $updated = 0;
+        $addedEpisodes = 0;
+
+        foreach ($incomplete as $entry) {
+            /** @var Series $series */
+            $series = $entry['series'];
+            Cache::put("scraper_series_incomplete_check:{$series->id}", true, now()->addHours(6));
+            $checked++;
+            $addedForSeries = 0;
+
+            foreach ($entry['urls'] as $url) {
+                $this->importSeriesByUrl($url, false);
+                $addedForSeries += $this->lastAddedEpisodes;
+
+                if ($this->client->wasCaptchaRequired()) {
+                    break 2;
+                }
+            }
+
+            if ($addedForSeries > 0) {
+                $updated++;
+                $addedEpisodes += $addedForSeries;
+            }
+        }
+
+        return [
+            'checked' => $checked,
+            'updated' => $updated,
+            'added_episodes' => $addedEpisodes,
+        ];
+    }
+
+    protected function detectSeriesGapReason(Series $series): ?string
+    {
+        $episodesWithoutTorrents = 0;
+        $hasNumberingGap = false;
+
+        foreach ($series->seasons as $season) {
+            $withTorrents = $season->episodes
+                ->filter(fn (Episode $ep): bool => (int) ($ep->torrents_count ?? 0) > 0)
+                ->pluck('episode_number')
+                ->map(fn ($n): int => (int) $n)
+                ->filter(fn (int $n): bool => $n > 0)
+                ->unique()
+                ->sort()
+                ->values();
+
+            $withoutTorrents = $season->episodes
+                ->filter(fn (Episode $ep): bool => (int) ($ep->torrents_count ?? 0) === 0)
+                ->count();
+            $episodesWithoutTorrents += $withoutTorrents;
+
+            if ($withTorrents->isNotEmpty()) {
+                $minEp = $withTorrents->first();
+                $maxEp = $withTorrents->last();
+                if ($minEp > 1 || $withTorrents->count() < $maxEp) {
+                    $hasNumberingGap = true;
+                }
+            }
+        }
+
+        if ($episodesWithoutTorrents > 0) {
+            return "{$episodesWithoutTorrents} capítulo(s) sin torrent";
+        }
+
+        if ($hasNumberingGap) {
+            return 'Numeración de capítulos incompleta';
+        }
+
+        return null;
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    protected function discoverSeriesSourceUrls(Series $series): array
+    {
+        $queries = array_values(array_unique(array_filter([
+            $series->title,
+            $series->original_title,
+        ])));
+
+        $targetSlug = $this->normalizeMatchSlug((string) $series->slug);
+        $urls = [];
+
+        foreach ($queries as $query) {
+            $html = $this->client->search($query);
+            if (! $html) {
+                continue;
+            }
+
+            $cards = $this->parser->parseSeriesCards($html, $this->client->getBaseUrl());
+            foreach ($cards as $card) {
+                $cardSlug = $this->normalizeMatchSlug((string) ($card['slug'] ?? ''));
+                if ($cardSlug !== '' && ($cardSlug === $targetSlug || str_contains($cardSlug, $targetSlug) || str_contains($targetSlug, $cardSlug))) {
+                    $urls[] = $card['url'];
+                }
+            }
+
+            if (! empty($urls)) {
+                break;
+            }
+        }
+
+        return array_values(array_unique(array_slice($urls, 0, 3)));
     }
 
     /**
@@ -846,9 +1071,17 @@ class MejortorrentImporter
      *
      * @param  callable(int): array<string, mixed>  $fetchPage
      * @param  callable(array<string, mixed>): bool  $importCard
+     * @param  null|callable(array<string, mixed>): bool  $updateExistingCard
      */
-    protected function syncCatalogPages(int $limit, string $cursorKey, callable $fetchPage, callable $importCard, int $maxPagesToScan = 8): int
-    {
+    protected function syncCatalogPages(
+        int $limit,
+        string $cursorKey,
+        callable $fetchPage,
+        callable $importCard,
+        int $maxPagesToScan = 8,
+        int $maxExistingUpdatesOnPage1 = 0,
+        ?callable $updateExistingCard = null,
+    ): int {
         if ($limit <= 0) {
             return 0;
         }
@@ -860,7 +1093,22 @@ class MejortorrentImporter
         // 1. Siempre revisar página 1 primero para capturar novedades recientes
         $firstCatalog = $fetchPage(1);
         $scanned++;
-        $imported += $this->importUnimportedCards($firstCatalog['items'] ?? [], $limit - $imported, $importCard);
+        $firstItems = $firstCatalog['items'] ?? [];
+        $imported += $this->importUnimportedCards($firstItems, $limit - $imported, $importCard);
+
+        if ($updateExistingCard !== null && $maxExistingUpdatesOnPage1 > 0 && ! $this->client->wasCaptchaRequired()) {
+            $checkedExisting = 0;
+            foreach ($firstItems as $card) {
+                if ($checkedExisting >= $maxExistingUpdatesOnPage1 || $this->client->wasCaptchaRequired()) {
+                    break;
+                }
+                if (empty($card['is_imported'])) {
+                    continue;
+                }
+                $checkedExisting++;
+                $updateExistingCard($card);
+            }
+        }
 
         if ($this->client->wasCaptchaRequired() || $imported >= $limit || empty($firstCatalog['pagination']['has_next'])) {
             return $imported;
@@ -1042,6 +1290,57 @@ class MejortorrentImporter
         }
 
         return $found;
+    }
+
+    protected function recordSeriesSourceUrl(int $seriesId, string $url): void
+    {
+        $url = trim($url);
+        if ($seriesId <= 0 || $url === '') {
+            return;
+        }
+
+        $map = $this->seriesSourceUrlsMap();
+        $existing = $map[$seriesId] ?? [];
+
+        if (! in_array($url, $existing, true)) {
+            array_unshift($existing, $url);
+            $map[$seriesId] = array_slice($existing, 0, 5);
+
+            Setting::updateOrCreate(
+                ['key' => 'scraper_series_source_urls'],
+                ['value' => json_encode($map, JSON_UNESCAPED_SLASHES)]
+            );
+        }
+    }
+
+    /**
+     * @return array<int, array<int, string>>
+     */
+    protected function seriesSourceUrlsMap(): array
+    {
+        $raw = Setting::query()->where('key', 'scraper_series_source_urls')->value('value');
+        if (! is_string($raw) || $raw === '') {
+            return [];
+        }
+
+        $decoded = json_decode($raw, true);
+        if (! is_array($decoded)) {
+            return [];
+        }
+
+        $result = [];
+        foreach ($decoded as $seriesId => $urls) {
+            $sid = (int) $seriesId;
+            if ($sid <= 0 || ! is_array($urls)) {
+                continue;
+            }
+            $clean = array_values(array_unique(array_filter(array_map('strval', $urls))));
+            if (! empty($clean)) {
+                $result[$sid] = $clean;
+            }
+        }
+
+        return $result;
     }
 
     protected function recordImportedSource(string $type, ?int $sourceId, int $localId): void

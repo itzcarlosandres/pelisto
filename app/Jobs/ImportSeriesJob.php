@@ -48,12 +48,18 @@ class ImportSeriesJob implements ShouldQueue
             return;
         }
 
-        $tracker->completed($this->trackingId, "Serie «{$series->title}» importada con sus temporadas y capítulos.", [
+        $addedEpisodes = $importer->getLastAddedEpisodes();
+        $completionMessage = $addedEpisodes > 0
+            ? "Serie «{$series->title}» actualizada (+{$addedEpisodes} capítulo(s) nuevo(s))."
+            : "Serie «{$series->title}» revisada (sin capítulos nuevos pendientes).";
+
+        $tracker->completed($this->trackingId, $completionMessage, [
             'id' => $series->id,
             'title' => $series->title,
             'slug' => $series->slug,
             'url' => url('/serie/'.$series->slug),
             'episodes_count' => $series->number_of_episodes,
+            'added_episodes' => $addedEpisodes,
         ]);
     }
 

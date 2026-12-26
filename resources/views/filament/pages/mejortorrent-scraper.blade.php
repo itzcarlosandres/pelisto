@@ -336,6 +336,14 @@
                             <span x-text="`Importar pág. ${currentPage} (${getPendingPageItems().length})`"></span>
                         </button>
 
+                        <button x-show="activeSource === 'mejortorrent' && (contentType === 'series' || contentType === 'documentales')"
+                                type="button" @click="scanIncompleteSeries()" :disabled="isScanningIncomplete || isLoadingCatalog"
+                                class="px-3 py-1.5 rounded-lg bg-amber-50 dark:bg-amber-500/10 hover:bg-amber-100 dark:hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-200/70 dark:border-amber-500/25 text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
+                                title="Detecta series con capítulos faltantes (sin torrent o huecos 1..N) y los encola en segundo plano">
+                            <svg :class="isScanningIncomplete ? 'animate-spin' : ''" class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v3m0 0v3m0-3h3m-3 0H7"/></svg>
+                            <span x-text="isScanningIncomplete ? 'Escaneando...' : 'Escanear Faltantes'"></span>
+                        </button>
+
                         <button x-show="activeSource === 'mejortorrent'" type="button" @click="syncLatestBatch()" :disabled="isSyncingBatch || isLoadingCatalog"
                                 class="px-3 py-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-500/10 hover:bg-indigo-100 dark:hover:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 border border-indigo-200/60 dark:border-indigo-500/20 text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50">
                             <svg :class="isSyncingBatch ? 'animate-spin' : ''" class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
@@ -443,13 +451,23 @@
 
                         <!-- Action Button con Cola -->
                         <div class="mt-2 pt-1.5 border-t border-gray-100 dark:border-gray-800">
-                            <!-- Ya importado: Ir a edición -->
+                            <!-- Ya importado: Ir a edición (+ Actualizar capítulos en series/documentales) -->
                             <template x-if="item.is_imported">
-                                <a :href="contentType === 'series' ? ('/admin/series/' + item.existing_id + '/edit') : ('/admin/movies/' + item.existing_id + '/edit')"
-                                   target="_blank"
-                                   class="w-full py-1 rounded-lg bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300 text-[10px] font-semibold text-center block transition-colors">
-                                    Ver en Admin &rarr;
-                                </a>
+                                <div class="flex items-center gap-1">
+                                    <a :href="contentType === 'series' || contentType === 'documentales' ? ('/admin/series/' + item.existing_id + '/edit') : ('/admin/movies/' + item.existing_id + '/edit')"
+                                       target="_blank"
+                                       class="flex-1 py-1 px-1.5 rounded-lg bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300 text-[10px] font-semibold text-center truncate transition-colors">
+                                        Ver Admin
+                                    </a>
+                                    <template x-if="activeSource === 'mejortorrent' && (contentType === 'series' || contentType === 'documentales')">
+                                        <button type="button" @click="updateSeriesChapters(item)"
+                                                :disabled="isItemInQueue(item.url)"
+                                                class="py-1 px-1.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 text-sky-600 dark:text-sky-300 border border-sky-500/25 text-[10px] font-bold transition-colors cursor-pointer disabled:opacity-45"
+                                                title="Buscar e importar capítulos faltantes">
+                                            <span x-text="isItemInQueue(item.url) ? '...' : '+Cap'"></span>
+                                        </button>
+                                    </template>
+                                </div>
                             </template>
 
                             <!-- En Proceso de Descarga/Importación -->
@@ -796,6 +814,7 @@
 
                 // Sincronizaciones por lotes
                 isSyncingBatch: false,
+                isScanningIncomplete: false,
 
                 init() {
                     this.restoreQueue();
@@ -926,6 +945,81 @@
                     this.processQueue();
                 },
 
+                updateSeriesChapters(item) {
+                    if (!item?.url || this.isItemInQueue(item.url)) return;
+
+                    this.importQueue.push({
+                        id: Date.now() + Math.random(),
+                        url: item.url,
+                        title: `${item.title} (+capítulos)`,
+                        imageUrl: item.image_url,
+                        quality: item.quality,
+                        type: 'series',
+                        force: true,
+                        status: 'pending',
+                        trackingId: null,
+                        addedAt: Date.now(),
+                        error: null,
+                        resultUrl: null
+                    });
+
+                    this.saveQueue();
+                    this.processQueue();
+                },
+
+                async scanIncompleteSeries() {
+                    if (this.isScanningIncomplete) return;
+                    this.isScanningIncomplete = true;
+
+                    try {
+                        const res = await fetch(`${this.apiBase}/mejortorrent/scan-incomplete-series`, {
+                            method: 'POST',
+                            headers: {
+                                'Accept': 'application/json',
+                                'Content-Type': 'application/json',
+                                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '{{ csrf_token() }}'
+                            },
+                            body: JSON.stringify({ limit: 5 })
+                        });
+                        const data = await res.json();
+
+                        if (data.success && Array.isArray(data.items) && data.items.length > 0) {
+                            for (const srv of data.items) {
+                                if (this.importQueue.some(q => q.trackingId === srv.tracking_id)) continue;
+                                this.importQueue.push({
+                                    id: Date.now() + Math.random(),
+                                    url: srv.url,
+                                    title: `${srv.title} (${srv.reason})`,
+                                    imageUrl: null,
+                                    quality: null,
+                                    type: 'series',
+                                    force: true,
+                                    status: 'processing',
+                                    trackingId: srv.tracking_id,
+                                    addedAt: Date.now(),
+                                    error: null,
+                                    resultUrl: null
+                                });
+                            }
+                            this.saveQueue();
+                            this.syncQueueUiState();
+                            this.pollActiveImports();
+                        }
+
+                        this.singleFeedback = {
+                            message: data.message || 'Escaneo completado.',
+                            success: Boolean(data.success)
+                        };
+                    } catch (e) {
+                        this.singleFeedback = {
+                            message: 'Error al escanear series incompletas: ' + e.message,
+                            success: false
+                        };
+                    } finally {
+                        this.isScanningIncomplete = false;
+                    }
+                },
+
                 enqueueUrl() {
                     const url = this.singleUrl.trim();
                     if (!url) return;
@@ -957,6 +1051,81 @@
                     this.singleUrl = '';
                     this.saveQueue();
                     this.processQueue();
+                },
+
+                updateSeriesChapters(item) {
+                    if (!item?.url || this.isItemInQueue(item.url)) return;
+
+                    this.importQueue.push({
+                        id: Date.now() + Math.random(),
+                        url: item.url,
+                        title: `${item.title} (+capítulos)`,
+                        imageUrl: item.image_url,
+                        quality: item.quality,
+                        type: 'series',
+                        force: true,
+                        status: 'pending',
+                        trackingId: null,
+                        addedAt: Date.now(),
+                        error: null,
+                        resultUrl: null
+                    });
+
+                    this.saveQueue();
+                    this.processQueue();
+                },
+
+                async scanIncompleteSeries() {
+                    if (this.isScanningIncomplete) return;
+                    this.isScanningIncomplete = true;
+
+                    try {
+                        const res = await fetch(`${this.apiBase}/mejortorrent/scan-incomplete-series`, {
+                            method: 'POST',
+                            headers: {
+                                'Accept': 'application/json',
+                                'Content-Type': 'application/json',
+                                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '{{ csrf_token() }}'
+                            },
+                            body: JSON.stringify({ limit: 5 })
+                        });
+                        const data = await res.json();
+
+                        if (data.success && Array.isArray(data.items) && data.items.length > 0) {
+                            for (const srv of data.items) {
+                                if (this.importQueue.some(q => q.trackingId === srv.tracking_id)) continue;
+                                this.importQueue.push({
+                                    id: Date.now() + Math.random(),
+                                    url: srv.url,
+                                    title: `${srv.title} (${srv.reason})`,
+                                    imageUrl: null,
+                                    quality: null,
+                                    type: 'series',
+                                    force: true,
+                                    status: 'processing',
+                                    trackingId: srv.tracking_id,
+                                    addedAt: Date.now(),
+                                    error: null,
+                                    resultUrl: null
+                                });
+                            }
+                            this.saveQueue();
+                            this.syncQueueUiState();
+                            this.pollActiveImports();
+                        }
+
+                        this.singleFeedback = {
+                            message: data.message || 'Escaneo completado.',
+                            success: Boolean(data.success)
+                        };
+                    } catch (e) {
+                        this.singleFeedback = {
+                            message: 'Error al escanear series incompletas: ' + e.message,
+                            success: false
+                        };
+                    } finally {
+                        this.isScanningIncomplete = false;
+                    }
                 },
 
                 isItemInQueue(url) {
@@ -1106,7 +1275,7 @@
                                         'Content-Type': 'application/json',
                                         'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '{{ csrf_token() }}'
                                     },
-                                    body: JSON.stringify({ url: nextItem.url, quality: this.activeQuality || 'all' })
+                                    body: JSON.stringify({ url: nextItem.url, quality: this.activeQuality || 'all', force: Boolean(nextItem.force) })
                                 });
                                 if (res.status === 429) {
                                     nextItem.status = 'pending';

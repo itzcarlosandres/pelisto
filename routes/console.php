@@ -6,6 +6,7 @@ use App\Console\Commands\NetworkSyncCommand;
 use App\Console\Commands\PruneTitleVisits;
 use App\Console\Commands\PublishTelegramCommand;
 use App\Console\Commands\ScrapeTorrentStats;
+use App\Console\Commands\SyncIncompleteSeriesCommand;
 use App\Services\Network\SatelliteSyncService;
 use App\Services\SettingsService;
 use App\Services\TelegramPublisherService;
@@ -41,6 +42,12 @@ try {
 Schedule::command(MejortorrentScrapeCommand::class, ['--from-settings'])
     ->cron($scraperCron)
     ->withoutOverlapping(30)
+    ->runInBackground()
+    ->when(fn () => (bool) app(SettingsService::class)->get('mejortorrent_cron_enabled', false));
+
+Schedule::command(SyncIncompleteSeriesCommand::class, ['--limit=3'])
+    ->everyFourHours()
+    ->withoutOverlapping(20)
     ->runInBackground()
     ->when(fn () => (bool) app(SettingsService::class)->get('mejortorrent_cron_enabled', false));
 

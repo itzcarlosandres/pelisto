@@ -15,6 +15,7 @@ use App\Services\Scraper\MejortorrentImporter;
 use App\Services\SettingsService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
@@ -155,7 +156,8 @@ class MejortorrentApiController extends Controller
             return response()->json(['success' => false, 'message' => 'La URL proporcionada no es válida.'], 422);
         }
 
-        if (! $request->boolean('force') && ($existing = $this->findExistingByUrl($url, 'series'))) {
+        $force = $request->boolean('force');
+        if (! $force && ($existing = $this->findExistingByUrl($url, 'series'))) {
             return response()->json([
                 'success' => false,
                 'already_imported' => true,
@@ -168,7 +170,7 @@ class MejortorrentApiController extends Controller
         $tracker->queue($trackingId, 'series', $url);
 
         try {
-            ImportSeriesJob::dispatch($url, $trackingId);
+            ImportSeriesJob::dispatch($url, $trackingId, ! $force);
         } catch (\Throwable $e) {
             $tracker->failed($trackingId, 'No se pudo encolar la importación: '.$e->getMessage());
             Log::error("MejortorrentApiController importSeries dispatch error: {$e->getMessage()}");
@@ -266,6 +268,54 @@ class MejortorrentApiController extends Controller
             'queued' => true,
             'tracking_id' => $trackingId,
             'message' => 'Sincronización de series en cola.',
+        ]);
+    }
+
+    /**
+     * Escanea series incompletas (capítulos sin torrent o huecos 1..N) y encola su actualización en lote pequeño.
+     */
+    public function scanIncompleteSeries(Request $request, ImportTracker $tracker): JsonResponse
+    {
+        $limit = max(1, min(10, (int) $request->input('limit', 5)));
+        $respectCooldown = ! $request->boolean('force');
+
+        $incomplete = $this->importer->findIncompleteSeries($limit, $respectCooldown);
+
+        if (empty($incomplete)) {
+            return response()->json([
+                'success' => true,
+                'queued_count' => 0,
+                'items' => [],
+                'message' => 'No se detectaron series con capítulos faltantes pendientes de revisión.',
+            ]);
+        }
+
+        $queuedItems = [];
+        foreach ($incomplete as $entry) {
+            /** @var Series $series */
+            $series = $entry['series'];
+            Cache::put("scraper_series_incomplete_check:{$series->id}", true, now()->addHours(6));
+
+            foreach ($entry['urls'] as $url) {
+                $trackingId = (string) Str::uuid();
+                $tracker->queue($trackingId, 'series', $url, "{$series->title} (capítulos faltantes)");
+                ImportSeriesJob::dispatch($url, $trackingId, false);
+
+                $queuedItems[] = [
+                    'tracking_id' => $trackingId,
+                    'series_id' => $series->id,
+                    'title' => $series->title,
+                    'url' => $url,
+                    'reason' => $entry['reason'],
+                ];
+            }
+        }
+
+        return response()->json([
+            'success' => true,
+            'queued_count' => count($queuedItems),
+            'items' => $queuedItems,
+            'message' => count($queuedItems).' serie(s) incompleta(s) encolada(s) para buscar capítulos faltantes.',
         ]);
     }
 
