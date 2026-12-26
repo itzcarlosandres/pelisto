@@ -17,38 +17,44 @@
         </nav>
     </header>
 
-    <div class="flex flex-wrap items-center gap-2 mb-4" role="tablist" aria-label="Métricas del catálogo">
+    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:16px;" role="tablist" aria-label="Métricas del catálogo">
         <button type="button"
                 role="tab"
                 :aria-selected="(tab === 'downloads').toString()"
                 @click="tab = 'downloads'"
-                :class="tab === 'downloads' ? 'bg-primary-600 text-white shadow-sm' : 'bg-gray-100 dark:bg-white/5 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-white/10'"
-                class="inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer">
-            <x-filament::icon icon="heroicon-m-arrow-down-circle" class="w-4 h-4" />
+                :style="tab === 'downloads'
+                    ? 'background:#6366f1;color:#ffffff;border:1px solid rgba(129,140,248,0.6);box-shadow:0 6px 18px rgba(99,102,241,0.35);'
+                    : 'background:rgba(255,255,255,0.05);color:#cbd5e1;border:1px solid rgba(255,255,255,0.1);'"
+                style="display:inline-flex;align-items:center;gap:8px;border-radius:10px;padding:8px 14px;font-size:12px;font-weight:600;cursor:pointer;transition:all 150ms ease;">
+            <x-filament::icon icon="heroicon-m-arrow-down-circle" style="width:16px;height:16px;" />
             <span>Más descargados</span>
-            <span class="rounded-full bg-black/20 px-2 py-0.5 text-[11px] tabular-nums">{{ $mostDownloaded->count() }}</span>
+            <span style="border-radius:999px;background:rgba(0,0,0,0.28);padding:2px 8px;font-size:11px;font-variant-numeric:tabular-nums;">{{ $mostDownloaded->count() }}</span>
         </button>
 
         <button type="button"
                 role="tab"
                 :aria-selected="(tab === 'popular').toString()"
                 @click="tab = 'popular'"
-                :class="tab === 'popular' ? 'bg-primary-600 text-white shadow-sm' : 'bg-gray-100 dark:bg-white/5 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-white/10'"
-                class="inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer">
-            <x-filament::icon icon="heroicon-m-fire" class="w-4 h-4" />
+                :style="tab === 'popular'
+                    ? 'background:#6366f1;color:#ffffff;border:1px solid rgba(129,140,248,0.6);box-shadow:0 6px 18px rgba(99,102,241,0.35);'
+                    : 'background:rgba(255,255,255,0.05);color:#cbd5e1;border:1px solid rgba(255,255,255,0.1);'"
+                style="display:inline-flex;align-items:center;gap:8px;border-radius:10px;padding:8px 14px;font-size:12px;font-weight:600;cursor:pointer;transition:all 150ms ease;">
+            <x-filament::icon icon="heroicon-m-fire" style="width:16px;height:16px;" />
             <span>Populares ahora</span>
-            <span class="rounded-full bg-black/20 px-2 py-0.5 text-[11px] tabular-nums">{{ $popularTitles->count() }}</span>
+            <span style="border-radius:999px;background:rgba(0,0,0,0.28);padding:2px 8px;font-size:11px;font-variant-numeric:tabular-nums;">{{ $popularTitles->count() }}</span>
         </button>
 
         <button type="button"
                 role="tab"
                 :aria-selected="(tab === 'requests').toString()"
                 @click="tab = 'requests'"
-                :class="tab === 'requests' ? 'bg-primary-600 text-white shadow-sm' : 'bg-gray-100 dark:bg-white/5 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-white/10'"
-                class="inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer">
-            <x-filament::icon icon="heroicon-m-sparkles" class="w-4 h-4" />
+                :style="tab === 'requests'
+                    ? 'background:#6366f1;color:#ffffff;border:1px solid rgba(129,140,248,0.6);box-shadow:0 6px 18px rgba(99,102,241,0.35);'
+                    : 'background:rgba(255,255,255,0.05);color:#cbd5e1;border:1px solid rgba(255,255,255,0.1);'"
+                style="display:inline-flex;align-items:center;gap:8px;border-radius:10px;padding:8px 14px;font-size:12px;font-weight:600;cursor:pointer;transition:all 150ms ease;">
+            <x-filament::icon icon="heroicon-m-sparkles" style="width:16px;height:16px;" />
             <span>Más solicitados</span>
-            <span class="rounded-full bg-black/20 px-2 py-0.5 text-[11px] tabular-nums">{{ $requestedTitles->count() }}</span>
+            <span style="border-radius:999px;background:rgba(0,0,0,0.28);padding:2px 8px;font-size:11px;font-variant-numeric:tabular-nums;">{{ $requestedTitles->count() }}</span>
         </button>
     </div>
 
