@@ -5,6 +5,8 @@ namespace App\Providers\Filament;
 use App\Filament\Pages\Dashboard;
 use App\Filament\Widgets\CatalogOverview;
 use App\Filament\Widgets\DashboardHighlights;
+use App\Filament\Widgets\SiteTrafficBreakdownWidget;
+use App\Filament\Widgets\SiteVisitsChartWidget;
 use App\Models\Movie;
 use App\Services\SettingsService;
 use Filament\Http\Middleware\Authenticate;
@@ -88,6 +90,8 @@ class AdminPanelProvider extends PanelProvider
             ->discoverWidgets(in: app_path('Filament/Widgets'), for: 'App\Filament\Widgets')
             ->widgets([
                 CatalogOverview::class,
+                SiteVisitsChartWidget::class,
+                SiteTrafficBreakdownWidget::class,
                 DashboardHighlights::class,
             ])
             ->middleware([
