@@ -164,8 +164,9 @@ class TelegramPublisherService
 
         try {
             $elapsed = Carbon::parse($lastRun)->diffInSeconds(now(), false);
+            $tolerance = $interval >= 5 ? 90 : 10;
 
-            return $elapsed >= (($interval * 60) - 10);
+            return $elapsed >= (($interval * 60) - $tolerance);
         } catch (\Throwable) {
             return true;
         }
