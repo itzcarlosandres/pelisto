@@ -51,18 +51,8 @@ Schedule::command(SyncIncompleteSeriesCommand::class, ['--limit=3'])
     ->runInBackground()
     ->when(fn () => (bool) app(SettingsService::class)->get('mejortorrent_cron_enabled', false));
 
-$telegramCron = '*/5 * * * *';
-try {
-    $telegramCron = app(TelegramPublisherService::class)->cronExpression();
-    if ($telegramCron === '* * * * *') {
-        $telegramCron = '*/5 * * * *';
-    }
-} catch (Throwable) {
-    // Usar frecuencia predeterminada si aún no existe la base de datos.
-}
-
 Schedule::command(PublishTelegramCommand::class)
-    ->cron($telegramCron)
+    ->everyFiveMinutes()
     ->withoutOverlapping(5)
     ->when(fn () => app(TelegramPublisherService::class)->isAutopilotEnabled());
 
