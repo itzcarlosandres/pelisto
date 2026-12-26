@@ -1427,22 +1427,35 @@
                         const data = await res.json();
 
                         if (data.success && data.queued && data.tracking_id) {
-                            const finalStatus = await this.waitForImport(data.tracking_id);
-
-                            if (finalStatus.status === 'completed') {
-                                alert(finalStatus.message || 'Sincronización completada.');
-                                this.loadCatalog(this.currentPage);
-                            } else {
-                                alert('Aviso: ' + (finalStatus.message || 'Error en sincronización'));
-                            }
+                            const isSeriesBatch = this.contentType === 'series' || this.contentType === 'documentales';
+                            this.importQueue.push({
+                                id: Date.now() + Math.random(),
+                                url: endpoint + '#' + data.tracking_id,
+                                title: isSeriesBatch ? 'Auto-Sync Series (Lote)' : 'Auto-Sync Películas (Lote)',
+                                imageUrl: null,
+                                quality: this.activeQuality,
+                                type: isSeriesBatch ? 'series' : 'movie',
+                                status: 'processing',
+                                trackingId: data.tracking_id,
+                                addedAt: Date.now(),
+                                error: null,
+                                resultUrl: null
+                            });
+                            this.saveQueue();
+                            this.syncQueueUiState();
+                            this.pollActiveImports();
+                            this.singleFeedback = {
+                                message: data.message || 'Sincronización por lote añadida a la cola.',
+                                success: true
+                            };
                         } else if (data.success) {
-                            alert(data.message);
+                            this.singleFeedback = { message: data.message || 'Sincronización completada.', success: true };
                             this.loadCatalog(this.currentPage);
                         } else {
-                            alert('Aviso: ' + (data.message || 'Error en sincronización'));
+                            this.singleFeedback = { message: data.message || 'Error en sincronización.', success: false };
                         }
                     } catch (e) {
-                        alert('Error al sincronizar: ' + e.message);
+                        this.singleFeedback = { message: 'Error al sincronizar: ' + e.message, success: false };
                     } finally {
                         this.isSyncingBatch = false;
                     }
