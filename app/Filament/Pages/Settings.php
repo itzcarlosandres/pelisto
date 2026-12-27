@@ -143,6 +143,9 @@ class Settings extends Page
                         $this->image('favicon', 'Favicon', true),
                         $this->image('logo_light', 'Logo para fondo claro')->visible(fn (Get $get): bool => $get('brand_mode') === 'image')->dehydratedWhenHidden(),
                         $this->image('logo_dark', 'Logo para fondo oscuro')->visible(fn (Get $get): bool => $get('brand_mode') === 'image')->dehydratedWhenHidden(),
+                        $this->number('logo_height', 'Alto del logo (px)', 24, 96, 36)->live()->helperText('Ajusta la altura del logo en la barra superior (24 a 96 px).')->visible(fn (Get $get): bool => $get('brand_mode') === 'image')->dehydratedWhenHidden(),
+                        $this->number('logo_max_width', 'Ancho máximo del logo (px)', 120, 420, 260)->live()->helperText('Ancho máximo permitido en escritorio (120 a 420 px).')->visible(fn (Get $get): bool => $get('brand_mode') === 'image')->dehydratedWhenHidden(),
+                        $this->number('logo_radius', 'Bordes redondeados del logo (px)', 0, 24, 0)->live()->helperText('Útil si usas un icono cuadrado como logo (0 a 24 px).')->visible(fn (Get $get): bool => $get('brand_mode') === 'image')->dehydratedWhenHidden(),
                         Placeholder::make('brand_preview')->label('Vista previa')->content(fn (Get $get): HtmlString => $this->brandPreview($get))->columnSpanFull(),
                     ]),
                 ]),
@@ -432,7 +435,11 @@ class Settings extends Page
         ];
         $render = function (?string $url) use ($get, $site): string {
             if ($get('brand_mode') === 'image' && $url) {
-                return '<img src="'.e($url).'" alt="'.e($get('logo_alt')).'">';
+                $height = max(24, min(96, (int) ($get('logo_height') ?: 36)));
+                $maxWidth = max(120, min(420, (int) ($get('logo_max_width') ?: 260)));
+                $radius = max(0, min(24, (int) ($get('logo_radius') ?: 0)));
+
+                return '<img src="'.e($url).'" alt="'.e($get('logo_alt')).'" style="height: '.$height.'px; max-width: '.$maxWidth.'px; width: auto; object-fit: contain; border-radius: '.$radius.'px;">';
             }
 
             return view('components.brand-mark', ['site' => $site])->render();

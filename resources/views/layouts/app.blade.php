@@ -38,6 +38,9 @@
             @if(!empty($site['theme_meta_bg'])) --cinema-meta-bg: {{ $site['theme_meta_bg'] }}; @endif
             @if(!empty($site['theme_meta_text'])) --cinema-meta-text: {{ $site['theme_meta_text'] }}; @endif
             @if(!empty($site['theme_telegram_color'])) --cinema-telegram-color: {{ $site['theme_telegram_color'] }}; @endif
+            --cinema-logo-height: {{ max(24, min(96, (int) ($site['logo_height'] ?? 36))) }}px;
+            --cinema-logo-max-width: {{ max(120, min(420, (int) ($site['logo_max_width'] ?? 260))) }}px;
+            --cinema-logo-radius: {{ max(0, min(24, (int) ($site['logo_radius'] ?? 0))) }}px;
         }
     </style>
     @stack('head')

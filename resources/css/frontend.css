@@ -305,7 +305,7 @@ input[type="search"]::-webkit-search-cancel-button { display: none; }
 .site-brand .brand-mark { display: inline-flex; align-items: center; gap: .34em; min-width: 0; }
 .site-brand .brand-mark__icon { width: 1.02em; height: 1.02em; flex: none; color: var(--cinema-accent); stroke-width: 2; }
 .site-brand .brand-mark__text { min-width: 0; color: #c8c2ff; padding-right: 2px; }
-.brand-mark__image { display: block; height: 36px; width: auto; max-width: 260px; object-fit: contain; }
+.brand-mark__image { display: block; height: var(--cinema-logo-height, 36px); width: auto; max-width: var(--cinema-logo-max-width, 260px); border-radius: var(--cinema-logo-radius, 0px); object-fit: contain; }
 .site-nav { display: flex; align-items: stretch; gap: 2px; align-self: stretch; justify-self: center; }
 .site-nav__link { display: inline-flex; align-items: center; justify-content: center; gap: 8px; position: relative; padding: 0 12px; min-height: 44px; color: var(--cinema-muted); font-size: 13px; font-weight: 550; white-space: nowrap; transition: color .18s ease; }
 .site-nav__link:hover, .site-nav__link.is-open { color: var(--cinema-text); }
