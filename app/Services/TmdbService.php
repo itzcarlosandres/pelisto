@@ -120,6 +120,60 @@ class TmdbService
         });
     }
 
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    public function getUpcomingMovies(int $page = 1): array
+    {
+        if (! $this->hasApiKey()) {
+            return [];
+        }
+
+        $cacheKey = 'tmdb.upcoming.movies.'.md5($this->apiKey.'|'.now()->toDateString().'|'.$page);
+
+        return Cache::remember($cacheKey, now()->addHours(12), function () use ($page) {
+            $response = $this->tmdbGet('/movie/upcoming', [
+                'language' => $this->language,
+                'page' => $page,
+            ]);
+
+            if (! $response->successful()) {
+                return [];
+            }
+
+            return $response->json('results', []);
+        });
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    public function getUpcomingSeries(int $page = 1): array
+    {
+        if (! $this->hasApiKey()) {
+            return [];
+        }
+
+        $today = now()->toDateString();
+        $cacheKey = 'tmdb.upcoming.series.'.md5($this->apiKey.'|'.$today.'|'.$page);
+
+        return Cache::remember($cacheKey, now()->addHours(12), function () use ($today, $page) {
+            $response = $this->tmdbGet('/discover/tv', [
+                'language' => $this->language,
+                'first_air_date.gte' => $today,
+                'sort_by' => 'popularity.desc',
+                'include_adult' => 'false',
+                'page' => $page,
+            ]);
+
+            if (! $response->successful()) {
+                return [];
+            }
+
+            return $response->json('results', []);
+        });
+    }
+
     public function getTvDetails(int $tmdbId): array
     {
         if (! $this->hasApiKey()) {

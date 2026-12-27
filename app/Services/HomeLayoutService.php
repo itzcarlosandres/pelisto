@@ -11,7 +11,10 @@ class HomeLayoutService
 {
     public const SORTS = ['date' => 'Más recientes', 'modified' => 'Actualizados', 'imdb' => 'Calificación IMDb', 'tmdb' => 'Calificación TMDB', 'views_historic' => 'Más vistos', 'title' => 'Título A–Z'];
 
-    public function __construct(private SettingsService $settings) {}
+    public function __construct(
+        private SettingsService $settings,
+        private UpcomingReleasesService $upcomingReleases,
+    ) {}
 
     public function sorted(Builder $query, string $sort): Builder
     {
@@ -46,6 +49,12 @@ class HomeLayoutService
         return collect($this->settings->site()['home_sections'])->filter(fn (array $section): bool => (bool) $section['enabled'])->map(function (array $section): array {
             if ($section['type'] === 'discovery') {
                 return [...$section, 'media_type' => null, 'content' => collect()];
+            }
+
+            if ($section['type'] === 'upcoming_releases') {
+                $count = max(1, min(48, (int) ($section['count'] ?? 14)));
+
+                return [...$section, 'media_type' => 'upcoming', 'content' => $this->upcomingReleases->list($count)];
             }
 
             $isSeries = in_array($section['type'], ['latest_series', 'latest_documentales', 'manual_series'], true);

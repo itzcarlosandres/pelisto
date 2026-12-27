@@ -73,6 +73,7 @@ return [
     'home_sections' => [
         $section('latest_movies', 'Lo último en películas', 14),
         $section('latest_series', 'Una historia, muchos capítulos'),
+        $section('upcoming_releases', 'Próximos estrenos', 14),
         $section('quality_movies', 'Películas en 4K Ultra HD', 7, '2160p 4K'),
         $section('quality_movies', 'Películas en Full HD 1080p', 7, '1080p'),
         $section('quality_movies', 'Descargas WEB-DL', 7, 'WEB-DL'),

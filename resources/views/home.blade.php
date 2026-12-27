@@ -80,6 +80,14 @@
         @if($discoveryTitles->isNotEmpty())
             @include('partials.home-discovery', ['titles' => $discoveryTitles, 'title' => $section['title']])
         @endif
+    @elseif($section['type'] === 'upcoming_releases')
+        <section class="catalog-section">
+            <div class="section-heading">
+                <h2>{{ $section['title'] }}</h2>
+                <a href="{{ auth()->check() ? route('account.requests.create') : route('login', ['return' => '/mi-cuenta/pedidos']) }}">Solicitar título <x-heroicon-o-arrow-right class="size-4" /></a>
+            </div>
+            <div class="poster-grid configurable-grid" style="--grid-desktop: {{ (int) $section['desktop'] }}; --grid-tablet: {{ (int) $section['tablet'] }}; --grid-mobile: {{ (int) $section['mobile'] }};">@foreach($section['content'] as $item) @include('partials.upcoming-card', ['item' => $item]) @endforeach</div>
+        </section>
     @else
     <section class="catalog-section">
         <div class="section-heading"><h2>{{ $section['title'] }}</h2><a href="{{ $section['type'] === 'latest_documentales' ? route('documentales.index') : route($section['media_type'] === 'series' ? 'series.index' : 'movies.index', $section['type'] === 'quality_movies' ? ['quality' => $section['quality']] : []) }}">Ver todas <x-heroicon-o-arrow-right class="size-4" /></a></div>
