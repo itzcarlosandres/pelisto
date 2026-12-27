@@ -78,8 +78,8 @@ class HomeController extends Controller
         $recommendationSection = $recommendations->for($request->user());
         $discoveryTitles = $heroSlides
             ->concat($recommendationSection['items'])
-            ->concat($homeSections->pluck('content')->flatten(1))
-            ->filter(fn (Movie|Series $item): bool => filled($item->poster_path))
+            ->concat($homeSections->whereIn('media_type', ['movie', 'series'])->pluck('content')->flatten(1))
+            ->filter(fn (mixed $item): bool => ($item instanceof Movie || $item instanceof Series) && filled($item->poster_path))
             ->unique(fn (Movie|Series $item): string => ($item instanceof Series ? 'series' : 'movie').':'.$item->id)
             ->take(18)
             ->map(fn (Movie|Series $item): array => [

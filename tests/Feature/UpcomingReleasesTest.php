@@ -89,5 +89,23 @@ class UpcomingReleasesTest extends TestCase
         $this->get('/proximos-estrenos')
             ->assertOk()
             ->assertDontSee('site-nav__membership');
+
+        config([
+            'site.welcome_enabled' => false,
+            'site.home_sections' => [
+                [
+                    'key' => 'upcoming_releases',
+                    'title' => 'Próximos estrenos',
+                    'type' => 'upcoming_releases',
+                    'count' => 7,
+                    'enabled' => true,
+                ],
+            ],
+        ]);
+
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('Próximos estrenos')
+            ->assertSee('Estreno Futuro');
     }
 }
