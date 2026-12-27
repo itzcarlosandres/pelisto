@@ -37,6 +37,7 @@ class Series extends Model
         'number_of_episodes',
         'views_count',
         'is_featured',
+        'hot_until',
         'ai_enriched_at',
     ];
 
@@ -50,6 +51,7 @@ class Series extends Model
         'number_of_episodes' => 'integer',
         'views_count' => 'integer',
         'is_featured' => 'boolean',
+        'hot_until' => 'datetime',
         'telegram_sent_at' => 'datetime',
         'ai_enriched_at' => 'datetime',
     ];

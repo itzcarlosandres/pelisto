@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Models\Movie;
+use App\Models\Series;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Cache;
 
@@ -19,6 +21,10 @@ class ViewCounter
     {
         if (Cache::add($this->key($media), true, now()->addHours(self::WINDOW_HOURS))) {
             $media->increment('views_count');
+            if ($media instanceof Movie || $media instanceof Series) {
+                $media->refresh();
+                app(HotTitleService::class)->evaluateMedia($media);
+            }
         }
     }
 

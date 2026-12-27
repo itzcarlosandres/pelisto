@@ -14,6 +14,7 @@ use App\Models\Quality;
 use App\Models\Season;
 use App\Models\Series;
 use App\Models\User;
+use App\Services\HotTitleService;
 use App\Services\MembershipSettingsService;
 use App\Services\Network\SatelliteSyncService;
 use App\Services\SeoService;
@@ -132,35 +133,7 @@ class AppServiceProvider extends ServiceProvider
             $languages = Language::hydrate($languagesData);
             $priorities = Cache::remember('catalog.quality_priorities', 300, fn (): array => Quality::orderBy('sort_order')->orderBy('id')->pluck('sort_order', 'name')->map(fn (int $priority): int => $priority)->all());
             $qualityColors = Cache::remember('catalog.quality_colors', 300, fn (): array => Quality::pluck('badge_color', 'name')->filter()->all());
-            $hotIds = Cache::remember('catalog.hot_ids', 300, function (): array {
-                $hotMovieIds = Movie::published()
-                    ->leftJoin('torrents', function ($join): void {
-                        $join->on('torrents.movie_id', '=', 'movies.id')->whereNull('torrents.deleted_at');
-                    })
-                    ->selectRaw('movies.id, (COALESCE(movies.views_count, 0) + COALESCE(SUM(torrents.downloads_count), 0) * 3) as hot_score')
-                    ->groupBy('movies.id', 'movies.views_count')
-                    ->havingRaw('(COALESCE(movies.views_count, 0) + COALESCE(SUM(torrents.downloads_count), 0) * 3) > 0')
-                    ->orderByDesc('hot_score')
-                    ->limit(10)
-                    ->pluck('movies.id')
-                    ->map(fn ($id): int => (int) $id)
-                    ->all();
-
-                $hotSeriesIds = Series::published()
-                    ->leftJoin('torrents', function ($join): void {
-                        $join->on('torrents.series_id', '=', 'series.id')->whereNull('torrents.deleted_at');
-                    })
-                    ->selectRaw('series.id, (COALESCE(series.views_count, 0) + COALESCE(SUM(torrents.downloads_count), 0) * 3) as hot_score')
-                    ->groupBy('series.id', 'series.views_count')
-                    ->havingRaw('(COALESCE(series.views_count, 0) + COALESCE(SUM(torrents.downloads_count), 0) * 3) > 0')
-                    ->orderByDesc('hot_score')
-                    ->limit(10)
-                    ->pluck('series.id')
-                    ->map(fn ($id): int => (int) $id)
-                    ->all();
-
-                return ['movies' => $hotMovieIds, 'series' => $hotSeriesIds];
-            });
+            $hotIds = app(HotTitleService::class)->activeIds();
 
             $view->with([
                 'cardLanguages' => $languages->keyBy('code'),

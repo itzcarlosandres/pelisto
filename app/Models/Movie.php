@@ -16,7 +16,7 @@ class Movie extends Model
         'seo_title', 'seo_description', 'seo_image',
         'title', 'original_title', 'slug', 'synopsis', 'editorial_content', 'release_year',
         'duration_minutes', 'tmdb_id', 'imdb_id', 'poster_path', 'backdrop_path',
-        'trailer_youtube_id', 'rating_tmdb', 'imdb_rating', 'views_count', 'is_featured', 'status',
+        'trailer_youtube_id', 'rating_tmdb', 'imdb_rating', 'views_count', 'is_featured', 'hot_until', 'status',
         'franchise_id', 'ai_enriched_at',
     ];
 
@@ -29,6 +29,7 @@ class Movie extends Model
         'imdb_rating' => 'decimal:1',
         'views_count' => 'integer',
         'is_featured' => 'boolean',
+        'hot_until' => 'datetime',
         'telegram_sent_at' => 'datetime',
         'ai_enriched_at' => 'datetime',
     ];

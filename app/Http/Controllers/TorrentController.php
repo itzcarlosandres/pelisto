@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Torrent;
 use App\Services\AdminNotificationService;
 use App\Services\DownloadQuotaService;
+use App\Services\HotTitleService;
 use App\Services\SettingsService;
 use Illuminate\Http\Request;
 
@@ -26,6 +27,7 @@ class TorrentController extends Controller
         }
 
         $torrent->increment('downloads_count');
+        app(HotTitleService::class)->evaluateTorrent($torrent);
         $updatedQuota = $quotaService->consume($request, $request->user());
 
         return response()->json([

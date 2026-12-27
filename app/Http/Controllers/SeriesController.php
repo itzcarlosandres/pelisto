@@ -8,6 +8,7 @@ use App\Models\Quality;
 use App\Models\Season;
 use App\Models\Series;
 use App\Models\Torrent;
+use App\Services\HotTitleService;
 use App\Services\RecommendationService;
 use App\Services\SettingsService;
 use App\Services\ViewCounter;
@@ -176,6 +177,7 @@ class SeriesController extends Controller
 
         if ($torrent->safe_magnet_link) {
             $torrent->increment('downloads_count');
+            app(HotTitleService::class)->evaluateTorrent($torrent);
 
             return redirect()->away($torrent->safe_magnet_link);
         }

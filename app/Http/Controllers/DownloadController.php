@@ -6,6 +6,7 @@ use App\Models\Movie;
 use App\Models\Series;
 use App\Models\Torrent;
 use App\Services\DownloadQuotaService;
+use App\Services\HotTitleService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -83,6 +84,7 @@ class DownloadController extends Controller
 
         abort_unless($disk !== null, 404, 'Archivo torrent no disponible.');
         $torrent->increment('downloads_count');
+        app(HotTitleService::class)->evaluateTorrent($torrent);
         $quotaService->consume($request, $request->user());
 
         return Storage::disk($disk)->download($path, 'descarga-'.$torrent->id.'.torrent', ['Content-Type' => 'application/x-bittorrent', 'X-Robots-Tag' => 'noindex, nofollow']);

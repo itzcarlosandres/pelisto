@@ -363,14 +363,31 @@ class SiteConfigurationTest extends TestCase
     {
         Cache::forget('catalog.hot_ids');
 
-        $hotMovie = Movie::factory()->create(['title' => 'Película Muy Vista', 'views_count' => 250]);
-        $coldMovie = Movie::factory()->create(['title' => 'Película Nueva', 'views_count' => 0]);
+        $hotByViews = Movie::factory()->create(['title' => 'Película Muy Vista', 'views_count' => 100]);
+        $hotByDownloads = Movie::factory()->create(['title' => 'Película Muy Descargada', 'views_count' => 5]);
+        $hotByDownloads->torrents()->create([
+            'quality' => '1080p',
+            'magnet_link' => 'magnet:?xt=urn:btih:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+            'downloads_count' => 20,
+        ]);
+        $belowThreshold = Movie::factory()->create(['title' => 'Película Normal', 'views_count' => 99]);
+        $belowThreshold->torrents()->create([
+            'quality' => '1080p',
+            'magnet_link' => 'magnet:?xt=urn:btih:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+            'downloads_count' => 19,
+        ]);
+        $expiredHot = Movie::factory()->create([
+            'title' => 'Película Expirada',
+            'views_count' => 500,
+            'hot_until' => now()->subMinute(),
+        ]);
 
         $response = $this->get('/peliculas')->assertOk();
-        $response->assertSee($hotMovie->title);
-        $response->assertSee($coldMovie->title);
-        $response->assertSee('poster-card__pill--hot', false);
-        $this->assertSame(1, substr_count($response->getContent(), 'poster-card__pill--hot'));
+        $response->assertSee($hotByViews->title);
+        $response->assertSee($hotByDownloads->title);
+        $response->assertSee($belowThreshold->title);
+        $response->assertSee($expiredHot->title);
+        $this->assertSame(2, substr_count($response->getContent(), 'poster-card__pill--hot'));
     }
 
     public function test_setting_batches_roll_back_without_invalidating_the_cache_on_failure(): void
