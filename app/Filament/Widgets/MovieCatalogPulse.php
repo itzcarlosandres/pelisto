@@ -8,6 +8,8 @@ use Illuminate\Support\Carbon;
 
 class MovieCatalogPulse extends Widget
 {
+    protected static bool $isDiscovered = false;
+
     protected string $view = 'filament.widgets.movie-catalog-pulse';
 
     protected int|string|array $columnSpan = 'full';
