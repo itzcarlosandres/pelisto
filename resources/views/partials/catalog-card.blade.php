@@ -12,7 +12,7 @@
         ? $item->ratings->first()?->score
         : null;
     $displayRating = $userRating
-        ? 'Tú: '.$userRating.'★'
+        ? 'Tú: '.$userRating
         : ($communityCount > 0 ? number_format((float) $communityAvg, 1) : ($rating ? number_format((float) $rating, 1) : null));
 
     $torrentMetadata = app(\App\Services\CardTorrentMetadataService::class)->for($item, $cardLanguages, $cardQualityPriorities);
