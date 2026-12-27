@@ -11,6 +11,7 @@
         ['label' => 'Películas', 'url' => route('movies.index'), 'active' => $movieContext, 'icon' => 'film'],
         ['label' => 'Series', 'url' => route('series.index'), 'active' => $seriesContext && ! $docContext, 'icon' => 'rectangle-stack'],
         ['label' => 'Documentales', 'url' => route('documentales.index'), 'active' => $docContext, 'icon' => 'book-open'],
+        ['label' => 'Estrenos', 'url' => route('upcoming.index'), 'active' => request()->routeIs('upcoming.*'), 'icon' => 'sparkles'],
     ];
     $filterIcons = ['genres' => 'tag', 'years' => 'calendar-days'];
 @endphp
@@ -29,10 +30,12 @@
                     </div>
                 </div>
             @endforeach
-            <a href="{{ route('membership.index') }}" @class(['site-nav__membership', 'is-active' => request()->routeIs('membership.*')]) @if(request()->routeIs('membership.*')) aria-current="page" @endif>
-                <x-heroicon-s-star class="size-4" aria-hidden="true" />
-                <span>Membresía</span>
-            </a>
+            @if(config('membership.show_membership_nav', true))
+                <a href="{{ route('membership.index') }}" @class(['site-nav__membership', 'is-active' => request()->routeIs('membership.*')]) @if(request()->routeIs('membership.*')) aria-current="page" @endif>
+                    <x-heroicon-s-star class="size-4" aria-hidden="true" />
+                    <span>Membresía</span>
+                </a>
+            @endif
         </nav>
         <div class="site-header__actions">
             <button class="site-search-button site-search-button--icon" type="button" @click="requestSearch()" aria-label="Buscar películas y series" title="Buscar películas y series"><x-heroicon-o-magnifying-glass class="size-4" /></button>
@@ -155,7 +158,9 @@
         <div class="site-menu-dialog__heading"><h2 id="site-menu-title">Explorar el catálogo</h2><button class="icon-button" type="button" @click="closeMobile()" aria-label="Cerrar menú" autofocus><x-heroicon-o-x-mark class="size-5" /></button></div>
         <nav class="site-menu-links" aria-label="Navegación móvil">
             <a href="{{ auth()->check() ? route('account.list') : route('login') }}">{{ auth()->check() ? 'Mi cuenta' : 'Acceder' }}@if($isMember)<span class="membership-badge membership-badge--{{ $membershipBadge['color'] }}">{{ $membershipBadge['label'] }}</span>@endif<x-heroicon-o-user-circle class="size-5" /></a>
-            <a class="site-menu-membership" href="{{ route('membership.index') }}">Membresía<x-heroicon-o-sparkles class="size-5" /></a>
+            @if(config('membership.show_membership_nav', true))
+                <a class="site-menu-membership" href="{{ route('membership.index') }}">Membresía<x-heroicon-o-sparkles class="size-5" /></a>
+            @endif
             @foreach($navigationLinks as $link)
                 <a href="{{ $link['url'] }}" @class(['is-active' => $link['active']]) @if($link['active']) aria-current="page" @endif>{{ $link['label'] }}<x-dynamic-component :component="'heroicon-o-'.$link['icon']" class="size-5" /></a>
             @endforeach

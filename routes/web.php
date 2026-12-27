@@ -68,6 +68,7 @@ Route::get('/sitemaps/{section}.xml', [SeoController::class, 'contentSitemap'])
 
 Route::get('/', [HomeController::class, 'entry'])->name('home');
 Route::get('/descubrir', [HomeController::class, 'index'])->name('discover');
+Route::get('/proximos-estrenos', [HomeController::class, 'upcoming'])->name('upcoming.index');
 Route::get('/bienvenida', [HomeController::class, 'welcome'])->name('welcome.preview');
 Route::get('/buscar', [HomeController::class, 'search'])->middleware('throttle:public-search')->name('search.ajax');
 Route::get('/membresia', [MembershipController::class, 'index'])->name('membership.index');

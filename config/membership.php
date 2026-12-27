@@ -16,6 +16,8 @@ return [
 
     'require_membership' => true,
 
+    'show_membership_nav' => true,
+
     'default_tier' => 'free',
 
     /*

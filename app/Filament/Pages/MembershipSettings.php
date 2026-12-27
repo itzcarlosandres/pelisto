@@ -79,6 +79,10 @@ class MembershipSettings extends Page
                         ->label('Exigir membresía y límites de descarga')
                         ->helperText('Desactívalo para dejar todos los enlaces (torrents, descargas directas y vídeo online) 100% públicos y sin límites mientras consigues visitas. Puedes volver a activarlo cuando quieras.')
                         ->default(true),
+                    Toggle::make('show_membership_nav')
+                        ->label('Mostrar botón «Membresía» en el menú')
+                        ->helperText('Desactívalo para ocultar el acceso de Membresía en la barra de navegación superior y móvil.')
+                        ->default(true),
                 ]),
 
             Section::make('Moneda')

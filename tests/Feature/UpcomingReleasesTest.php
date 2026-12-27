@@ -78,5 +78,16 @@ class UpcomingReleasesTest extends TestCase
         $series = $items->firstWhere('tmdb_id', 777001);
         $this->assertSame('series', $series['type']);
         $this->assertFalse($series['available']);
+
+        $this->get('/proximos-estrenos')
+            ->assertOk()
+            ->assertSee('Próximos estrenos')
+            ->assertSee('Estreno Futuro')
+            ->assertSee('site-nav__membership');
+
+        config(['membership.show_membership_nav' => false]);
+        $this->get('/proximos-estrenos')
+            ->assertOk()
+            ->assertDontSee('site-nav__membership');
     }
 }

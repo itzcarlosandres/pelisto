@@ -9,6 +9,7 @@ use App\Models\Series;
 use App\Services\HomeLayoutService;
 use App\Services\RecommendationService;
 use App\Services\SettingsService;
+use App\Services\UpcomingReleasesService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
 
@@ -90,6 +91,13 @@ class HomeController extends Controller
             ->values();
 
         return view('home', compact('heroSlides', 'homeSections', 'qualities', 'recommendationSection', 'discoveryTitles'));
+    }
+
+    public function upcoming(UpcomingReleasesService $upcoming): View
+    {
+        $items = $upcoming->list(42);
+
+        return view('upcoming.index', compact('items'));
     }
 
     public function search(Request $request)
