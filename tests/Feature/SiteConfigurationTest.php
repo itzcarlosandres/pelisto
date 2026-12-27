@@ -351,6 +351,12 @@ class SiteConfigurationTest extends TestCase
     {
         $this->app->instance('env', 'production');
         $this->get('/peliculas?q=ejemplo')->assertOk()->assertSee('content="noindex, follow"', false)->assertSee('rel="canonical" href="'.url('/peliculas').'"', false);
+        $this->get('/robots.txt')
+            ->assertOk()
+            ->assertDontSee('Disallow: /peliculas?*', false)
+            ->assertDontSee('Disallow: /series?*', false)
+            ->assertDontSee('Disallow: /descargas/', false)
+            ->assertSee('Disallow: /admin', false);
     }
 
     public function test_setting_batches_roll_back_without_invalidating_the_cache_on_failure(): void
