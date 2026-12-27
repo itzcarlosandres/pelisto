@@ -2,6 +2,9 @@
     $isSeries = $type === 'series' || $item instanceof \App\Models\Series;
     $isDoc = $isSeries && $item->relationLoaded('genres') && $item->genres->contains('slug', 'documental');
     $typeVariant = $isDoc ? 'doc' : ($isSeries ? 'series' : 'movie');
+    $isHot = $isSeries
+        ? in_array((int) $item->id, $hotSeriesIds ?? [], true)
+        : in_array((int) $item->id, $hotMovieIds ?? [], true);
     $year = $isSeries ? $item->first_air_year : $item->release_year;
     $rating = $item->imdb_rating ?: $item->rating_tmdb;
     $seasonsCount = $isSeries ? max(1, (int) $item->number_of_seasons) : 0;
@@ -53,10 +56,22 @@
                     <span></span>
                 @endif
 
-                @if($isDoc)
-                    <span class="poster-card__pill poster-card__pill--doc">Documental</span>
-                @elseif($isSeries)
-                    <span class="poster-card__pill poster-card__pill--seasons" title="{{ $seasonsCount }} {{ $seasonsCount === 1 ? 'temporada' : 'temporadas' }}">{{ $seasonsCount }} {{ $seasonsCount === 1 ? 'Temp.' : 'Temps.' }}</span>
+                @if($isHot || $isDoc || $isSeries)
+                    <div class="poster-card__top-right">
+                        @if($isHot)
+                            <span class="poster-card__pill poster-card__pill--hot" title="Tendencia por vistas y descargas">
+                                <svg class="size-3" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                                    <path fill-rule="evenodd" d="M12.963 2.286a.75.75 0 0 0-1.071-.136 9.742 9.742 0 0 0-3.539 6.176 7.547 7.547 0 0 1-1.705-1.715.75.75 0 0 0-1.152-.082A9 9 0 1 0 15.68 4.534a7.46 7.46 0 0 1-2.717-2.248ZM15.75 14.25a3.75 3.75 0 1 1-7.313-1.172c.628.465 1.35.81 2.133 1a5.99 5.99 0 0 1 1.925-3.546 3.75 3.75 0 0 1 3.255 3.718Z" clip-rule="evenodd" />
+                                </svg>
+                                <span>HOT</span>
+                            </span>
+                        @endif
+                        @if($isDoc)
+                            <span class="poster-card__pill poster-card__pill--doc">Documental</span>
+                        @elseif($isSeries)
+                            <span class="poster-card__pill poster-card__pill--seasons" title="{{ $seasonsCount }} {{ $seasonsCount === 1 ? 'temporada' : 'temporadas' }}">{{ $seasonsCount }} {{ $seasonsCount === 1 ? 'Temp.' : 'Temps.' }}</span>
+                        @endif
+                    </div>
                 @endif
             </div>
 

@@ -359,6 +359,20 @@ class SiteConfigurationTest extends TestCase
             ->assertSee('Disallow: /admin', false);
     }
 
+    public function test_hot_badge_appears_on_top_viewed_or_downloaded_titles(): void
+    {
+        Cache::forget('catalog.hot_ids');
+
+        $hotMovie = Movie::factory()->create(['title' => 'Película Muy Vista', 'views_count' => 250]);
+        $coldMovie = Movie::factory()->create(['title' => 'Película Nueva', 'views_count' => 0]);
+
+        $response = $this->get('/peliculas')->assertOk();
+        $response->assertSee($hotMovie->title);
+        $response->assertSee($coldMovie->title);
+        $response->assertSee('poster-card__pill--hot', false);
+        $this->assertSame(1, substr_count($response->getContent(), 'poster-card__pill--hot'));
+    }
+
     public function test_setting_batches_roll_back_without_invalidating_the_cache_on_failure(): void
     {
         app(SettingsService::class)->set('site', '{"name":"Antes"}');
