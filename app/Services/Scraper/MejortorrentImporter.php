@@ -519,18 +519,6 @@ class MejortorrentImporter
         $cards = $this->parser->parseMovieCards($html, $this->client->getBaseUrl());
         $pagination = $this->parser->parsePagination($html, $page);
 
-        // Si la página tiene 30 películas y hay siguiente página, agregar 6 más para completar 36 (4 filas de 9 columnas)
-        if (count($cards) < 36 && ! empty($pagination['has_next'])) {
-            $needed = 36 - count($cards);
-            $nextHtml = $this->client->getMoviesCatalogHtml($page + 1, $quality);
-            if ($nextHtml) {
-                $nextCards = $this->parser->parseMovieCards($nextHtml, $this->client->getBaseUrl());
-                $existingIds = array_column($cards, 'id');
-                $uniqueNextCards = array_filter($nextCards, fn ($c) => ! in_array($c['id'], $existingIds, true));
-                $cards = array_merge($cards, array_slice($uniqueNextCards, 0, $needed));
-            }
-        }
-
         $items = $annotate ? $this->annotateMovieCards($cards, $quality) : $cards;
 
         return [

@@ -70,7 +70,7 @@ class MejortorrentClient
             }
         }
 
-        $html = $this->fetchViaFlareSolverr($url) ?? $this->fetchDirect($url);
+        $html = $this->fetchDirect($url) ?? $this->fetchViaFlareSolverr($url);
 
         if ($html !== null && $useCache && strlen($html) < 600000) {
             try {
@@ -407,7 +407,7 @@ class MejortorrentClient
 
         $url = $page > 1 ? "{$base}{$path}/page/{$page}" : "{$base}{$path}";
 
-        return $this->fetchHtml($url);
+        return $this->fetchHtml($url, true, 900);
     }
 
     /**
@@ -427,7 +427,7 @@ class MejortorrentClient
 
         $url = $page > 1 ? "{$base}{$path}/page/{$page}" : "{$base}{$path}";
 
-        return $this->fetchHtml($url);
+        return $this->fetchHtml($url, true, 900);
     }
 
     /**
