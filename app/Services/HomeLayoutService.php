@@ -57,10 +57,6 @@ class HomeLayoutService
     /** @return Collection<int, array<string, mixed>> */
     public function sections(): Collection
     {
-        if (auth()->guest()) {
-            return Cache::remember(self::CACHE_SECTIONS_KEY, 120, fn (): Collection => $this->buildSections());
-        }
-
         return $this->buildSections();
     }
 
@@ -101,10 +97,6 @@ class HomeLayoutService
 
     public function slides(): Collection
     {
-        if (auth()->guest()) {
-            return Cache::remember(self::CACHE_SLIDES_KEY, 120, fn (): Collection => $this->buildSlides());
-        }
-
         return $this->buildSlides();
     }
 
