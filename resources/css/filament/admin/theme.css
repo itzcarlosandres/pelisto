@@ -2250,3 +2250,37 @@
         transform: none !important;
     }
 }
+
+.fi-main,
+.fi-page,
+.fi-wi,
+.fi-wi-widget,
+.fi-wi-stats-overview,
+.fi-wi-stats-overview-stats-ctn,
+.fi-section,
+.fi-section-header,
+.fi-section-content-ctn {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.fi-main {
+    overflow-x: clip;
+}
+
+.fi-wi-stats-overview-stat {
+    min-width: 0;
+    max-width: 100%;
+}
+
+@media (max-width: 767px) {
+    .dashboard-workspace__header {
+        flex-wrap: wrap;
+        gap: 1rem;
+    }
+
+    .dashboard-workspace__actions {
+        width: 100%;
+        flex: 1 1 100%;
+    }
+}
