@@ -59,20 +59,29 @@
 .series-pack strong { display: block; font-size: 13px; color: #eeecff; }
 .series-pack p { font-size: 12px; color: var(--series-muted); margin-top: 4px; }
 .series-pack > .series-downloads { margin-left: auto; }
-.series-episode { border-bottom: 1px solid var(--series-line); transition: background-color .18s ease-out; }
-.series-episode:hover, .series-episode.is-expanded { background: #ffffff03; }
-.series-episode__trigger { width: 100%; display: grid; grid-template-columns: 25px 174px minmax(0, 1fr) 20px; gap: 20px; align-items: center; text-align: left; padding: 20px 0; }
-.series-episode__number { color: #8692a5; font-size: 13px; font-variant-numeric: tabular-nums; }
-.series-episode__image { aspect-ratio: 16/9; overflow: hidden; border-radius: 8px; background: #151b26; }
-.series-episode__image img { width: 100%; height: 100%; object-fit: cover; }
-.series-episode__info { display: grid; gap: 8px; min-width: 0; }
-.series-episode__title { font-size: 15px; font-weight: 600; line-height: 1.5; text-wrap: pretty; }
-.series-episode__meta { display: flex; flex-wrap: wrap; gap: 5px; color: var(--series-muted); font-size: 11px; }
-.series-episode__excerpt { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 12px; line-height: 1.7; color: var(--series-muted); }
-.series-episode__chevron { color: #9b96b4; transition: transform .2s; }
+.series-episode-list { display: grid; gap: 8px; }
+.series-episode { border: 1px solid rgba(255, 255, 255, 0.075); border-radius: 12px; background: rgba(255, 255, 255, 0.024); overflow: hidden; transition: border-color .18s ease-out, background-color .18s ease-out, box-shadow .22s ease-out; }
+.series-episode:hover { border-color: rgba(255, 255, 255, 0.14); background: rgba(255, 255, 255, 0.042); }
+.series-episode.is-expanded { border-color: color-mix(in srgb, var(--series-accent, #c8c2ff) 36%, rgba(255, 255, 255, 0.12)); background: rgba(255, 255, 255, 0.045); box-shadow: 0 12px 28px rgba(0, 0, 0, 0.34); }
+.series-episode__trigger { width: 100%; display: grid; grid-template-columns: 128px minmax(0, 1fr) 30px; gap: 14px; align-items: center; text-align: left; padding: 10px 14px 10px 10px; }
+.series-episode__image { position: relative; aspect-ratio: 16/9; overflow: hidden; border-radius: 8px; background: #151b26; border: 1px solid rgba(255, 255, 255, 0.08); }
+.series-episode__image img { width: 100%; height: 100%; object-fit: cover; transition: transform .28s cubic-bezier(0.22, 1, 0.36, 1); }
+.series-episode:hover .series-episode__image img { transform: scale(1.04); }
+.series-episode__ep-badge { position: absolute; left: 6px; bottom: 6px; padding: 2px 6px; border-radius: 5px; background: rgba(8, 11, 17, 0.84); backdrop-filter: blur(6px); border: 1px solid rgba(255, 255, 255, 0.14); color: #f8fafc; font-size: 10.5px; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
+.series-episode__info { display: grid; gap: 4px; min-width: 0; }
+.series-episode__head { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; }
+.series-episode__title { font-size: 14px; font-weight: 600; line-height: 1.35; color: #f3f5fa; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.series-episode__qualities { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
+.series-episode__q-pill { padding: 2px 6px; border-radius: 5px; background: color-mix(in srgb, var(--series-accent, #c8c2ff) 14%, rgba(255, 255, 255, 0.05)); border: 1px solid color-mix(in srgb, var(--series-accent, #c8c2ff) 28%, rgba(255, 255, 255, 0.1)); color: #e2e8f0; font-size: 10.5px; font-weight: 700; line-height: 1.2; white-space: nowrap; }
+.series-episode__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; color: var(--series-muted); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.series-episode__excerpt { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; font-size: 12px; line-height: 1.45; color: rgba(185, 194, 208, 0.78); }
+.series-episode__chevron-wrap { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 999px; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.08); color: #9b96b4; transition: transform .2s ease, background-color .18s ease, color .18s ease, border-color .18s ease; }
+.series-episode:hover .series-episode__chevron-wrap { background: rgba(255, 255, 255, 0.08); color: #e2e8f0; }
+.is-expanded .series-episode__chevron-wrap { background: color-mix(in srgb, var(--series-accent, #c8c2ff) 18%, transparent); border-color: color-mix(in srgb, var(--series-accent, #c8c2ff) 38%, transparent); color: var(--series-accent, #c8c2ff); }
+.series-episode__chevron { transition: transform .2s ease; }
 .is-expanded .series-episode__chevron { transform: rotate(180deg); }
-.series-episode__panel { padding: 0 20px 26px 45px; }
-.series-episode__panel > p { color: #b9c2d0; font-size: 13px; line-height: 1.8; margin-bottom: 20px; max-width: 70ch; }
+.series-episode__panel { padding: 14px 16px 16px; border-top: 1px solid rgba(255, 255, 255, 0.07); background: rgba(8, 11, 17, 0.42); }
+.series-episode__panel > p { color: #b9c2d0; font-size: 13px; line-height: 1.7; margin-bottom: 14px; max-width: 70ch; }
 .series-episode__download-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding-bottom: 12px; }
 .series-episode__download-heading h4 { font-size: 12px; font-weight: 600; }
 .series-episode__download-heading > span { color: var(--series-muted); font-size: 11px; }
@@ -187,7 +196,7 @@
     .movie-hero__about { padding-left: 12px; }
     .movie-hero__poster { width: 172px; }
     .series-about { padding-left: 20px; }
-    .series-episode__trigger { grid-template-columns: 20px 130px minmax(0, 1fr) 16px; gap: 12px; }
+    .series-episode__trigger { grid-template-columns: 116px minmax(0, 1fr) 28px; gap: 12px; }
     .series-season-intro > span { display: none; }
     .series-related__grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
@@ -232,11 +241,11 @@
     .series-section-heading { align-items: start; flex-direction: column; gap: 16px; padding-bottom: 20px; }
     .series-section-heading h2 { font-size: 21px; }
     .series-season-select, .series-season-select select { width: 100%; max-width: none; }
-    .series-episode__trigger { grid-template-columns: 106px minmax(0, 1fr) 16px; gap: 12px; padding-block: 18px; }
-    .series-episode__number { display: none; }
-    .series-episode__title { font-size: 13px; }
+    .series-episode__trigger { grid-template-columns: 96px minmax(0, 1fr) 26px; gap: 10px; padding: 9px 10px 9px 9px; }
+    .series-episode__head { flex-wrap: wrap; gap: 4px 8px; }
+    .series-episode__title { font-size: 13px; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
     .series-episode__excerpt { display: none; }
-    .series-episode__panel { padding: 0 0 22px; }
+    .series-episode__panel { padding: 12px; }
     .series-pack { padding: 16px; }
     .series-pack > .series-downloads { margin-left: 0; }
     .series-about { display: grid; gap: 12px; border-left: 0; border-top: 1px solid var(--series-line); padding: 24px 0 0; }

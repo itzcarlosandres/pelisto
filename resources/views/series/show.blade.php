@@ -69,23 +69,41 @@
                     @endif
                     <div class="series-episode-list">
                         @forelse($season->episodes as $episode)
+                            @php($epQualities = $episode->torrents->pluck('quality')->filter()->unique()->values())
                             <div class="series-episode" :class="{ 'is-expanded': expandedEpisode === {{ $episode->id }} }">
                                 <button class="series-episode__trigger" type="button" @click="expandedEpisode = expandedEpisode === {{ $episode->id }} ? null : {{ $episode->id }}" :aria-expanded="expandedEpisode === {{ $episode->id }}" aria-controls="episode-panel-{{ $episode->id }}" id="episode-trigger-{{ $episode->id }}">
-                                    <span class="series-episode__number">{{ str_pad($episode->episode_number, 2, '0', STR_PAD_LEFT) }}</span>
-                                    <span class="series-episode__image"><img src="{{ $episode->still_url }}" alt="" loading="lazy"></span>
-                                    <span class="series-episode__info">
-                                        <span class="series-episode__title">{{ $episode->name }}</span>
-                                        <span class="series-episode__meta">Capítulo {{ $episode->episode_number }} @if($episode->duration_minutes)<span>· {{ $episode->duration_minutes }} min</span>@endif</span>
-                                        @if($episode->overview)<span class="series-episode__excerpt">{{ Str::limit($episode->overview, 135) }}</span>@endif
+                                    <span class="series-episode__image">
+                                        <img src="{{ $episode->still_url }}" alt="" loading="lazy">
+                                        <span class="series-episode__ep-badge">E{{ str_pad($episode->episode_number, 2, '0', STR_PAD_LEFT) }}</span>
                                     </span>
-                                    <x-heroicon-o-chevron-down class="series-episode__chevron size-5" />
+                                    <span class="series-episode__info">
+                                        <span class="series-episode__head">
+                                            <span class="series-episode__title">{{ $episode->name }}</span>
+                                            @if($epQualities->isNotEmpty())
+                                                <span class="series-episode__qualities">
+                                                    @foreach($epQualities->take(3) as $q)
+                                                        <span class="series-episode__q-pill">{{ $q }}</span>
+                                                    @endforeach
+                                                </span>
+                                            @endif
+                                        </span>
+                                        <span class="series-episode__meta">
+                                            <span>Cap. {{ $episode->episode_number }}</span>
+                                            @if($episode->duration_minutes)<span>· {{ $episode->duration_minutes }} min</span>@endif
+                                            @if($episode->air_date)<span>· {{ $episode->air_date->format('d/m/Y') }}</span>@endif
+                                        </span>
+                                        @if($episode->overview)<span class="series-episode__excerpt">{{ Str::limit($episode->overview, 120) }}</span>@endif
+                                    </span>
+                                    <span class="series-episode__chevron-wrap" aria-hidden="true">
+                                        <x-heroicon-o-chevron-down class="series-episode__chevron size-4" />
+                                    </span>
                                 </button>
                                 <div class="series-episode__panel" id="episode-panel-{{ $episode->id }}" role="region" aria-labelledby="episode-trigger-{{ $episode->id }}" x-show="expandedEpisode === {{ $episode->id }}" x-cloak>
                                     @if($episode->overview)<p>{{ $episode->overview }}</p>@endif
-                                    <div class="series-episode__download-heading"><h4>Descargas disponibles</h4>@if($episode->air_date)<span>Estreno: {{ $episode->air_date->format('d/m/Y') }}</span>@endif</div>
+                                    <div class="series-episode__download-heading"><h4>Enlaces de descarga</h4>@if($episode->air_date)<span>Estreno: {{ $episode->air_date->format('d/m/Y') }}</span>@endif</div>
                                     <div class="series-downloads">
                                         @forelse($episode->torrents as $torrent)
-                                            <a class="series-download" href="{{ route('downloads.series', ['series' => $series, 'capitulo' => $episode->id]) }}#enlace-{{ $torrent->id }}"><x-heroicon-o-arrow-down-tray class="size-4" /> {{ $torrent->quality }} <span>Ver enlaces</span></a>
+                                            <a class="series-download" href="{{ route('downloads.series', ['series' => $series, 'capitulo' => $episode->id]) }}#enlace-{{ $torrent->id }}"><x-heroicon-o-arrow-down-tray class="size-4" /> {{ $torrent->quality }} @if($torrent->file_size)<span>· {{ $torrent->file_size }}</span>@endif<span>Ver enlaces</span></a>
                                         @empty
                                             <p class="series-empty-inline">@if($seasonPacks->isNotEmpty())Este capítulo está disponible en el pack de temporada completa.@else Los enlaces de este capítulo todavía no están disponibles.@endif</p>
                                         @endforelse
