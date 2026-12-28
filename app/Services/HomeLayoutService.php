@@ -6,15 +6,26 @@ use App\Models\Movie;
 use App\Models\Series;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 
 class HomeLayoutService
 {
     public const SORTS = ['date' => 'Más recientes', 'modified' => 'Actualizados', 'imdb' => 'Calificación IMDb', 'tmdb' => 'Calificación TMDB', 'views_historic' => 'Más vistos', 'title' => 'Título A–Z'];
 
+    public const CACHE_SECTIONS_KEY = 'home.layout.sections.v1';
+
+    public const CACHE_SLIDES_KEY = 'home.layout.slides.v1';
+
     public function __construct(
         private SettingsService $settings,
         private UpcomingReleasesService $upcomingReleases,
     ) {}
+
+    public function flushCache(): void
+    {
+        Cache::forget(self::CACHE_SECTIONS_KEY);
+        Cache::forget(self::CACHE_SLIDES_KEY);
+    }
 
     public function sorted(Builder $query, string $sort): Builder
     {
@@ -45,6 +56,16 @@ class HomeLayoutService
 
     /** @return Collection<int, array<string, mixed>> */
     public function sections(): Collection
+    {
+        if (auth()->guest()) {
+            return Cache::remember(self::CACHE_SECTIONS_KEY, 120, fn (): Collection => $this->buildSections());
+        }
+
+        return $this->buildSections();
+    }
+
+    /** @return Collection<int, array<string, mixed>> */
+    private function buildSections(): Collection
     {
         return collect($this->settings->site()['home_sections'])->filter(fn (array $section): bool => (bool) $section['enabled'])->map(function (array $section): array {
             if ($section['type'] === 'discovery') {
@@ -79,6 +100,15 @@ class HomeLayoutService
     }
 
     public function slides(): Collection
+    {
+        if (auth()->guest()) {
+            return Cache::remember(self::CACHE_SLIDES_KEY, 120, fn (): Collection => $this->buildSlides());
+        }
+
+        return $this->buildSlides();
+    }
+
+    private function buildSlides(): Collection
     {
         $site = $this->settings->site();
         if (! $site['slider_enabled']) {

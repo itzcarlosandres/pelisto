@@ -390,6 +390,39 @@ class SiteConfigurationTest extends TestCase
         $this->assertSame(2, substr_count($response->getContent(), 'poster-card__pill--hot'));
     }
 
+    public function test_pwa_manifest_returns_valid_json_with_icons(): void
+    {
+        $this->get('/manifest.webmanifest')
+            ->assertOk()
+            ->assertHeader('Content-Type', 'application/manifest+json; charset=UTF-8')
+            ->assertJsonPath('display', 'standalone')
+            ->assertJsonCount(2, 'icons');
+    }
+
+    public function test_publishing_movie_auto_fulfills_matching_content_request_and_notifies_user(): void
+    {
+        $user = User::factory()->create();
+        $contentRequest = $user->contentRequests()->create([
+            'type' => 'movie',
+            'tmdb_id' => 987654,
+            'title' => 'Película Solicitada',
+            'year' => 2026,
+            'status' => 'pending',
+        ]);
+
+        $movie = Movie::factory()->create([
+            'tmdb_id' => 987654,
+            'title' => 'Película Solicitada',
+            'release_year' => 2026,
+            'status' => 'published',
+        ]);
+
+        $contentRequest->refresh();
+        $this->assertSame('available', $contentRequest->status);
+        $this->assertSame($movie->id, $contentRequest->available_id);
+        $this->assertSame(1, $user->notifications()->count());
+    }
+
     public function test_setting_batches_roll_back_without_invalidating_the_cache_on_failure(): void
     {
         app(SettingsService::class)->set('site', '{"name":"Antes"}');

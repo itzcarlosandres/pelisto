@@ -18,7 +18,12 @@
     <meta name="twitter:title" content="{{ $seo['title'] }}">
     <meta name="twitter:description" content="{{ $seo['description'] }}">
     @if($seo['image'])<meta property="og:image" content="{{ $seo['image'] }}"><meta name="twitter:image" content="{{ $seo['image'] }}">@endif
-    @if($site['favicon'])<link rel="icon" type="image/png" href="{{ asset('storage/'.$site['favicon']) }}">@endif
+    @if($site['favicon'])<link rel="icon" type="image/png" href="{{ asset('storage/'.$site['favicon']) }}">@else<link rel="icon" type="image/png" href="{{ asset('images/pwa-icon-192.png') }}">@endif
+    <link rel="manifest" href="{{ route('seo.manifest') }}">
+    <link rel="apple-touch-icon" href="{{ $site['favicon'] ? asset('storage/'.$site['favicon']) : asset('images/pwa-icon-192.png') }}">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     @if($seo['schema'])<script type="application/ld+json">{!! json_encode($seo['schema'], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}</script>@endif
     <link rel="preconnect" href="https://fonts.bunny.net" crossorigin>
     <link href="https://fonts.bunny.net/css?family=plus-jakarta-sans:400,500,600,700,800&display=swap" rel="stylesheet">
@@ -285,5 +290,12 @@
             })();
         </script>
     @endif
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('{{ asset('sw.js') }}').catch(() => {});
+            });
+        }
+    </script>
 </body>
 </html>

@@ -135,4 +135,47 @@ class SeoController extends Controller
             $emit(route('series.episodes.show', ['series' => $episode->series_slug, 'season' => $episode->season_number, 'episode' => $episode->episode_number]), $episode->updated_at?->toAtomString());
         }
     }
+
+    public function manifest(SettingsService $settings): Response
+    {
+        $site = $settings->site();
+        $name = trim((string) ($site['name'] ?? 'PelículasTorrent')) ?: 'PelículasTorrent';
+        $shortName = trim((string) ($site['brand_text'] ?? $name)) ?: $name;
+        $bgColor = trim((string) ($site['theme_bg_color'] ?? '#080b11')) ?: '#080b11';
+        $accentColor = trim((string) ($site['theme_accent_color'] ?? '#6366f1')) ?: '#6366f1';
+
+        $icons = [
+            [
+                'src' => asset('images/pwa-icon-192.png'),
+                'sizes' => '192x192',
+                'type' => 'image/png',
+                'purpose' => 'any maskable',
+            ],
+            [
+                'src' => asset('images/pwa-icon-512.png'),
+                'sizes' => '512x512',
+                'type' => 'image/png',
+                'purpose' => 'any maskable',
+            ],
+        ];
+
+        $payload = [
+            'name' => $name,
+            'short_name' => mb_substr($shortName, 0, 16),
+            'description' => (string) ($site['tagline'] ?? ''),
+            'start_url' => route('home', [], false),
+            'scope' => '/',
+            'display' => 'standalone',
+            'background_color' => $bgColor,
+            'theme_color' => $accentColor,
+            'lang' => 'es',
+            'icons' => $icons,
+        ];
+
+        return response(
+            json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT),
+            200,
+            ['Content-Type' => 'application/manifest+json; charset=UTF-8']
+        );
+    }
 }

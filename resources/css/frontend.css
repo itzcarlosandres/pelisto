@@ -797,9 +797,9 @@ summary::-webkit-details-marker { display: none; }
 .poster-card:is(:hover, :focus-visible) .poster-card__image > img { transform: scale(1.045); }
 .poster-card__fallback { display: grid; place-content: center; gap: 14px; justify-items: center; height: 100%; padding: 20px; color: #a5b1c5; text-align: center; }
 .poster-card__fallback span { font-size: 14px; font-weight: 600; line-height: 1.5; }
-.poster-card__top { position: absolute; inset: 10px 10px auto 10px; display: flex; align-items: center; justify-content: space-between; gap: 6px; z-index: 2; pointer-events: none; }
-.poster-card__top-right { display: inline-flex; align-items: center; gap: 4px; flex-wrap: nowrap; }
-.poster-card__pill { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 999px; background: rgba(8, 11, 17, 0.78); backdrop-filter: blur(8px); border: 1px solid rgba(255, 255, 255, 0.14); color: #f8fafc; font-size: 0.72rem; font-weight: 700; line-height: 1.25; font-variant-numeric: tabular-nums; }
+.poster-card__top { position: absolute; inset: 10px 10px auto 10px; display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; z-index: 2; pointer-events: none; }
+.poster-card__top-right { display: flex; align-items: center; justify-content: flex-end; gap: 4px; flex-wrap: wrap; min-width: 0; }
+.poster-card__pill { display: inline-flex; align-items: center; gap: 4px; padding: 3px 7px; border-radius: 999px; background: rgba(8, 11, 17, 0.78); backdrop-filter: blur(8px); border: 1px solid rgba(255, 255, 255, 0.14); color: #f8fafc; font-size: 0.7rem; font-weight: 700; line-height: 1.25; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .poster-card__pill--rating svg { color: #fbbf24; }
 .poster-card__pill--user { background: rgba(6, 43, 26, 0.9); color: #6ee7b7; border-color: rgba(52, 211, 153, 0.4); }
 .poster-card__pill--user svg { color: #34d399; }

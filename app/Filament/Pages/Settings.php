@@ -8,6 +8,7 @@ use App\Models\Series;
 use App\Services\BrandIconCatalog;
 use App\Services\DeepSeekService;
 use App\Services\HomeLayoutService;
+use App\Services\HotTitleService;
 use App\Services\SettingsService;
 use App\Services\TmdbService;
 use BackedEnum;
@@ -35,6 +36,7 @@ use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -157,7 +159,8 @@ class Settings extends Page
                         Toggle::make('indexable')->label('Permitir indexación en producción')->helperText('En local y pruebas siempre se envía noindex. Robots y sitemap respetan este ajuste.')->columnSpanFull(),
                         Placeholder::make('seo_preview')->label('Vista previa orientativa')->content(fn (Get $get): HtmlString => new HtmlString('<div class="settings-seo-preview"><small>'.e(url('/')).'</small><strong>'.e($get('home_title')).'</strong><p>'.e($get('home_description')).'</p></div>'))->columnSpanFull(),
                         Placeholder::make('social_preview')->label('Tarjeta social orientativa')->content(fn (Get $get): HtmlString => new HtmlString('<div class="settings-social-preview">'.($this->previewUrl($get('social_image')) ? '<img alt="" src="'.e($this->previewUrl($get('social_image'))).'">' : '').'<div><small>'.e($get('name')).'</small><strong>'.e($get('home_title')).'</strong><p>'.e($get('home_description')).'</p></div></div>'))->columnSpanFull(),
-                        Placeholder::make('seo_endpoints')->label('Archivos automáticos')->content(fn (): HtmlString => new HtmlString('<a href="'.e(route('seo.sitemap')).'" target="_blank" rel="noopener">Ver sitemap ↗</a> · <a href="'.e(route('seo.robots')).'" target="_blank" rel="noopener">Ver robots ↗</a>'))->columnSpanFull(),
+                        Placeholder::make('seo_endpoints')->label('Archivos automáticos')->content(fn (): HtmlString => new HtmlString('<a href="'.e(route('seo.sitemap')).'" target="_blank" rel="noopener">Ver sitemap ↗</a> · <a href="'.e(route('seo.robots')).'" target="_blank" rel="noopener">Ver robots ↗</a> · <a href="'.e(route('seo.manifest')).'" target="_blank" rel="noopener">Ver manifest PWA ↗</a>'))->columnSpanFull(),
+                        Placeholder::make('seo_diagnostics')->label('Diagnóstico rápido de SEO')->content(fn (Get $get): HtmlString => $this->seoDiagnostics($get))->columnSpanFull(),
                     ]),
                 ]),
                 Tab::make('Inicio')->key('inicio', isInheritable: false)->icon('heroicon-o-home')->schema([
@@ -448,6 +451,29 @@ class Settings extends Page
         return new HtmlString('<div class="settings-brand-previews"><div class="settings-brand-preview settings-brand-preview--light">'.$render($light).'<span>Fondo claro</span></div><div class="settings-brand-preview">'.$render($dark).'<span>Fondo oscuro</span></div></div>');
     }
 
+    private function seoDiagnostics(Get $get): HtmlString
+    {
+        $isProd = app()->isProduction();
+        $isHttps = str_starts_with((string) config('app.url'), 'https://') || request()->isSecure();
+        $indexableOpt = (bool) $get('indexable');
+        $effectiveIndexable = $isProd && $indexableOpt;
+
+        $badge = static function (bool $ok, string $okText, string $failText): string {
+            $color = $ok ? '#34d399' : '#fbbf24';
+            $icon = $ok ? '✓' : '⚠';
+
+            return '<div style="display:flex;align-items:center;gap:8px;font-size:13px;"><span style="color:'.$color.';font-weight:700;">'.$icon.'</span><span>'.e($ok ? $okText : $failText).'</span></div>';
+        };
+
+        $html = '<div style="display:grid;gap:6px;padding:12px 14px;border-radius:10px;border:1px solid rgba(255,255,255,0.12);background:rgba(255,255,255,0.03);">'
+            .$badge($isProd, 'Entorno: Producción (APP_ENV=production)', 'Entorno actual: '.app()->environment().' (cambia APP_ENV=production en .env para indexar)')
+            .$badge($isHttps, 'HTTPS activo en APP_URL / petición', 'HTTPS no detectado en APP_URL ('.config('app.url').')')
+            .$badge($effectiveIndexable, 'Indexación efectiva: ACTIVA (index, follow + sitemap completo)', 'Indexación efectiva: DESACTIVADA (se enviará noindex)')
+            .'</div>';
+
+        return new HtmlString($html);
+    }
+
     /** @return array<string, array{label: string, style: string}> */
     public function brandIconResults(): array
     {
@@ -473,8 +499,23 @@ class Settings extends Page
     {
         return Form::make([EmbeddedSchema::make('form')])->id('form')->extraAttributes(['novalidate' => true])->livewireSubmitHandler('save')->footer([Actions::make([
             Action::make('save')->label('Guardar cambios')->icon('heroicon-o-check')->submit('save'),
+            Action::make('clearCache')->label('Limpiar caché')->icon('heroicon-o-arrow-path')->color('gray')->action('clearSiteCache'),
             Action::make('view')->label('Ver sitio')->icon('heroicon-o-arrow-up-right')->color('gray')->url(fn (): string => route('home'))->openUrlInNewTab(),
         ])->extraAttributes(['class' => 'settings-save-bar'])]);
+    }
+
+    public function clearSiteCache(): void
+    {
+        abort_unless(static::canAccess(), 403);
+        app(HomeLayoutService::class)->flushCache();
+        Cache::forget(HotTitleService::CACHE_KEY);
+        Cache::forget('catalog.nav_genres');
+        Cache::forget('catalog.nav_qualities');
+        Cache::forget('catalog.nav_years');
+        Cache::forget('catalog.languages_data');
+        Cache::forget('catalog.quality_priorities');
+        Cache::forget('catalog.quality_colors');
+        Notification::make()->title('Caché limpiada')->body('El inicio, menú y etiquetas HOT se actualizarán al instante.')->success()->send();
     }
 
     protected function tmdbStatus(): string
@@ -563,6 +604,7 @@ class Settings extends Page
             return;
         }
         $this->rememberData();
+        app(HomeLayoutService::class)->flushCache();
         Notification::make()->title('Configuración guardada')->body('Los cambios ya están activos en el sitio.')->success()->send();
     }
 }

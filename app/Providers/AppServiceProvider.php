@@ -14,7 +14,10 @@ use App\Models\Quality;
 use App\Models\Season;
 use App\Models\Series;
 use App\Models\User;
+use App\Services\ContentRequestFulfillmentService;
+use App\Services\HomeLayoutService;
 use App\Services\HotTitleService;
+use App\Services\MediaCatalog;
 use App\Services\MembershipSettingsService;
 use App\Services\Network\SatelliteSyncService;
 use App\Services\SeoService;
@@ -116,6 +119,26 @@ class AppServiceProvider extends ServiceProvider
 
         Movie::saved($scheduleNetworkWebhook);
         Series::saved($scheduleNetworkWebhook);
+
+        $fulfillRequests = static function (Movie|Series $media): void {
+            if (! MediaCatalog::isPublic($media)) {
+                return;
+            }
+
+            app(ContentRequestFulfillmentService::class)->fulfillForMedia($media);
+        };
+
+        Movie::saved($fulfillRequests);
+        Series::saved($fulfillRequests);
+
+        $flushHomeCache = static function (): void {
+            app(HomeLayoutService::class)->flushCache();
+        };
+
+        Movie::saved($flushHomeCache);
+        Movie::deleted($flushHomeCache);
+        Series::saved($flushHomeCache);
+        Series::deleted($flushHomeCache);
         Language::deleted(function (): void {
             Cache::forget('catalog.languages');
             Cache::forget('catalog.languages_data');

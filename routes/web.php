@@ -61,6 +61,7 @@ Route::middleware(['auth', PrivateAccountResponse::class])->group(function (): v
 });
 
 Route::get('/robots.txt', [SeoController::class, 'robots'])->name('seo.robots');
+Route::get('/manifest.webmanifest', [SeoController::class, 'manifest'])->name('seo.manifest');
 Route::get('/sitemap.xml', [SeoController::class, 'sitemap'])->name('seo.sitemap');
 Route::get('/sitemaps/{section}.xml', [SeoController::class, 'contentSitemap'])
     ->whereIn('section', ['pages', 'movies', 'series', 'seasons', 'episodes'])
