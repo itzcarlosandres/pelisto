@@ -121,7 +121,7 @@
             @if(! empty($series->editorial_content))
                 <div class="movie-overview media-editorial-section">
                     <div class="section-heading"><h2>Análisis y detalles</h2></div>
-                    <div class="media-editorial-content">{!! $series->editorial_content !!}</div>
+                    <div class="media-editorial-content">{!! \App\Support\HtmlSanitizer::cleanEditorial($series->editorial_content) !!}</div>
                 </div>
             @endif
         </section>

@@ -4,8 +4,10 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Jobs\ImportCinecalidadMovieJob;
+use App\Services\Scraper\CinecalidadClient;
 use App\Services\Scraper\CinecalidadImporter;
 use App\Services\Scraper\ImportTracker;
+use App\Support\SafeScraperUrl;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -39,11 +41,11 @@ class CinecalidadApiController extends Controller
         }
     }
 
-    public function importMovie(Request $request, ImportTracker $tracker): JsonResponse
+    public function importMovie(Request $request, ImportTracker $tracker, CinecalidadClient $client): JsonResponse
     {
         $url = trim((string) $request->input('url'));
-        if ($url === '' || ! filter_var($url, FILTER_VALIDATE_URL)) {
-            return response()->json(['success' => false, 'message' => 'La URL proporcionada no es válida.'], 422);
+        if (! SafeScraperUrl::isAllowed($url, $client->getBaseUrl())) {
+            return response()->json(['success' => false, 'message' => 'La URL proporcionada no es válida o no pertenece a Cinecalidad.'], 422);
         }
 
         $trackingId = (string) Str::uuid();

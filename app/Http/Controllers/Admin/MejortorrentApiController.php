@@ -13,6 +13,7 @@ use App\Services\Scraper\ImportTracker;
 use App\Services\Scraper\MejortorrentClient;
 use App\Services\Scraper\MejortorrentImporter;
 use App\Services\SettingsService;
+use App\Support\SafeScraperUrl;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -112,8 +113,9 @@ class MejortorrentApiController extends Controller
     public function importMovie(Request $request, ImportTracker $tracker): JsonResponse
     {
         $url = trim((string) $request->input('url'));
-        if (empty($url) || ! filter_var($url, FILTER_VALIDATE_URL)) {
-            return response()->json(['success' => false, 'message' => 'La URL proporcionada no es válida.'], 422);
+        $baseUrl = app(MejortorrentClient::class)->getBaseUrl();
+        if (! SafeScraperUrl::isAllowed($url, $baseUrl)) {
+            return response()->json(['success' => false, 'message' => 'La URL proporcionada no es válida o no pertenece al portal configurado.'], 422);
         }
 
         $quality = (string) $request->input('quality', 'all');
@@ -152,8 +154,9 @@ class MejortorrentApiController extends Controller
     public function importSeries(Request $request, ImportTracker $tracker): JsonResponse
     {
         $url = trim((string) $request->input('url'));
-        if (empty($url) || ! filter_var($url, FILTER_VALIDATE_URL)) {
-            return response()->json(['success' => false, 'message' => 'La URL proporcionada no es válida.'], 422);
+        $baseUrl = app(MejortorrentClient::class)->getBaseUrl();
+        if (! SafeScraperUrl::isAllowed($url, $baseUrl)) {
+            return response()->json(['success' => false, 'message' => 'La URL proporcionada no es válida o no pertenece al portal configurado.'], 422);
         }
 
         $force = $request->boolean('force');

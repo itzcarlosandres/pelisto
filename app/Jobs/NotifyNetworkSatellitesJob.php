@@ -22,11 +22,20 @@ class NotifyNetworkSatellitesJob implements ShouldQueue
 
         foreach ($satellites as $satellite) {
             $url = rtrim($satellite->url, '/').'/api/v1/network/webhook';
+            $hub = rtrim(url('/'), '/');
+            $timestamp = (string) now()->timestamp;
+            $signature = hash_hmac('sha256', $hub.'|'.$timestamp, (string) $satellite->token_hash);
+
             try {
-                Http::timeout(5)->post($url, [
-                    'hub' => url('/'),
-                    'event' => 'catalog.updated',
-                ]);
+                Http::timeout(5)
+                    ->withHeaders([
+                        'X-Network-Timestamp' => $timestamp,
+                        'X-Network-Signature' => $signature,
+                    ])
+                    ->post($url, [
+                        'hub' => $hub,
+                        'event' => 'catalog.updated',
+                    ]);
             } catch (Throwable) {
                 // Los satélites tienen respaldo automático por cron cada 5 minutos
             }

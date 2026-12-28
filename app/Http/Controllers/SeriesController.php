@@ -8,6 +8,7 @@ use App\Models\Quality;
 use App\Models\Season;
 use App\Models\Series;
 use App\Models\Torrent;
+use App\Services\DownloadQuotaService;
 use App\Services\HotTitleService;
 use App\Services\RecommendationService;
 use App\Services\SettingsService;
@@ -167,17 +168,27 @@ class SeriesController extends Controller
         abort_unless(in_array($series->status, ['published', 'returning', 'ended'], true), 404);
     }
 
-    public function downloadTorrent(Torrent $torrent)
+    public function downloadTorrent(Request $request, Torrent $torrent, DownloadQuotaService $quotaService)
     {
         abort_unless($torrent->isPubliclyAvailable(), 404);
 
         if (! empty($torrent->torrent_file_path) && (Storage::disk('public')->exists($torrent->torrent_file_path) || Storage::disk('local')->exists($torrent->torrent_file_path))) {
-            return app(DownloadController::class)->file($torrent);
+            return app(DownloadController::class)->file($request, $torrent, $quotaService);
         }
 
         if ($torrent->safe_magnet_link) {
+            $quota = $quotaService->status($request, $request->user());
+            if (! $quota['allowed']) {
+                $target = $quota['requires_login']
+                    ? route('login', ['return' => url()->previous()])
+                    : route('membership.index');
+
+                return redirect()->to($target)->with('error', $quotaService->blockedMessage($quota));
+            }
+
             $torrent->increment('downloads_count');
             app(HotTitleService::class)->evaluateTorrent($torrent);
+            $quotaService->consume($request, $request->user());
 
             return redirect()->away($torrent->safe_magnet_link);
         }

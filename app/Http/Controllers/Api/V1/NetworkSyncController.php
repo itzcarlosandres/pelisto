@@ -159,9 +159,22 @@ class NetworkSyncController extends Controller
 
         $configuredHub = rtrim(trim((string) $settings->get('satellite_hub_url', '')), '/');
         $incomingHub = rtrim(trim((string) $request->input('hub', '')), '/');
+        $configuredToken = trim((string) $settings->get('satellite_hub_token', ''));
 
-        if ($configuredHub === '' || $incomingHub === '' || ! hash_equals($configuredHub, $incomingHub)) {
+        if ($configuredHub === '' || $incomingHub === '' || $configuredToken === '' || ! hash_equals($configuredHub, $incomingHub)) {
             return response()->json(['ok' => false, 'message' => 'Origen no autorizado.'], 401);
+        }
+
+        $timestamp = trim((string) $request->header('X-Network-Timestamp', ''));
+        $signature = strtolower(trim((string) $request->header('X-Network-Signature', '')));
+
+        if (! ctype_digit($timestamp) || abs(now()->timestamp - (int) $timestamp) > 300 || $signature === '') {
+            return response()->json(['ok' => false, 'message' => 'Firma ausente o expirada.'], 401);
+        }
+
+        $expected = hash_hmac('sha256', $configuredHub.'|'.$timestamp, hash('sha256', $configuredToken));
+        if (! hash_equals($expected, $signature)) {
+            return response()->json(['ok' => false, 'message' => 'Firma inválida.'], 401);
         }
 
         Artisan::queue('network:sync');
