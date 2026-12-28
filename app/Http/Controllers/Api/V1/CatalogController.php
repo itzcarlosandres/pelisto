@@ -251,9 +251,12 @@ class CatalogController extends Controller
 
     public function launcherVersion(): JsonResponse
     {
+        $version = (string) env('LAUNCHER_LATEST_VERSION', '0.1.0');
+        $defaultDownloadUrl = "https://github.com/itzcarlosandres/pelismaratonlauncher/releases/latest/download/PelisMaraton_{$version}_x64-setup.exe";
+
         return response()->json([
-            'version' => (string) env('LAUNCHER_LATEST_VERSION', '0.1.0'),
-            'download_url' => (string) env('LAUNCHER_DOWNLOAD_URL', url('/descubrir')),
+            'version' => $version,
+            'download_url' => (string) env('LAUNCHER_DOWNLOAD_URL', $defaultDownloadUrl),
             'notes' => 'Mejoras de notificaciones nativas, bandeja del sistema, buscador Ctrl+K y carátulas de episodios.',
         ]);
     }

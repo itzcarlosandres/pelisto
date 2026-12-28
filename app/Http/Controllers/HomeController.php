@@ -72,10 +72,13 @@ class HomeController extends Controller
 
     public function launcher(): View
     {
+        $version = (string) env('LAUNCHER_LATEST_VERSION', '0.1.0');
+        $defaultDownloadUrl = "https://github.com/itzcarlosandres/pelismaratonlauncher/releases/latest/download/PelisMaraton_{$version}_x64-setup.exe";
+
         return view('launcher.index', [
-            'version' => (string) env('LAUNCHER_LATEST_VERSION', '0.1.0'),
-            'downloadUrl' => (string) env('LAUNCHER_DOWNLOAD_URL', 'https://github.com/itzcarlosandres/pelismaratonlauncher/releases/latest'),
-            'repoUrl' => 'https://github.com/itzcarlosandres/pelismaratonlauncher',
+            'version' => $version,
+            'downloadUrl' => (string) env('LAUNCHER_DOWNLOAD_URL', $defaultDownloadUrl),
+            'repoUrl' => 'https://github.com/itzcarlosandres/pelismaratonlauncher/releases',
             'moviesCount' => Movie::published()->count(),
             'seriesCount' => Series::published()->count(),
         ]);
