@@ -93,8 +93,9 @@
 .series-empty { display: grid; justify-items: start; gap: 12px; padding-block: 48px; color: var(--series-muted); }
 .series-empty h3 { font-size: 18px; color: #e6e9f1; }
 .series-empty p { font-size: 13px; line-height: 1.8; }
-.series-about { display: grid; gap: 16px; align-content: start; border-left: 0; padding-left: 0; }
-.series-about__card { display: block; border: 1px solid rgba(255, 255, 255, 0.075); border-radius: 14px; background: rgba(255, 255, 255, 0.024); padding: 16px; }
+.series-about { display: grid; gap: 24px; align-content: start; border-left: 1px solid var(--series-line); padding-left: 28px; }
+.series-about__card { display: block; border: 0; border-radius: 0; background: transparent; padding: 0; }
+.series-about__card + .series-about__card { border-top: 1px solid var(--series-line); padding-top: 22px; }
 .series-about__accordion-btn { display: none; }
 .series-about__panel, .series-about__panel-inner { display: block; }
 .series-about__grid { display: grid; gap: 14px; }
