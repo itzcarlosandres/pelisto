@@ -125,7 +125,7 @@
                 </div>
             @endif
         </section>
-        <aside class="series-about" aria-labelledby="about-heading" x-data="{ aboutOpen: true, castOpen: false }">
+        <aside class="series-about" aria-labelledby="about-heading" x-data="{ aboutOpen: true, castOpen: false, showAllCast: false }">
             <div class="series-about__card" :class="{ 'is-open': aboutOpen }">
                 <button type="button" class="series-about__accordion-btn" @click="aboutOpen = !aboutOpen" :aria-expanded="aboutOpen" aria-controls="series-about-panel">
                     <span>Sobre la serie</span>
@@ -134,11 +134,15 @@
                 <div id="series-about-panel" class="series-about__panel">
                     <div class="series-about__panel-inner">
                         <div class="series-about__grid">
-                            <div class="series-about__poster"><img src="{{ $series->poster_url }}" alt="Póster de {{ $series->title }}" loading="lazy"></div>
                             <h2 id="about-heading">Sobre la serie</h2>
-                            <dl class="series-about__details">
-                                @if($series->original_title)<div><dt>Título original</dt><dd>{{ $series->original_title }}</dd></div>@endif
-                                @if($series->creators->isNotEmpty())<div><dt>Creación</dt><dd>{{ $series->creators->pluck('name')->join(', ') }}</dd></div>@endif
+                            <div class="series-about__top">
+                                <div class="series-about__poster"><img src="{{ $series->poster_url }}" alt="Póster de {{ $series->title }}" loading="lazy"></div>
+                                <dl class="series-about__details">
+                                    @if($series->original_title)<div><dt>Título original</dt><dd>{{ $series->original_title }}</dd></div>@endif
+                                    @if($series->creators->isNotEmpty())<div><dt>Creación</dt><dd>{{ $series->creators->pluck('name')->join(', ') }}</dd></div>@endif
+                                </dl>
+                            </div>
+                            <dl class="series-about__stats">
                                 <div><dt>Temporadas</dt><dd>{{ $series->number_of_seasons }}</dd></div>
                                 @if($series->number_of_episodes)<div><dt>Capítulos</dt><dd>{{ $series->number_of_episodes }}</dd></div>@endif
                             </dl>
@@ -155,15 +159,24 @@
                     </button>
                     <div id="series-cast-panel" class="series-about__panel">
                         <div class="series-about__panel-inner">
-                            <h2>Reparto principal</h2>
+                            <div class="series-about__cast-head">
+                                <h2>Reparto principal</h2>
+                                <span class="series-about__count">{{ $series->actors->count() }}</span>
+                            </div>
                             <div class="series-cast">
                                 @foreach($series->actors as $actor)
-                                    <div class="series-cast__person">
+                                    <div class="series-cast__person" @if($loop->index >= 6) x-show="showAllCast" x-cloak @endif>
                                         @if($actor->profile_path)<img src="{{ asset('storage/'.$actor->profile_path) }}" alt="" loading="lazy">@else<span class="series-cast__initials" aria-hidden="true">{{ Str::upper(Str::substr($actor->name, 0, 1)) }}</span>@endif
                                         <div><strong>{{ $actor->name }}</strong>@if($actor->pivot->character_name)<span>{{ $actor->pivot->character_name }}</span>@endif</div>
                                     </div>
                                 @endforeach
                             </div>
+                            @if($series->actors->count() > 6)
+                                <button type="button" class="series-about__cast-toggle" @click="showAllCast = !showAllCast">
+                                    <span x-text="showAllCast ? 'Mostrar menos' : 'Ver todo el reparto (+{{ $series->actors->count() - 6 }})'"></span>
+                                    <x-heroicon-o-chevron-down class="size-3.5" ::class="{ 'rotate-180': showAllCast }" />
+                                </button>
+                            @endif
                         </div>
                     </div>
                 </div>
