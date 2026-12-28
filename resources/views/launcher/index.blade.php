@@ -1,51 +1,39 @@
 @extends('layouts.app')
 
 @section('content')
-<section class="launcher-page">
+<section class="launcher-page" x-data="{ shown: false }" x-init="requestAnimationFrame(() => shown = true)" :class="{ 'is-ready': shown }">
+    <div class="launcher-ambient" aria-hidden="true"></div>
+
     <div class="site-shell launcher-hero">
         <div class="launcher-hero__copy">
-            <div class="launcher-brand-badge">
-                <img src="{{ asset('images/launcher-icon.png') }}" alt="{{ $site['name'] }} Launcher" width="44" height="44">
-                <div>
-                    <strong>{{ $site['name'] }} Launcher</strong>
-                    <span>Versión {{ $version }} · Windows 10 / 11 (64-bit)</span>
-                </div>
+            <div class="launcher-brand-badge launcher-reveal" style="--d: 0ms;">
+                <img src="{{ asset('images/launcher-icon.png') }}" alt="{{ $site['name'] }} Launcher" width="36" height="36">
+                <span>{{ $site['name'] }} para Windows · v{{ $version }}</span>
             </div>
 
-            <h1>Tu catálogo de cine y series, directo en tu escritorio.</h1>
-            <p class="launcher-hero__lead">
-                Explora {{ number_format($moviesCount + $seriesCount) }} películas y series sin abrir el navegador. Descarga torrents con motor integrado, recibe avisos de estrenos en Windows y busca en segundos con <kbd>Ctrl</kbd>+<kbd>K</kbd>.
+            <h1 class="launcher-reveal" style="--d: 70ms;">Cine y series en tu escritorio, sin navegador.</h1>
+            <p class="launcher-hero__lead launcher-reveal" style="--d: 140ms;">
+                {{ number_format($moviesCount + $seriesCount) }} títulos con motor torrent integrado, buscador <kbd>Ctrl</kbd>+<kbd>K</kbd> y avisos nativos de estrenos.
             </p>
 
-            <div class="launcher-hero__actions">
+            <div class="launcher-hero__actions launcher-reveal" style="--d: 210ms;">
                 <a class="launcher-btn launcher-btn--primary" href="{{ $downloadUrl }}" target="_blank" rel="noopener noreferrer">
-                    <x-heroicon-o-arrow-down-tray class="size-5" />
+                    <x-heroicon-o-arrow-down-tray class="size-4" />
                     <span>Descargar para Windows</span>
                     <small>v{{ $version }}</small>
                 </a>
                 <a class="launcher-btn launcher-btn--ghost" href="{{ auth()->check() ? route('account.devices') : route('login', ['return' => '/mi-cuenta/dispositivos']) }}">
-                    <x-heroicon-o-link class="size-4" />
                     <span>Vincular dispositivo</span>
+                    <x-heroicon-o-arrow-right class="size-4" />
                 </a>
             </div>
 
-            <dl class="launcher-meta">
-                <div>
-                    <dt>Instalación</dt>
-                    <dd>Instalador oficial (.exe / .msi)</dd>
-                </div>
-                <div>
-                    <dt>Motor integrado</dt>
-                    <dd>Descargas sin cliente externo</dd>
-                </div>
-                <div>
-                    <dt>Actualizaciones</dt>
-                    <dd>Automáticas desde la app</dd>
-                </div>
-            </dl>
+            <p class="launcher-footnote launcher-reveal" style="--d: 270ms;">
+                Windows 10 / 11 (64-bit) · Instalador oficial (.exe / .msi) · Actualización automática
+            </p>
         </div>
 
-        <div class="launcher-hero__media">
+        <div class="launcher-hero__media launcher-reveal" style="--d: 160ms;">
             <div class="launcher-window">
                 <div class="launcher-window__bar" aria-hidden="true">
                     <span></span><span></span><span></span>
@@ -58,70 +46,66 @@
 
     <div class="site-shell launcher-features">
         <div class="launcher-section-head">
-            <h2>Diseñado para descargar rápido, sin ruido</h2>
-            <p>Todo lo que usas en la web, optimizado para escritorio con controles nativos de Windows.</p>
+            <h2>Todo lo esencial, en una app nativa</h2>
+            <p>Rápida al abrir, silenciosa en segundo plano.</p>
         </div>
 
         <div class="launcher-features__grid">
             <article class="launcher-feature">
                 <div class="launcher-feature__icon"><x-heroicon-o-arrow-down-circle class="size-5" /></div>
-                <h3>Motor BitTorrent integrado</h3>
-                <p>Inicia, pausa, reanuda o abre la carpeta de tus descargas directamente dentro del launcher, sin configurar programas externos.</p>
+                <h3>Motor torrent integrado</h3>
+                <p>Descarga, pausa o reanuda desde la misma ventana sin clientes externos.</p>
             </article>
             <article class="launcher-feature">
                 <div class="launcher-feature__icon"><x-heroicon-o-magnifying-glass class="size-5" /></div>
-                <h3>Buscador instantáneo Ctrl+K</h3>
-                <p>Filtra al instante por película, serie, calidad (4K, 1080p, 720p), idioma (Latino, Castellano, VOSE), año o género.</p>
+                <h3>Buscador Ctrl+K</h3>
+                <p>Filtra en milisegundos por calidad, idioma, año o género.</p>
             </article>
             <article class="launcher-feature">
                 <div class="launcher-feature__icon"><x-heroicon-o-bell-alert class="size-5" /></div>
-                <h3>Alertas nativas en Windows</h3>
-                <p>Recibe notificaciones con carátula cuando llegan nuevos estrenos y mantén el launcher en segundo plano junto al reloj.</p>
+                <h3>Avisos en Windows</h3>
+                <p>Notificaciones nativas con carátula cada vez que llega un estreno.</p>
             </article>
             <article class="launcher-feature">
                 <div class="launcher-feature__icon"><x-heroicon-o-device-phone-mobile class="size-5" /></div>
                 <h3>Vinculación en 1 clic</h3>
-                <p>Conecta tu PC con tu cuenta mediante código seguro desde <a href="{{ route('account.devices') }}">Dispositivos</a> para sincronizar tu biblioteca y pedidos.</p>
+                <p>Sincroniza tu lista y pedidos desde <a href="{{ route('account.devices') }}">Dispositivos</a>.</p>
             </article>
         </div>
     </div>
 
     <div class="site-shell launcher-steps">
-        <div class="launcher-steps__box">
-            <div>
-                <h2>En marcha en menos de un minuto</h2>
-                <p>Instalación limpia, actualización automática y acceso completo a tu catálogo.</p>
-            </div>
+        <div class="launcher-steps__bar">
             <ol class="launcher-steps__list">
                 <li>
                     <span>01</span>
                     <div>
                         <strong>Descarga el instalador</strong>
-                        <p>Obtén la última versión oficial para Windows 10 u 11 (64-bit).</p>
+                        <p>Ejecutable oficial para Windows 64-bit.</p>
                     </div>
                 </li>
                 <li>
                     <span>02</span>
                     <div>
                         <strong>Vincula tu cuenta</strong>
-                        <p>Inicia sesión desde el navegador en un clic o con tu correo.</p>
+                        <p>Autoriza tu PC en segundos desde el navegador.</p>
                     </div>
                 </li>
                 <li>
                     <span>03</span>
                     <div>
-                        <strong>Elige calidad y descarga</strong>
-                        <p>Selecciona 4K, 1080p o 720p y guarda directo en tu carpeta.</p>
+                        <strong>Elige y descarga</strong>
+                        <p>Selecciona 4K, 1080p o 720p directo a tu carpeta.</p>
                     </div>
                 </li>
             </ol>
             <div class="launcher-steps__cta">
                 <a class="launcher-btn launcher-btn--primary" href="{{ $downloadUrl }}" target="_blank" rel="noopener noreferrer">
-                    <x-heroicon-o-arrow-down-tray class="size-5" />
-                    <span>Descargar Launcher v{{ $version }}</span>
+                    <x-heroicon-o-arrow-down-tray class="size-4" />
+                    <span>Descargar v{{ $version }}</span>
                 </a>
                 <a class="launcher-btn launcher-btn--ghost" href="{{ $repoUrl }}" target="_blank" rel="noopener noreferrer">
-                    <span>Ver lanzamientos en GitHub</span>
+                    <span>GitHub</span>
                     <x-heroicon-o-arrow-top-right-on-square class="size-4" />
                 </a>
             </div>
