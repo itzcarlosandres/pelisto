@@ -1033,7 +1033,7 @@ dialog::backdrop { background: rgba(4, 7, 13, 0.78); backdrop-filter: blur(8px);
     .site-shell { width: calc(100% - 40px); }
     .site-header__inner { min-height: 64px; gap: 12px; }
     .site-brand { font-size: 24px; }
-    .site-header__inner > .site-brand { min-width: 0; max-width: calc(100% - 104px); overflow: hidden; text-overflow: ellipsis; }
+    .site-header__inner > .site-brand { min-width: 0; max-width: calc(100% - 104px); overflow: visible; }
     .site-header__actions { gap: 8px; }
     .hero-slide { min-height: 600px; padding: 210px 24px 98px; }
     .hero-slide h2 { font-size: 36px; }
@@ -1767,15 +1767,23 @@ dialog::backdrop { background: rgba(4, 7, 13, 0.78); backdrop-filter: blur(8px);
 .brand-mark-wrap { position: relative; display: inline-flex; align-items: center; }
 .brand-mark-wrap--xmas .brand-mark__xmas-hat {
     position: absolute;
-    top: -11px;
-    left: -9px;
-    width: 24px;
-    height: 19px;
+    top: -6px;
+    left: -5px;
+    width: 20px;
+    height: 16px;
     pointer-events: none;
-    transform: rotate(-15deg);
+    transform: rotate(-14deg);
     transform-origin: center;
     filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.55));
     z-index: 2;
+}
+@media (max-width: 600px) {
+    .brand-mark-wrap--xmas .brand-mark__xmas-hat {
+        top: -5px;
+        left: -4px;
+        width: 16px;
+        height: 13px;
+    }
 }
 .xmas-atmosphere {
     position: fixed;
