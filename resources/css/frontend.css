@@ -299,7 +299,7 @@ input[type="search"]::-webkit-search-cancel-button { display: none; }
 .site-header { position: sticky; top: 0; z-index: 40; background: var(--cinema-bg); border-bottom: 1px solid var(--cinema-line); }
 .site-header--home { position: absolute; inset: 0 0 auto; background: linear-gradient(180deg, color-mix(in srgb, var(--cinema-bg) 94%, transparent), color-mix(in srgb, var(--cinema-bg) 58%, transparent) 64%, transparent); border-bottom: 0; }
 .site-header__inner { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 24px; min-height: 76px; }
-.site-header__inner > .site-brand { flex: none; max-width: none; overflow: visible; padding-block: 5px; padding-right: 6px; line-height: 1.25; }
+.site-header__inner > .site-brand { flex: none; max-width: none; overflow: visible; padding-block: 2px; padding-right: 6px; line-height: 1.25; }
 .site-header .brand-mark__image { max-width: 100%; }
 .site-brand { display: inline-flex; align-items: center; font-size: 29px; line-height: 1; font-weight: 800; letter-spacing: -.04em; font-style: italic; color: white; white-space: nowrap; }
 .site-brand .brand-mark { display: inline-flex; align-items: center; gap: .34em; min-width: 0; }
@@ -1032,6 +1032,7 @@ dialog::backdrop { background: rgba(4, 7, 13, 0.78); backdrop-filter: blur(8px);
 @media (max-width: 600px) {
     .site-shell { width: calc(100% - 40px); }
     .site-header__inner { min-height: 64px; gap: 12px; }
+    .site-header .brand-mark__image { max-height: 42px; max-width: min(var(--cinema-logo-max-width, 260px), 170px); }
     .site-brand { font-size: 24px; }
     .site-header__inner > .site-brand { min-width: 0; max-width: calc(100% - 104px); overflow: visible; }
     .site-header__actions { gap: 8px; }
