@@ -144,20 +144,37 @@ class SeoController extends Controller
         $bgColor = trim((string) ($site['theme_bg_color'] ?? '#080b11')) ?: '#080b11';
         $accentColor = trim((string) ($site['theme_accent_color'] ?? '#6366f1')) ?: '#6366f1';
 
-        $icons = [
-            [
-                'src' => asset('images/pwa-icon-192.png'),
-                'sizes' => '192x192',
-                'type' => 'image/png',
-                'purpose' => 'any maskable',
-            ],
-            [
-                'src' => asset('images/pwa-icon-512.png'),
-                'sizes' => '512x512',
-                'type' => 'image/png',
-                'purpose' => 'any maskable',
-            ],
-        ];
+        $customIcon = ! empty($site['pwa_icon']) ? $site['pwa_icon'] : ($site['favicon'] ?? null);
+
+        $icons = $customIcon
+            ? [
+                [
+                    'src' => asset('storage/'.$customIcon),
+                    'sizes' => '192x192',
+                    'type' => 'image/png',
+                    'purpose' => 'any maskable',
+                ],
+                [
+                    'src' => asset('storage/'.$customIcon),
+                    'sizes' => '512x512',
+                    'type' => 'image/png',
+                    'purpose' => 'any maskable',
+                ],
+            ]
+            : [
+                [
+                    'src' => asset('images/pwa-icon-192.png'),
+                    'sizes' => '192x192',
+                    'type' => 'image/png',
+                    'purpose' => 'any maskable',
+                ],
+                [
+                    'src' => asset('images/pwa-icon-512.png'),
+                    'sizes' => '512x512',
+                    'type' => 'image/png',
+                    'purpose' => 'any maskable',
+                ],
+            ];
 
         $payload = [
             'name' => $name,

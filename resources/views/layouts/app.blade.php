@@ -18,9 +18,10 @@
     <meta name="twitter:title" content="{{ $seo['title'] }}">
     <meta name="twitter:description" content="{{ $seo['description'] }}">
     @if($seo['image'])<meta property="og:image" content="{{ $seo['image'] }}"><meta name="twitter:image" content="{{ $seo['image'] }}">@endif
+    @php($pwaTouchIcon = ! empty($site['pwa_icon']) ? asset('storage/'.$site['pwa_icon']) : ($site['favicon'] ? asset('storage/'.$site['favicon']) : asset('images/pwa-icon-192.png')))
     @if($site['favicon'])<link rel="icon" type="image/png" href="{{ asset('storage/'.$site['favicon']) }}">@else<link rel="icon" type="image/png" href="{{ asset('images/pwa-icon-192.png') }}">@endif
     <link rel="manifest" href="{{ route('seo.manifest') }}">
-    <link rel="apple-touch-icon" href="{{ $site['favicon'] ? asset('storage/'.$site['favicon']) : asset('images/pwa-icon-192.png') }}">
+    <link rel="apple-touch-icon" href="{{ $pwaTouchIcon }}">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">

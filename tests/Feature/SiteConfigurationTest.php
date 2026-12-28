@@ -397,6 +397,16 @@ class SiteConfigurationTest extends TestCase
             ->assertHeader('Content-Type', 'application/manifest+json; charset=UTF-8')
             ->assertJsonPath('display', 'standalone')
             ->assertJsonCount(2, 'icons');
+
+        $this->configure(['favicon' => 'site-assets/custom-fav.png']);
+        $this->get('/manifest.webmanifest')
+            ->assertOk()
+            ->assertJsonPath('icons.0.src', asset('storage/site-assets/custom-fav.png'));
+
+        $this->configure(['pwa_icon' => 'site-assets/custom-pwa.png']);
+        $this->get('/manifest.webmanifest')
+            ->assertOk()
+            ->assertJsonPath('icons.0.src', asset('storage/site-assets/custom-pwa.png'));
     }
 
     public function test_publishing_movie_auto_fulfills_matching_content_request_and_notifies_user(): void

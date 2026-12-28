@@ -143,6 +143,7 @@ class Settings extends Page
                         TextInput::make('footer')->validationMessages($this->messages())->label('Texto del pie de página')->maxLength(250)->columnSpanFull(),
                         TextInput::make('logo_alt')->validationMessages($this->messages())->label('Texto alternativo del logo')->required()->maxLength(100),
                         $this->image('favicon', 'Favicon', true),
+                        $this->image('pwa_icon', 'Icono de App (PWA)', true)->helperText('Opcional (PNG cuadrado 512×512). Si está vacío, usa automáticamente el Favicon de la web.'),
                         $this->image('logo_light', 'Logo para fondo claro')->visible(fn (Get $get): bool => $get('brand_mode') === 'image')->dehydratedWhenHidden(),
                         $this->image('logo_dark', 'Logo para fondo oscuro')->visible(fn (Get $get): bool => $get('brand_mode') === 'image')->dehydratedWhenHidden(),
                         $this->number('logo_height', 'Alto del logo (px)', 24, 96, 36)->live()->helperText('Ajusta la altura del logo en la barra superior (24 a 96 px).')->visible(fn (Get $get): bool => $get('brand_mode') === 'image')->dehydratedWhenHidden(),

@@ -17,7 +17,7 @@ return [
     'brand_mode' => 'text', 'brand_icon' => 'heroicon-o-film',
     'tagline' => 'Tu catálogo de cine y series, en un solo lugar.',
     'footer' => 'Cine para explorar. Historias para descubrir.',
-    'logo_light' => null, 'logo_dark' => null, 'logo_alt' => 'PelículasTorrent', 'favicon' => null,
+    'logo_light' => null, 'logo_dark' => null, 'logo_alt' => 'PelículasTorrent', 'favicon' => null, 'pwa_icon' => null,
     'logo_height' => 36, 'logo_max_width' => 260, 'logo_radius' => 0,
     'home_title' => 'PelículasTorrent — Descubre cine y series',
     'home_description' => 'Explora películas y series. Encuentra géneros, temporadas y opciones de descarga en un solo lugar.',
