@@ -126,6 +126,10 @@ class SeoService
             $title = 'Membresía — '.$site['name'];
             $description = 'Hazte miembro de '.$site['name'].': enlaces de descarga directa, insignia y prioridad en tus pedidos de contenido.';
         }
+        if (request()->routeIs('launcher.*')) {
+            $title = 'Launcher oficial para Windows — '.$site['name'];
+            $description = 'Descarga la app de escritorio de '.$site['name'].' para Windows con motor torrent integrado, buscador Ctrl+K y avisos de estrenos.';
+        }
         if (request()->routeIs('account.*', 'login', 'register', 'password.*')) {
             $indexable = false;
             $schema = null;

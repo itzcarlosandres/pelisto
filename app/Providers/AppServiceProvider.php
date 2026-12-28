@@ -148,7 +148,7 @@ class AppServiceProvider extends ServiceProvider
             $data = $view->getData();
             $view->with('publicComments', Comment::query()->where('media_type', $data['type'])->where('media_id', $data['item']->id)->where('status', 'approved')->with('user:id,name,membership_tier,membership_expires_at')->latest()->paginate(10, ['*'], 'comments_page'));
         });
-        View::composer(['home', 'welcome', 'layouts.app', 'movies.*', 'series.*', 'downloads.*', 'account.*', 'partials.catalog'], function ($view): void {
+        View::composer(['home', 'welcome', 'launcher.*', 'layouts.app', 'movies.*', 'series.*', 'downloads.*', 'account.*', 'partials.catalog'], function ($view): void {
             $view->with('site', app(SettingsService::class)->site());
         });
         View::composer(['home', 'movies.*', 'series.*', 'downloads.*', 'account.list', 'account.recommendations'], function ($view): void {

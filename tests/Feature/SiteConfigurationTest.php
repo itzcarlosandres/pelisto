@@ -433,6 +433,15 @@ class SiteConfigurationTest extends TestCase
         $this->assertSame(1, $user->notifications()->count());
     }
 
+    public function test_official_launcher_page_renders_with_version_and_download_link(): void
+    {
+        $this->get('/launcher')
+            ->assertOk()
+            ->assertSee('Launcher')
+            ->assertSee('Descargar para Windows')
+            ->assertSee('launcher-home.png');
+    }
+
     public function test_setting_batches_roll_back_without_invalidating_the_cache_on_failure(): void
     {
         app(SettingsService::class)->set('site', '{"name":"Antes"}');

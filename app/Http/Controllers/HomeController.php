@@ -70,6 +70,17 @@ class HomeController extends Controller
         return view('welcome', compact('latestItems', 'welcomeLanguages', 'welcomeQualities'));
     }
 
+    public function launcher(): View
+    {
+        return view('launcher.index', [
+            'version' => (string) env('LAUNCHER_LATEST_VERSION', '0.1.0'),
+            'downloadUrl' => (string) env('LAUNCHER_DOWNLOAD_URL', 'https://github.com/itzcarlosandres/pelismaratonlauncher/releases/latest'),
+            'repoUrl' => 'https://github.com/itzcarlosandres/pelismaratonlauncher',
+            'moviesCount' => Movie::published()->count(),
+            'seriesCount' => Series::published()->count(),
+        ]);
+    }
+
     public function index(HomeLayoutService $layout, RecommendationService $recommendations, Request $request): View
     {
         $qualities = Quality::where('is_active', true)->orderBy('sort_order')->get();

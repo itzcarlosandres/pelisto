@@ -73,6 +73,7 @@ Route::get('/proximos-estrenos', [HomeController::class, 'upcoming'])->name('upc
 Route::get('/bienvenida', [HomeController::class, 'welcome'])->name('welcome.preview');
 Route::get('/buscar', [HomeController::class, 'search'])->middleware('throttle:public-search')->name('search.ajax');
 Route::get('/membresia', [MembershipController::class, 'index'])->name('membership.index');
+Route::get('/launcher', [HomeController::class, 'launcher'])->name('launcher.index');
 
 Route::get('/peliculas', [MovieController::class, 'index'])->name('movies.index');
 Route::get('/pelicula/{movie:slug}', [MovieController::class, 'show'])->name('movie.show');
