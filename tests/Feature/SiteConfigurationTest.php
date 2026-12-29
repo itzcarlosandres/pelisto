@@ -11,11 +11,13 @@ use App\Models\Season;
 use App\Models\Series;
 use App\Models\Setting;
 use App\Models\User;
+use App\Services\LauncherReleaseService;
 use App\Services\SettingsService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Testing\File;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -435,11 +437,31 @@ class SiteConfigurationTest extends TestCase
 
     public function test_official_launcher_page_renders_with_version_and_download_link(): void
     {
+        Cache::forget(LauncherReleaseService::CACHE_KEY);
+        Http::fake([
+            'api.github.com/*' => Http::response([
+                'tag_name' => 'v0.2.5',
+                'html_url' => 'https://github.com/itzcarlosandres/pelismaratonlauncher/releases/tag/v0.2.5',
+                'body' => 'Nueva versión v0.2.5',
+                'assets' => [
+                    [
+                        'name' => 'PelisMaraton_0.2.5_x64-setup.exe',
+                        'browser_download_url' => 'https://github.com/itzcarlosandres/pelismaratonlauncher/releases/download/v0.2.5/PelisMaraton_0.2.5_x64-setup.exe',
+                    ],
+                ],
+            ], 200),
+        ]);
+
         $this->get('/launcher')
             ->assertOk()
-            ->assertSee('Launcher')
-            ->assertSee('Descargar para Windows')
+            ->assertSee('v0.2.5')
+            ->assertSee('PelisMaraton_0.2.5_x64-setup.exe')
             ->assertSee('launcher-home.png');
+
+        $this->getJson('/api/v1/launcher/version')
+            ->assertOk()
+            ->assertJsonPath('version', '0.2.5')
+            ->assertJsonPath('download_url', 'https://github.com/itzcarlosandres/pelismaratonlauncher/releases/download/v0.2.5/PelisMaraton_0.2.5_x64-setup.exe');
     }
 
     public function test_setting_batches_roll_back_without_invalidating_the_cache_on_failure(): void

@@ -10,6 +10,7 @@ use App\Models\Quality;
 use App\Models\Series;
 use App\Models\Torrent;
 use App\Services\CardTorrentMetadataService;
+use App\Services\LauncherReleaseService;
 use App\Services\SettingsService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -249,15 +250,14 @@ class CatalogController extends Controller
         ]);
     }
 
-    public function launcherVersion(): JsonResponse
+    public function launcherVersion(LauncherReleaseService $releases): JsonResponse
     {
-        $version = (string) env('LAUNCHER_LATEST_VERSION', '0.1.0');
-        $defaultDownloadUrl = "https://github.com/itzcarlosandres/pelismaratonlauncher/releases/latest/download/PelisMaraton_{$version}_x64-setup.exe";
+        $release = $releases->latest();
 
         return response()->json([
-            'version' => $version,
-            'download_url' => (string) env('LAUNCHER_DOWNLOAD_URL', $defaultDownloadUrl),
-            'notes' => 'Mejoras de notificaciones nativas, bandeja del sistema, buscador Ctrl+K y carátulas de episodios.',
+            'version' => $release['version'],
+            'download_url' => $release['download_url'],
+            'notes' => $release['notes'],
         ]);
     }
 

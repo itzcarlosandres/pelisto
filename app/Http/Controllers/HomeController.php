@@ -7,6 +7,7 @@ use App\Models\Movie;
 use App\Models\Quality;
 use App\Models\Series;
 use App\Services\HomeLayoutService;
+use App\Services\LauncherReleaseService;
 use App\Services\RecommendationService;
 use App\Services\SettingsService;
 use App\Services\UpcomingReleasesService;
@@ -70,15 +71,14 @@ class HomeController extends Controller
         return view('welcome', compact('latestItems', 'welcomeLanguages', 'welcomeQualities'));
     }
 
-    public function launcher(): View
+    public function launcher(LauncherReleaseService $releases): View
     {
-        $version = (string) env('LAUNCHER_LATEST_VERSION', '0.1.0');
-        $defaultDownloadUrl = "https://github.com/itzcarlosandres/pelismaratonlauncher/releases/latest/download/PelisMaraton_{$version}_x64-setup.exe";
+        $release = $releases->latest();
 
         return view('launcher.index', [
-            'version' => $version,
-            'downloadUrl' => (string) env('LAUNCHER_DOWNLOAD_URL', $defaultDownloadUrl),
-            'repoUrl' => 'https://github.com/itzcarlosandres/pelismaratonlauncher/releases',
+            'version' => $release['version'],
+            'downloadUrl' => $release['download_url'],
+            'repoUrl' => $release['release_url'],
             'moviesCount' => Movie::published()->count(),
             'seriesCount' => Series::published()->count(),
         ]);
