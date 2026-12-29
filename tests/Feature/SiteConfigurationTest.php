@@ -6,6 +6,7 @@ use App\Filament\Pages\Settings;
 use App\Filament\Resources\Movies\Pages\EditMovie;
 use App\Filament\Resources\Series\Pages\EditSeries;
 use App\Models\Episode;
+use App\Models\Genre;
 use App\Models\Movie;
 use App\Models\Season;
 use App\Models\Series;
@@ -433,6 +434,12 @@ class SiteConfigurationTest extends TestCase
         $this->assertSame('available', $contentRequest->status);
         $this->assertSame($movie->id, $contentRequest->available_id);
         $this->assertSame(1, $user->notifications()->count());
+
+        $this->actingAs($user)
+            ->get('/')
+            ->assertOk()
+            ->assertSee('user-menu__notif-dot')
+            ->assertSee('user-menu__badge');
     }
 
     public function test_official_launcher_page_renders_with_version_and_download_link(): void
@@ -448,6 +455,14 @@ class SiteConfigurationTest extends TestCase
                         'name' => 'PelisMaraton_0.2.5_x64-setup.exe',
                         'browser_download_url' => 'https://github.com/itzcarlosandres/pelismaratonlauncher/releases/download/v0.2.5/PelisMaraton_0.2.5_x64-setup.exe',
                     ],
+                    [
+                        'name' => 'PelisMaraton_0.2.5_aarch64.dmg',
+                        'browser_download_url' => 'https://github.com/itzcarlosandres/pelismaratonlauncher/releases/download/v0.2.5/PelisMaraton_0.2.5_aarch64.dmg',
+                    ],
+                    [
+                        'name' => 'PelisMaraton_0.2.5_amd64.AppImage',
+                        'browser_download_url' => 'https://github.com/itzcarlosandres/pelismaratonlauncher/releases/download/v0.2.5/PelisMaraton_0.2.5_amd64.AppImage',
+                    ],
                 ],
             ], 200),
         ]);
@@ -456,6 +471,8 @@ class SiteConfigurationTest extends TestCase
             ->assertOk()
             ->assertSee('v0.2.5')
             ->assertSee('PelisMaraton_0.2.5_x64-setup.exe')
+            ->assertSee('PelisMaraton_0.2.5_aarch64.dmg')
+            ->assertSee('PelisMaraton_0.2.5_amd64.AppImage')
             ->assertSee('launcher-home.png');
 
         $this->getJson('/api/v1/launcher/version')
@@ -481,5 +498,29 @@ class SiteConfigurationTest extends TestCase
         }
         $this->assertDatabaseHas('settings', ['key' => 'site', 'value' => '{"name":"Antes"}']);
         $this->assertSame(['site' => '{"name":"Antes"}'], Cache::get('app.settings'));
+    }
+
+    public function test_api_catalog_exposes_hot_badge_and_documentales_filter(): void
+    {
+        Cache::forget('catalog.hot_ids');
+
+        $docGenre = Genre::create(['name' => 'Documental', 'slug' => 'documental']);
+        $actionGenre = Genre::create(['name' => 'Acción', 'slug' => 'accion']);
+
+        $docMovie = Movie::factory()->create(['title' => 'Planeta Azul', 'views_count' => 120]);
+        $docMovie->genres()->attach($docGenre);
+
+        $actionMovie = Movie::factory()->create(['title' => 'Misión Rápida', 'views_count' => 10]);
+        $actionMovie->genres()->attach($actionGenre);
+
+        $this->getJson('/api/v1/catalog?type=documentales')
+            ->assertOk()
+            ->assertJsonCount(1, 'items')
+            ->assertJsonPath('items.0.id', $docMovie->id)
+            ->assertJsonPath('items.0.is_hot', true);
+
+        $this->getJson('/api/v1/catalog?type=movies')
+            ->assertOk()
+            ->assertJsonCount(2, 'items');
     }
 }

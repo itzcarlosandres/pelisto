@@ -8,6 +8,8 @@
 .user-menu__avatar{width:32px;height:32px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:linear-gradient(135deg,#1d2436,#131826);color:#dedaff}
 .user-menu__avatar img{width:100%;height:100%;object-fit:cover}
 .user-menu__member-dot{position:absolute;left:24px;bottom:1px;width:15px;height:15px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,#fde68a,#f59e0b);color:#1a1204;border:2px solid #0b0e14}
+.user-menu__notif-dot{position:absolute;top:2px;left:26px;width:10px;height:10px;border-radius:50%;background:#f43f5e;border:2px solid #0b0e14;box-shadow:0 0 0 2px rgba(244,63,94,.25)}
+.user-menu__badge{margin-left:auto;display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:rgba(244,63,94,.2);border:1px solid rgba(244,63,94,.45);color:#fda4af;font-size:11px;font-weight:700;font-variant-numeric:tabular-nums}
 .user-menu__chevron{color:var(--cinema-muted);transition:transform .2s cubic-bezier(.16,1,.3,1),color .18s ease}
 .user-menu__chevron.is-open{transform:rotate(180deg);color:var(--cinema-accent)}
 .user-menu__panel{position:absolute;top:calc(100% + 10px);right:0;z-index:60;width:264px;border-radius:14px;border:1px solid rgba(255,255,255,.12);background:rgba(13,17,27,.96);backdrop-filter:blur(16px);box-shadow:0 24px 48px -12px rgba(0,0,0,.75);overflow:hidden}

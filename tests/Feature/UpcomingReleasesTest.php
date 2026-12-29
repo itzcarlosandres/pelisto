@@ -107,5 +107,13 @@ class UpcomingReleasesTest extends TestCase
             ->assertOk()
             ->assertSee('Próximos estrenos')
             ->assertSee('Estreno Futuro');
+
+        $this->getJson('/api/v1/upcoming?limit=10')
+            ->assertOk()
+            ->assertJsonCount(3, 'items')
+            ->assertJsonPath('items.0.tmdb_id', 555001)
+            ->assertJsonPath('items.0.available', true)
+            ->assertJsonPath('items.1.tmdb_id', 555002)
+            ->assertJsonPath('items.1.available', false);
     }
 }

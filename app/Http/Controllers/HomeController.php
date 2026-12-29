@@ -78,6 +78,8 @@ class HomeController extends Controller
         return view('launcher.index', [
             'version' => $release['version'],
             'downloadUrl' => $release['download_url'],
+            'macosUrl' => $release['macos_url'],
+            'linuxUrl' => $release['linux_url'],
             'repoUrl' => $release['release_url'],
             'moviesCount' => Movie::published()->count(),
             'seriesCount' => Series::published()->count(),

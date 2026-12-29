@@ -29,7 +29,13 @@
             </div>
 
             <p class="launcher-footnote launcher-reveal" style="--d: 270ms;">
-                Windows 10 / 11 (64-bit) · Instalador oficial (.exe / .msi) · Actualización automática
+                Windows 10 / 11 (64-bit) · Instalador oficial (.exe) · Actualización automática
+                @if(! empty($macosUrl) || ! empty($linuxUrl))
+                    <span class="launcher-alt-os">
+                        @if(! empty($macosUrl)) · <a href="{{ $macosUrl }}" target="_blank" rel="noopener noreferrer">macOS (.dmg)</a>@endif
+                        @if(! empty($linuxUrl)) · <a href="{{ $linuxUrl }}" target="_blank" rel="noopener noreferrer">Linux</a>@endif
+                    </span>
+                @endif
             </p>
         </div>
 

@@ -10,8 +10,10 @@ use App\Models\Quality;
 use App\Models\Series;
 use App\Models\Torrent;
 use App\Services\CardTorrentMetadataService;
+use App\Services\HotTitleService;
 use App\Services\LauncherReleaseService;
 use App\Services\SettingsService;
+use App\Services\UpcomingReleasesService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -22,9 +24,13 @@ class CatalogController extends Controller
     /** @var array<string, string>|null */
     private ?array $qualityColorsCache = null;
 
+    /** @var array{movies: list<int>, series: list<int>}|null */
+    private ?array $hotIdsCache = null;
+
     public function __construct(
         protected CardTorrentMetadataService $cardMetadata,
         protected SettingsService $settings,
+        protected HotTitleService $hotTitles,
     ) {}
 
     public function home(): JsonResponse
@@ -125,9 +131,13 @@ class CatalogController extends Controller
         $priorities = Quality::query()->pluck('sort_order', 'name')->all();
 
         $items = collect();
+        $isDocumentary = $type === 'documentales';
 
-        if (in_array($type, ['all', 'movies', 'movie'], true)) {
+        if (in_array($type, ['all', 'movies', 'movie', 'documentales'], true)) {
             $movieQuery = Movie::published()->with(['genres:id,name,slug', 'torrents']);
+            if ($isDocumentary) {
+                $movieQuery->whereHas('genres', fn ($sub) => $sub->whereIn('slug', ['documental', 'documentales']));
+            }
             if ($q !== '') {
                 $movieQuery->where(function ($sub) use ($q): void {
                     $sub->where('title', 'like', "%{$q}%")->orWhere('original_title', 'like', "%{$q}%");
@@ -152,8 +162,11 @@ class CatalogController extends Controller
             );
         }
 
-        if (in_array($type, ['all', 'series'], true)) {
+        if (in_array($type, ['all', 'series', 'documentales'], true)) {
             $seriesQuery = Series::published()->with(['genres:id,name,slug', 'torrents']);
+            if ($isDocumentary) {
+                $seriesQuery->whereHas('genres', fn ($sub) => $sub->whereIn('slug', ['documental', 'documentales']));
+            }
             if ($q !== '') {
                 $seriesQuery->where(function ($sub) use ($q): void {
                     $sub->where('title', 'like', "%{$q}%")->orWhere('original_title', 'like', "%{$q}%");
@@ -247,6 +260,15 @@ class CatalogController extends Controller
         return response()->json([
             'items' => $items,
             'server_time' => now()->toIso8601String(),
+        ]);
+    }
+
+    public function upcoming(Request $request, UpcomingReleasesService $upcoming): JsonResponse
+    {
+        $limit = max(1, min(48, $request->integer('limit', 24)));
+
+        return response()->json([
+            'items' => $upcoming->list($limit)->values()->all(),
         ]);
     }
 
@@ -359,6 +381,7 @@ class CatalogController extends Controller
             'quality' => $meta['quality'] ?? null,
             'quality_color' => $this->qualityColor($meta['quality'] ?? null),
             'size' => $meta['size'] ?? null,
+            'is_hot' => in_array($movie->id, $this->hotIds()['movies'], true),
             'languages' => isset($meta['languages'])
                 ? $meta['languages']->map(fn ($l): array => ['code' => $l->code, 'name' => $l->name, 'flag' => $l->flag])->values()
                 : [],
@@ -388,6 +411,7 @@ class CatalogController extends Controller
             'quality' => $meta['quality'] ?? null,
             'quality_color' => $this->qualityColor($meta['quality'] ?? null),
             'size' => $meta['size'] ?? null,
+            'is_hot' => in_array($series->id, $this->hotIds()['series'], true),
             'languages' => isset($meta['languages'])
                 ? $meta['languages']->map(fn ($l): array => ['code' => $l->code, 'name' => $l->name, 'flag' => $l->flag])->values()
                 : [],
@@ -427,5 +451,13 @@ class CatalogController extends Controller
         );
 
         return $this->qualityColorsCache[$quality] ?? null;
+    }
+
+    /**
+     * @return array{movies: list<int>, series: list<int>}
+     */
+    private function hotIds(): array
+    {
+        return $this->hotIdsCache ??= $this->hotTitles->activeIds();
     }
 }

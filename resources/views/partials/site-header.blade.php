@@ -42,6 +42,7 @@
             <button class="site-search-button site-search-button--icon" type="button" @click="requestSearch()" aria-label="Buscar películas y series" title="Buscar películas y series"><x-heroicon-o-magnifying-glass class="size-4" /></button>
             @auth
                 @php($headerUser = auth()->user())
+                @php($unreadRequestsCount = $headerUser->unreadNotifications()->where('type', \App\Notifications\ContentRequestAvailableNotification::class)->count())
                 <div class="user-menu" x-data="{ open: false }" @mouseenter="open = true" @mouseleave="open = false" @click.outside="open = false" @keydown.escape.window="open = false">
                     <button type="button" @class(['user-menu__trigger', 'user-menu__trigger--member' => $isMember]) @click="open = !open" :aria-expanded="open" aria-haspopup="menu" aria-label="Menú de usuario ({{ $headerUser->name }})">
                         <span class="user-menu__avatar">
@@ -51,6 +52,9 @@
                                 <x-heroicon-o-user class="size-4" />
                             @endif
                         </span>
+                        @if($unreadRequestsCount > 0)
+                            <span class="user-menu__notif-dot" title="{{ $unreadRequestsCount }} pedido(s) disponible(s)" aria-hidden="true"></span>
+                        @endif
                         @if($isMember)
                             <span class="user-menu__member-dot" title="Miembro {{ $membershipBadge['label'] }}">
                                 <x-heroicon-s-star class="size-2.5" />
@@ -93,7 +97,13 @@
                             <a href="{{ route('account.recommendations') }}" role="menuitem"><x-heroicon-o-sparkles class="size-4" /><span>Para ti</span></a>
                             <a href="{{ route('account.membership') }}" role="menuitem"><x-heroicon-o-star class="size-4" /><span>Membresía</span></a>
                             <a href="{{ route('account.comments') }}" role="menuitem"><x-heroicon-o-chat-bubble-left class="size-4" /><span>Mis comentarios</span></a>
-                            <a href="{{ route('account.requests') }}" role="menuitem"><x-heroicon-o-inbox class="size-4" /><span>Mis pedidos</span></a>
+                            <a href="{{ route('account.requests') }}" role="menuitem">
+                                <x-heroicon-o-inbox class="size-4" />
+                                <span>Mis pedidos</span>
+                                @if($unreadRequestsCount > 0)
+                                    <span class="user-menu__badge">{{ $unreadRequestsCount }}</span>
+                                @endif
+                            </a>
                             @if($headerUser->is_admin)
                                 <a href="{{ url('/admin') }}" role="menuitem"><x-heroicon-o-cog-6-tooth class="size-4" /><span>Panel Admin</span></a>
                             @endif
@@ -159,6 +169,9 @@
         <div class="site-menu-dialog__heading"><h2 id="site-menu-title">Explorar el catálogo</h2><button class="icon-button" type="button" @click="closeMobile()" aria-label="Cerrar menú" autofocus><x-heroicon-o-x-mark class="size-5" /></button></div>
         <nav class="site-menu-links" aria-label="Navegación móvil">
             <a href="{{ auth()->check() ? route('account.list') : route('login') }}">{{ auth()->check() ? 'Mi cuenta' : 'Acceder' }}@if($isMember)<span class="membership-badge membership-badge--{{ $membershipBadge['color'] }}">{{ $membershipBadge['label'] }}</span>@endif<x-heroicon-o-user-circle class="size-5" /></a>
+            @if(auth()->check() && isset($unreadRequestsCount) && $unreadRequestsCount > 0)
+                <a href="{{ route('account.requests') }}">Mis pedidos <span class="user-menu__badge">{{ $unreadRequestsCount }}</span><x-heroicon-o-inbox class="size-5" /></a>
+            @endif
             @if(config('membership.show_membership_nav', true))
                 <a class="site-menu-membership" href="{{ route('membership.index') }}">Membresía<x-heroicon-o-sparkles class="size-5" /></a>
             @endif

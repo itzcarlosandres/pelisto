@@ -14,7 +14,7 @@ class LauncherReleaseService
 
     private const RELEASES_PAGE = 'https://github.com/itzcarlosandres/pelismaratonlauncher/releases';
 
-    /** @return array{version: string, download_url: string, release_url: string, notes: string} */
+    /** @return array{version: string, download_url: string, macos_url: ?string, linux_url: ?string, release_url: string, notes: string} */
     public function latest(): array
     {
         $fallbackVersion = ltrim((string) env('LAUNCHER_LATEST_VERSION', '0.1.0'), 'vV');
@@ -22,12 +22,14 @@ class LauncherReleaseService
             'LAUNCHER_DOWNLOAD_URL',
             "https://github.com/itzcarlosandres/pelismaratonlauncher/releases/latest/download/PelisMaraton_{$fallbackVersion}_x64-setup.exe"
         );
-        $defaultNotes = 'Motor torrent integrado, notificaciones nativas en Windows, bandeja del sistema y buscador rápido Ctrl+K.';
+        $defaultNotes = 'Motor torrent integrado, notificaciones nativas, bandeja del sistema y buscador rápido Ctrl+K.';
 
         if (filled(env('LAUNCHER_DOWNLOAD_URL'))) {
             return [
                 'version' => $fallbackVersion,
                 'download_url' => $fallbackUrl,
+                'macos_url' => null,
+                'linux_url' => null,
                 'release_url' => self::RELEASES_PAGE,
                 'notes' => $defaultNotes,
             ];
@@ -45,9 +47,12 @@ class LauncherReleaseService
                     $data = $response->json();
                     $tag = trim((string) ($data['tag_name'] ?? ''));
                     $version = ltrim($tag, 'vV') ?: $fallbackVersion;
+                    $assets = collect((array) ($data['assets'] ?? []));
 
-                    $exeAsset = collect((array) ($data['assets'] ?? []))
-                        ->first(fn (array $asset): bool => str_ends_with(strtolower((string) ($asset['name'] ?? '')), '.exe'));
+                    $exeAsset = $assets->first(fn (array $asset): bool => str_ends_with(strtolower((string) ($asset['name'] ?? '')), '.exe'));
+                    $macAsset = $assets->first(fn (array $asset): bool => str_ends_with(strtolower((string) ($asset['name'] ?? '')), '.dmg'));
+                    $linuxAsset = $assets->first(fn (array $asset): bool => str_ends_with(strtolower((string) ($asset['name'] ?? '')), '.appimage'))
+                        ?? $assets->first(fn (array $asset): bool => str_ends_with(strtolower((string) ($asset['name'] ?? '')), '.deb'));
 
                     $downloadUrl = (string) ($exeAsset['browser_download_url'] ?? "https://github.com/itzcarlosandres/pelismaratonlauncher/releases/latest/download/PelisMaraton_{$version}_x64-setup.exe");
                     $body = trim((string) ($data['body'] ?? ''));
@@ -55,6 +60,8 @@ class LauncherReleaseService
                     return [
                         'version' => $version,
                         'download_url' => $downloadUrl,
+                        'macos_url' => isset($macAsset['browser_download_url']) ? (string) $macAsset['browser_download_url'] : null,
+                        'linux_url' => isset($linuxAsset['browser_download_url']) ? (string) $linuxAsset['browser_download_url'] : null,
                         'release_url' => (string) ($data['html_url'] ?? self::RELEASES_PAGE),
                         'notes' => $body !== '' ? $body : $defaultNotes,
                     ];
@@ -66,6 +73,8 @@ class LauncherReleaseService
             return [
                 'version' => $fallbackVersion,
                 'download_url' => $fallbackUrl,
+                'macos_url' => null,
+                'linux_url' => null,
                 'release_url' => self::RELEASES_PAGE,
                 'notes' => $defaultNotes,
             ];
