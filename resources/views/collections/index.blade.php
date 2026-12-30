@@ -46,7 +46,7 @@
             @endforeach
         </div>
 
-        <div style="margin-top:28px;">
+        <div class="catalog-pagination">
             {{ $collections->links() }}
         </div>
     @else
