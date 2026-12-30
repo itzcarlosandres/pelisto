@@ -19,7 +19,7 @@
 
         <div class="ny-modal__pill">
             <x-heroicon-s-sparkles class="size-3.5" aria-hidden="true" />
-            <span>{{ $nyIsEve ? 'Cuenta regresiva · '.$nyYear : 'Año Nuevo · '.$nyYear }}</span>
+            <span id="ny-modal-pill-text">{{ $nyIsEve ? 'Cuenta regresiva · '.$nyYear : 'Año Nuevo · '.$nyYear }}</span>
         </div>
 
         <h2 id="ny-modal-title" class="ny-modal__title">
@@ -30,7 +30,7 @@
             @endif
         </h2>
 
-        <p class="ny-modal__lead">
+        <p class="ny-modal__lead" id="ny-modal-lead">
             @if($nyIsEve)
                 Gracias por acompañarnos este año en {{ $site['name'] }}. Prepara las palomitas para recibir el {{ $nyYear }} con el mejor cine y series.
             @else
@@ -70,11 +70,13 @@
 
 <button type="button" class="ny-floating-pill" id="ny-floating-pill" aria-label="Abrir bienvenida de Año Nuevo {{ $nyYear }}">
     <span class="ny-floating-pill__dot" aria-hidden="true"></span>
-    @if($nyIsEve)
-        <span class="ny-floating-pill__text">Faltan <strong id="ny-fab-timer">00:00:00</strong> para {{ $nyYear }}</span>
-    @else
-        <span class="ny-floating-pill__text"><strong>¡Feliz {{ $nyYear }}!</strong> · Ver bienvenida</span>
-    @endif
+    <span class="ny-floating-pill__text" id="ny-fab-text">
+        @if($nyIsEve)
+            Faltan <strong id="ny-fab-timer">00:00:00</strong> para {{ $nyYear }}
+        @else
+            <strong>¡Feliz {{ $nyYear }}!</strong> · Ver bienvenida
+        @endif
+    </span>
 </button>
 
 <script>
@@ -139,6 +141,37 @@
 
         const cdEl = document.getElementById('ny-countdown');
         const fabTimerEl = document.getElementById('ny-fab-timer');
+        const fabTextEl = document.getElementById('ny-fab-text');
+        const modalPillEl = document.getElementById('ny-modal-pill-text');
+        const modalTitleEl = document.getElementById('ny-modal-title');
+        const modalLeadEl = document.getElementById('ny-modal-lead');
+        const siteName = @json($site['name']);
+        let transitioned = false;
+        let triggerBurst = null;
+
+        const switchToNewYear = () => {
+            if (transitioned) return;
+            transitioned = true;
+            if (cdEl) cdEl.hidden = true;
+            if (modalPillEl) modalPillEl.textContent = `Año Nuevo · ${targetYear}`;
+            if (modalTitleEl) modalTitleEl.textContent = `¡Feliz Año Nuevo ${targetYear}!`;
+            if (modalLeadEl) modalLeadEl.textContent = `Gracias por acompañarnos otro año de cine y series en ${siteName}. Que este ${targetYear} venga cargado de grandes estrenos.`;
+            if (ctaBtn) {
+                const span = ctaBtn.querySelector('span');
+                if (span) span.textContent = 'Empezar el maratón';
+            }
+            if (fabTextEl) {
+                fabTextEl.innerHTML = `<strong>¡Feliz ${targetYear}!</strong> · Ver bienvenida`;
+            }
+            if (typeof triggerBurst === 'function') {
+                triggerBurst();
+            }
+            if (modal && modal.hidden) {
+                modal.hidden = false;
+                requestAnimationFrame(() => modal.classList.add('is-visible'));
+            }
+        };
+
         if (cdEl || fabTimerEl) {
             const hEl = document.getElementById('ny-cd-hours');
             const mEl = document.getElementById('ny-cd-mins');
@@ -153,6 +186,9 @@
                 if (mEl) mEl.textContent = mins;
                 if (sEl) sEl.textContent = secs;
                 if (fabTimerEl) fabTimerEl.textContent = `${hours}:${mins}:${secs}`;
+                if (diff === 0 && !transitioned) {
+                    switchToNewYear();
+                }
             };
             tick();
             window.setInterval(tick, 1000);
@@ -195,22 +231,30 @@
             });
         }
 
-        for (let i = 0; i < burstCount; i++) {
-            const angle = -Math.PI / 2 + (Math.random() - 0.5) * 1.4;
-            const speed = 4 + Math.random() * 7;
-            pieces.push({
-                x: w / 2 + (Math.random() - 0.5) * 180,
-                y: h * 0.38 + (Math.random() - 0.5) * 60,
-                w: 6 + Math.random() * 6,
-                h: 4 + Math.random() * 4,
-                vx: Math.cos(angle) * speed,
-                vy: Math.sin(angle) * speed - 2,
-                rot: Math.random() * Math.PI * 2,
-                vRot: (Math.random() - 0.5) * 0.16,
-                color: palette[i % palette.length],
-                alpha: 0.95,
-                ambient: false,
-            });
+        const spawnBurst = (count) => {
+            for (let i = 0; i < count; i++) {
+                const angle = -Math.PI / 2 + (Math.random() - 0.5) * 1.4;
+                const speed = 4 + Math.random() * 7;
+                pieces.push({
+                    x: w / 2 + (Math.random() - 0.5) * 180,
+                    y: h * 0.38 + (Math.random() - 0.5) * 60,
+                    w: 6 + Math.random() * 6,
+                    h: 4 + Math.random() * 4,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed - 2,
+                    rot: Math.random() * Math.PI * 2,
+                    vRot: (Math.random() - 0.5) * 0.16,
+                    color: palette[i % palette.length],
+                    alpha: 0.95,
+                    ambient: false,
+                });
+            }
+        };
+
+        triggerBurst = () => spawnBurst(window.innerWidth < 768 ? 45 : 85);
+
+        if (burstCount > 0) {
+            spawnBurst(burstCount);
         }
 
         const draw = () => {
