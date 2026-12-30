@@ -80,6 +80,7 @@ class HomeController extends Controller
             'downloadUrl' => $release['download_url'],
             'macosUrl' => $release['macos_url'],
             'linuxUrl' => $release['linux_url'],
+            'linuxDebUrl' => $release['linux_deb_url'] ?? null,
             'repoUrl' => $release['release_url'],
             'moviesCount' => Movie::published()->count(),
             'seriesCount' => Series::published()->count(),

@@ -14,7 +14,7 @@ class LauncherReleaseService
 
     private const RELEASES_PAGE = 'https://github.com/itzcarlosandres/pelismaratonlauncher/releases';
 
-    /** @return array{version: string, download_url: string, macos_url: ?string, linux_url: ?string, release_url: string, notes: string} */
+    /** @return array{version: string, download_url: string, macos_url: ?string, linux_url: ?string, linux_deb_url: ?string, release_url: string, notes: string} */
     public function latest(): array
     {
         $fallbackVersion = ltrim((string) env('LAUNCHER_LATEST_VERSION', '0.1.0'), 'vV');
@@ -30,6 +30,7 @@ class LauncherReleaseService
                 'download_url' => $fallbackUrl,
                 'macos_url' => null,
                 'linux_url' => null,
+                'linux_deb_url' => null,
                 'release_url' => self::RELEASES_PAGE,
                 'notes' => $defaultNotes,
             ];
@@ -51,8 +52,8 @@ class LauncherReleaseService
 
                     $exeAsset = $assets->first(fn (array $asset): bool => str_ends_with(strtolower((string) ($asset['name'] ?? '')), '.exe'));
                     $macAsset = $assets->first(fn (array $asset): bool => str_ends_with(strtolower((string) ($asset['name'] ?? '')), '.dmg'));
-                    $linuxAsset = $assets->first(fn (array $asset): bool => str_ends_with(strtolower((string) ($asset['name'] ?? '')), '.appimage'))
-                        ?? $assets->first(fn (array $asset): bool => str_ends_with(strtolower((string) ($asset['name'] ?? '')), '.deb'));
+                    $linuxAppImageAsset = $assets->first(fn (array $asset): bool => str_ends_with(strtolower((string) ($asset['name'] ?? '')), '.appimage'));
+                    $linuxDebAsset = $assets->first(fn (array $asset): bool => str_ends_with(strtolower((string) ($asset['name'] ?? '')), '.deb'));
 
                     $downloadUrl = (string) ($exeAsset['browser_download_url'] ?? "https://github.com/itzcarlosandres/pelismaratonlauncher/releases/latest/download/PelisMaraton_{$version}_x64-setup.exe");
                     $body = trim((string) ($data['body'] ?? ''));
@@ -61,7 +62,8 @@ class LauncherReleaseService
                         'version' => $version,
                         'download_url' => $downloadUrl,
                         'macos_url' => isset($macAsset['browser_download_url']) ? (string) $macAsset['browser_download_url'] : null,
-                        'linux_url' => isset($linuxAsset['browser_download_url']) ? (string) $linuxAsset['browser_download_url'] : null,
+                        'linux_url' => isset($linuxAppImageAsset['browser_download_url']) ? (string) $linuxAppImageAsset['browser_download_url'] : (isset($linuxDebAsset['browser_download_url']) ? (string) $linuxDebAsset['browser_download_url'] : null),
+                        'linux_deb_url' => isset($linuxDebAsset['browser_download_url']) ? (string) $linuxDebAsset['browser_download_url'] : null,
                         'release_url' => (string) ($data['html_url'] ?? self::RELEASES_PAGE),
                         'notes' => $body !== '' ? $body : $defaultNotes,
                     ];
@@ -75,6 +77,7 @@ class LauncherReleaseService
                 'download_url' => $fallbackUrl,
                 'macos_url' => null,
                 'linux_url' => null,
+                'linux_deb_url' => null,
                 'release_url' => self::RELEASES_PAGE,
                 'notes' => $defaultNotes,
             ];

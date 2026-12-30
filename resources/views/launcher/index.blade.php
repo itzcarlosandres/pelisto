@@ -1,14 +1,39 @@
 @extends('layouts.app')
 
 @section('content')
-<section class="launcher-page" x-data="{ shown: false }" x-init="requestAnimationFrame(() => shown = true)" :class="{ 'is-ready': shown }">
+<section class="launcher-page"
+         x-data="{
+            shown: false,
+            os: (/Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent) && {{ ! empty($macosUrl) ? 'true' : 'false' }})
+                ? 'macos'
+                : ((/Linux|X11/i.test(navigator.platform || navigator.userAgent) && !/Android/i.test(navigator.userAgent) && {{ ! empty($linuxUrl) || ! empty($linuxDebUrl) ? 'true' : 'false' }})
+                    ? 'linux'
+                    : 'windows'),
+            urls: {
+                windows: @js($downloadUrl),
+                macos: @js($macosUrl ?: $downloadUrl),
+                linux: @js($linuxUrl ?: ($linuxDebUrl ?: $downloadUrl))
+            },
+            labels: {
+                windows: 'Descargar para Windows',
+                macos: 'Descargar para macOS',
+                linux: 'Descargar para Linux'
+            },
+            badges: {
+                windows: 'Windows',
+                macos: 'macOS',
+                linux: 'Linux'
+            }
+         }"
+         x-init="requestAnimationFrame(() => shown = true)"
+         :class="{ 'is-ready': shown }">
     <div class="launcher-ambient" aria-hidden="true"></div>
 
     <div class="site-shell launcher-hero">
         <div class="launcher-hero__copy">
             <div class="launcher-brand-badge launcher-reveal" style="--d: 0ms;">
                 <img src="{{ asset('images/launcher-icon.png') }}" alt="{{ $site['name'] }} Launcher" width="36" height="36">
-                <span>{{ $site['name'] }} para Windows · v{{ $version }}</span>
+                <span>{{ $site['name'] }} para <span x-text="badges[os]">Windows</span> · v{{ $version }}</span>
             </div>
 
             <h1 class="launcher-reveal" style="--d: 70ms;">Cine y series en tu escritorio, sin navegador.</h1>
@@ -17,9 +42,9 @@
             </p>
 
             <div class="launcher-hero__actions launcher-reveal" style="--d: 210ms;">
-                <a class="launcher-btn launcher-btn--primary" href="{{ $downloadUrl }}" target="_blank" rel="noopener noreferrer">
+                <a class="launcher-btn launcher-btn--primary" :href="urls[os]" href="{{ $downloadUrl }}" target="_blank" rel="noopener noreferrer">
                     <x-heroicon-o-arrow-down-tray class="size-4" />
-                    <span>Descargar para Windows</span>
+                    <span x-text="labels[os]">Descargar para Windows</span>
                     <small>v{{ $version }}</small>
                 </a>
                 <a class="launcher-btn launcher-btn--ghost" href="{{ auth()->check() ? route('account.devices') : route('login', ['return' => '/mi-cuenta/dispositivos']) }}">
@@ -28,14 +53,33 @@
                 </a>
             </div>
 
-            <p class="launcher-footnote launcher-reveal" style="--d: 270ms;">
-                Windows 10 / 11 (64-bit) · Instalador oficial (.exe) · Actualización automática
-                @if(! empty($macosUrl) || ! empty($linuxUrl))
-                    <span class="launcher-alt-os">
-                        @if(! empty($macosUrl)) · <a href="{{ $macosUrl }}" target="_blank" rel="noopener noreferrer">macOS (.dmg)</a>@endif
-                        @if(! empty($linuxUrl)) · <a href="{{ $linuxUrl }}" target="_blank" rel="noopener noreferrer">Linux</a>@endif
-                    </span>
+            <div class="launcher-os-pills launcher-reveal" style="--d: 260ms;" role="group" aria-label="Descargas por sistema operativo">
+                <a href="{{ $downloadUrl }}" target="_blank" rel="noopener noreferrer" class="launcher-os-pill" :class="{ 'is-current': os === 'windows' }">
+                    <strong>Windows</strong>
+                    <span>.exe</span>
+                </a>
+                @if(! empty($macosUrl))
+                    <a href="{{ $macosUrl }}" target="_blank" rel="noopener noreferrer" class="launcher-os-pill" :class="{ 'is-current': os === 'macos' }">
+                        <strong>macOS</strong>
+                        <span>.dmg</span>
+                    </a>
                 @endif
+                @if(! empty($linuxUrl))
+                    <a href="{{ $linuxUrl }}" target="_blank" rel="noopener noreferrer" class="launcher-os-pill" :class="{ 'is-current': os === 'linux' }">
+                        <strong>Linux</strong>
+                        <span>.AppImage</span>
+                    </a>
+                @endif
+                @if(! empty($linuxDebUrl) && $linuxDebUrl !== $linuxUrl)
+                    <a href="{{ $linuxDebUrl }}" target="_blank" rel="noopener noreferrer" class="launcher-os-pill" :class="{ 'is-current': os === 'linux' }">
+                        <strong>Debian / Ubuntu</strong>
+                        <span>.deb</span>
+                    </a>
+                @endif
+            </div>
+
+            <p class="launcher-footnote launcher-reveal" style="--d: 300ms;">
+                Compatible con Windows 10/11, macOS (Apple Silicon) y Linux 64-bit · Actualización automática
             </p>
         </div>
 
@@ -69,7 +113,7 @@
             </article>
             <article class="launcher-feature">
                 <div class="launcher-feature__icon"><x-heroicon-o-bell-alert class="size-5" /></div>
-                <h3>Avisos en Windows</h3>
+                <h3>Avisos en tu escritorio</h3>
                 <p>Notificaciones nativas con carátula cada vez que llega un estreno.</p>
             </article>
             <article class="launcher-feature">
@@ -87,7 +131,7 @@
                     <span>01</span>
                     <div>
                         <strong>Descarga el instalador</strong>
-                        <p>Ejecutable oficial para Windows 64-bit.</p>
+                        <p>Instalador oficial para Windows, macOS o Linux.</p>
                     </div>
                 </li>
                 <li>
