@@ -67,7 +67,10 @@
                             </span>
                         @endif
                         @if($isDoc)
-                            <span class="poster-card__pill poster-card__pill--doc">Documental</span>
+                            <span class="poster-card__pill poster-card__pill--doc">
+                                <x-heroicon-o-book-open class="size-3" aria-hidden="true" />
+                                <span>Documental</span>
+                            </span>
                         @elseif($isSeries)
                             <span class="poster-card__pill poster-card__pill--seasons" title="{{ $seasonsCount }} {{ $seasonsCount === 1 ? 'temporada' : 'temporadas' }}">{{ $seasonsCount }} {{ $seasonsCount === 1 ? 'Temp.' : 'Temps.' }}</span>
                         @endif
