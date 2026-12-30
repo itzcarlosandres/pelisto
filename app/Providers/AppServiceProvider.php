@@ -6,6 +6,7 @@ use App\Jobs\NotifyNetworkSatellitesJob;
 use App\Jobs\PublishToTelegramJob;
 use App\Models\Comment;
 use App\Models\Episode;
+use App\Models\Franchise;
 use App\Models\Genre;
 use App\Models\Language;
 use App\Models\Movie;
@@ -170,8 +171,10 @@ class AppServiceProvider extends ServiceProvider
         View::composer('layouts.app', function ($view): void {
             $data = $view->getData();
             $item = request()->routeIs('downloads.*') ? ($data['item'] ?? null) : null;
-            $resource = $data['movie'] ?? $data['episode'] ?? $data['season'] ?? $data['series'] ?? $item;
-            $resource = $resource instanceof Movie || $resource instanceof Series || $resource instanceof Season || $resource instanceof Episode ? $resource : null;
+            $resource = request()->routeIs('collections.show')
+                ? ($data['franchise'] ?? null)
+                : ($data['movie'] ?? $data['episode'] ?? $data['season'] ?? $data['series'] ?? $data['franchise'] ?? $item);
+            $resource = $resource instanceof Movie || $resource instanceof Series || $resource instanceof Season || $resource instanceof Episode || $resource instanceof Franchise ? $resource : null;
 
             $view->with('seo', app(SeoService::class)->metadata($resource));
         });

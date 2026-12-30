@@ -85,12 +85,14 @@ class FranchiseAutomationTest extends TestCase
 
         $this->get('/colecciones')
             ->assertOk()
+            ->assertSee('Colecciones y Sagas de Películas Completas', false)
             ->assertSee('Harry Potter - Colección')
             ->assertSee('2 películas');
 
         $this->get('/colecciones/'.$franchise->slug)
             ->assertOk()
-            ->assertSee('Harry Potter - Colección')
+            ->assertSee('Harry Potter - Colección — Saga completa (2 películas)', false)
+            ->assertSee('"@type":"CollectionPage"', false)
             ->assertSee('Harry Potter y la piedra filosofal')
             ->assertSee('Harry Potter y la cámara secreta')
             ->assertSee('Parte 1')

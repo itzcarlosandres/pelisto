@@ -34,12 +34,12 @@
     </div>
 
     <div class="poster-grid configurable-grid" style="--grid-desktop: 6; --grid-tablet: 4; --grid-mobile: 2;">
-        @foreach($movies as $index => $movie)
+        @foreach($movies as $index => $sagaMovie)
             <div style="display:flex;flex-direction:column;gap:6px;">
                 <span style="font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--cinema-accent);">
-                    Parte {{ $index + 1 }} @if($movie->release_year)· {{ $movie->release_year }}@endif
+                    Parte {{ $index + 1 }} @if($sagaMovie->release_year)· {{ $sagaMovie->release_year }}@endif
                 </span>
-                @include('partials.catalog-card', ['item' => $movie, 'type' => 'movie'])
+                @include('partials.catalog-card', ['item' => $sagaMovie, 'type' => 'movie'])
             </div>
         @endforeach
     </div>

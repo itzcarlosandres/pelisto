@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Episode;
+use App\Models\Franchise;
 use App\Models\Movie;
 use App\Models\Season;
 use App\Models\Series;
@@ -13,13 +14,14 @@ class SeoService
     public function __construct(private SettingsService $settings) {}
 
     /** @return array<string, mixed> */
-    public function metadata(Movie|Series|Season|Episode|null $resource = null): array
+    public function metadata(Movie|Series|Season|Episode|Franchise|null $resource = null): array
     {
         $site = $this->settings->site();
         $movie = $resource instanceof Movie ? $resource : null;
         $series = $resource instanceof Series ? $resource : null;
         $season = $resource instanceof Season ? $resource : null;
         $episode = $resource instanceof Episode ? $resource : null;
+        $franchise = $resource instanceof Franchise ? $resource : null;
         $item = $movie ?? $series;
         $parentSeries = $series ?? $season?->series ?? $episode?->series;
         $key = request()->routeIs('movies.index') ? 'movies' : (request()->routeIs('series.index') ? 'series' : 'home');
@@ -83,6 +85,53 @@ class SeoService
                 'duration' => $episode->duration_minutes ? 'PT'.$episode->duration_minutes.'M' : null,
                 'partOfSeason' => ['@type' => 'TVSeason', 'name' => $season->name ?: 'Temporada '.$season->season_number, 'url' => route('series.seasons.show', ['series' => $parentSeries, 'season' => $season->season_number])],
             ], fn ($value): bool => $value !== null && $value !== '' && $value !== []);
+        }
+        if ($franchise) {
+            $franchise->loadMissing(['movies' => fn ($query) => $query->published()->orderBy('release_year')->orderBy('id')]);
+            $count = $franchise->movies->count();
+            $countLabel = $count === 1 ? '1 película' : "{$count} películas";
+            $title = "{$franchise->name} — Saga completa ({$countLabel}) | {$site['name']}";
+
+            $overview = trim(strip_tags((string) $franchise->overview));
+            $description = mb_strlen($overview) >= 70
+                ? Str::limit($overview, 158)
+                : "Explora las {$countLabel} de {$franchise->name} en orden cronológico. Consulta sinopsis, reparto, valoraciones y opciones disponibles en {$site['name']}.";
+
+            $firstMovie = $franchise->movies->first();
+            $image = $franchise->backdrop_path
+                ? $franchise->backdrop_url
+                : ($franchise->poster_path
+                    ? $franchise->poster_url
+                    : ($firstMovie?->backdrop_path ? $firstMovie->backdrop_url : ($firstMovie?->poster_path ? $firstMovie->poster_url : $image)));
+
+            $schema = [
+                '@context' => 'https://schema.org',
+                '@type' => 'CollectionPage',
+                'name' => $franchise->name,
+                'description' => $description,
+                'url' => url()->current(),
+                'image' => $image,
+                'mainEntity' => [
+                    '@type' => 'ItemList',
+                    'numberOfItems' => $count,
+                    'itemListElement' => $franchise->movies->values()->map(fn (Movie $sagaMovie, int $index): array => [
+                        '@type' => 'ListItem',
+                        'position' => $index + 1,
+                        'name' => $sagaMovie->title,
+                        'url' => route('movie.show', $sagaMovie),
+                    ])->all(),
+                ],
+            ];
+        } elseif (request()->routeIs('collections.index')) {
+            $title = "Colecciones y Sagas de Películas Completas — {$site['name']}";
+            $description = "Explora todas las sagas y colecciones completas de películas en {$site['name']}. Franquicias ordenadas cronológicamente con sinopsis, reparto y calidades disponibles.";
+            $schema = [
+                '@context' => 'https://schema.org',
+                '@type' => 'CollectionPage',
+                'name' => $title,
+                'description' => $description,
+                'url' => url()->current(),
+            ];
         }
         if ($schema === null && request()->routeIs('home')) {
             $schema = [

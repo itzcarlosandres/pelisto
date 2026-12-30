@@ -46,6 +46,7 @@ class FranchiseController extends Controller
             ->get();
 
         abort_if($movies->isEmpty(), 404);
+        $franchise->setRelation('movies', $movies);
 
         $cardLanguages = Language::query()->get()->keyBy('code');
         $cardQualityPriorities = Quality::query()->pluck('sort_order', 'name')->all();
