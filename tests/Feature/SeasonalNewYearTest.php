@@ -16,13 +16,21 @@ class SeasonalNewYearTest extends TestCase
         parent::tearDown();
     }
 
-    public function test_new_year_welcome_activates_on_dec_31_and_jan_1_and_stops_on_jan_2(): void
+    public function test_new_year_welcome_activates_on_dec_30_through_jan_1_and_stops_on_jan_2(): void
     {
-        Carbon::setTestNow(Carbon::create(2026, 12, 30, 15, 0, 0));
+        Carbon::setTestNow(Carbon::create(2026, 12, 29, 15, 0, 0));
         $this->get('/')
             ->assertOk()
             ->assertSee('xmas-snow-canvas')
             ->assertDontSee('ny-welcome-modal');
+
+        Carbon::setTestNow(Carbon::create(2026, 12, 30, 15, 0, 0));
+        $this->get('/')
+            ->assertOk()
+            ->assertDontSee('xmas-snow-canvas')
+            ->assertSee('ny-floating-pill')
+            ->assertSee('ny-welcome-modal')
+            ->assertSee('¡Se acerca el 2027!');
 
         Carbon::setTestNow(Carbon::create(2026, 12, 31, 18, 0, 0));
         $this->get('/')

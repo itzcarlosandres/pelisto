@@ -2,6 +2,7 @@
     $nyYear = \App\Support\SeasonalTheme::newYearTarget();
     $nyIsEve = \App\Support\SeasonalTheme::isNewYearEve();
     $nyIsPreview = \App\Support\SeasonalTheme::previewMode() !== null;
+    $nyAutoOpenModal = $nyIsPreview || ! $nyIsEve;
 @endphp
 
 <canvas id="ny-confetti-canvas" class="ny-confetti" aria-hidden="true"></canvas>
@@ -83,6 +84,7 @@
     (() => {
         const isPreview = @json($nyIsPreview);
         const isEve = @json($nyIsEve);
+        const autoOpenModal = @json($nyAutoOpenModal);
         const targetYear = @json($nyYear);
         const storageKey = `pm_newyear_seen_${targetYear}_${isEve ? 'eve' : 'day'}`;
 
@@ -112,7 +114,7 @@
             }
         };
 
-        if (modal && !alreadySeen) {
+        if (modal && autoOpenModal && !alreadySeen) {
             modal.hidden = false;
             requestAnimationFrame(() => modal.classList.add('is-visible'));
         }
@@ -179,13 +181,20 @@
             const target = new Date(`${targetYear}-01-01T00:00:00`).getTime();
             const tick = () => {
                 const diff = Math.max(0, target - Date.now());
-                const hours = String(Math.floor(diff / 3600000)).padStart(2, '0');
+                const totalHours = Math.floor(diff / 3600000);
+                const days = Math.floor(totalHours / 24);
+                const hoursNum = days > 0 ? totalHours % 24 : totalHours;
+                const hours = String(hoursNum).padStart(2, '0');
                 const mins = String(Math.floor((diff % 3600000) / 60000)).padStart(2, '0');
                 const secs = String(Math.floor((diff % 60000) / 1000)).padStart(2, '0');
-                if (hEl) hEl.textContent = hours;
+                if (hEl) hEl.textContent = days > 0 ? `${days}d ${hours}` : hours;
                 if (mEl) mEl.textContent = mins;
                 if (sEl) sEl.textContent = secs;
-                if (fabTimerEl) fabTimerEl.textContent = `${hours}:${mins}:${secs}`;
+                if (fabTimerEl) {
+                    fabTimerEl.textContent = days > 0
+                        ? `${days}d ${hours}:${mins}:${secs}`
+                        : `${hours}:${mins}:${secs}`;
+                }
                 if (diff === 0 && !transitioned) {
                     switchToNewYear();
                 }

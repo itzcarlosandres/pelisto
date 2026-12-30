@@ -29,7 +29,7 @@ class SeasonalTheme
 
         $now = now();
 
-        return ($now->month === 12 && $now->day === 31)
+        return ($now->month === 12 && $now->day >= 30)
             || ($now->month === 1 && $now->day === 1);
     }
 
@@ -42,7 +42,7 @@ class SeasonalTheme
 
         $now = now();
 
-        return $now->month === 12 && $now->day === 31;
+        return $now->month === 12 && $now->day >= 30;
     }
 
     public static function isXmas(): bool
@@ -53,7 +53,7 @@ class SeasonalTheme
 
         $now = now();
 
-        return $now->month === 12 && $now->day < 31;
+        return $now->month === 12 && $now->day < 30;
     }
 
     public static function newYearTarget(): int
