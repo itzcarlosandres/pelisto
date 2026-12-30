@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Episode;
+use App\Models\Franchise;
 use App\Models\Movie;
 use App\Models\Season;
 use App\Models\Series;
@@ -81,13 +82,17 @@ class SeoController extends Controller
     /** @param callable(string, ?string): void $emit */
     private function emitBasePages(callable $emit, SettingsService $settings): void
     {
-        $routes = ['home', 'movies.index', 'series.index', 'documentales.index', 'membership.index', 'launcher.index'];
+        $routes = ['home', 'movies.index', 'series.index', 'documentales.index', 'collections.index', 'membership.index', 'launcher.index'];
         if ((bool) ($settings->site()['welcome_enabled'] ?? false)) {
             $routes[] = 'discover';
         }
 
         foreach ($routes as $name) {
             $emit(route($name));
+        }
+
+        foreach (Franchise::query()->whereHas('movies', fn ($q) => $q->published())->select(['id', 'slug', 'updated_at'])->lazyById(200) as $franchise) {
+            $emit(route('collections.show', $franchise->slug), $franchise->updated_at?->toAtomString());
         }
     }
 

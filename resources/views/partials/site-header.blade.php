@@ -11,6 +11,7 @@
         ['label' => 'Películas', 'url' => route('movies.index'), 'active' => $movieContext, 'icon' => 'film'],
         ['label' => 'Series', 'url' => route('series.index'), 'active' => $seriesContext && ! $docContext, 'icon' => 'rectangle-stack'],
         ['label' => 'Documentales', 'url' => route('documentales.index'), 'active' => $docContext, 'icon' => 'book-open'],
+        ['label' => 'Colecciones', 'url' => route('collections.index'), 'active' => request()->routeIs('collections.*'), 'icon' => 'squares-2x2'],
         ['label' => 'Estrenos', 'url' => route('upcoming.index'), 'active' => request()->routeIs('upcoming.*'), 'icon' => 'sparkles'],
         ['label' => 'App PC', 'url' => route('launcher.index'), 'active' => request()->routeIs('launcher.*'), 'icon' => 'computer-desktop'],
     ];

@@ -144,6 +144,15 @@ class MovieMetadataService
         $this->syncGenres($movie, $payload['genres'] ?? []);
         $this->syncPeople($movie, $payload);
 
+        if (! empty($payload['belongs_to_collection']) || $movie->tmdb_id) {
+            app(FranchiseSyncService::class)->syncForMovie(
+                $movie,
+                ! empty($payload['belongs_to_collection'])
+                    ? ['belongs_to_collection' => $payload['belongs_to_collection']]
+                    : null
+            );
+        }
+
         return $movie;
     }
 
@@ -200,6 +209,7 @@ class MovieMetadataService
             'backdrop_url' => ! empty($tmdb['backdrop_path'])
                 ? rtrim((string) config('services.tmdb.image_base_url'), '/').'/original'.$tmdb['backdrop_path']
                 : ($imdb['backdrop_url'] ?? null),
+            'belongs_to_collection' => $tmdb['belongs_to_collection'] ?? null,
         ];
 
         if (! empty($tmdb['release_date'])) {

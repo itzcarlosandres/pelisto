@@ -239,6 +239,27 @@ class TmdbService
         });
     }
 
+    public function getCollectionDetails(int $collectionId): array
+    {
+        if (! $this->hasApiKey() || $collectionId <= 0) {
+            return [];
+        }
+
+        $cacheKey = 'tmdb.collection.'.md5($this->apiKey.'|'.$this->language.'|'.$collectionId);
+
+        return Cache::remember($cacheKey, now()->addDay(), function () use ($collectionId) {
+            $response = $this->tmdbGet('/collection/'.$collectionId, [
+                'language' => $this->language,
+            ], timeout: 20);
+
+            if (! $response->successful()) {
+                return [];
+            }
+
+            return $response->json() ?? [];
+        });
+    }
+
     /**
      * Resuelve un IMDb id a una película de TMDB.
      */
@@ -367,6 +388,32 @@ class TmdbService
             $result['backdrop_path'] = $this->images->downloadAsWebp(
                 $this->imageBaseUrl.'/original'.$details['backdrop_path'],
                 'series'
+            );
+        }
+
+        return $result;
+    }
+
+    /**
+     * Descarga póster y backdrop de una colección TMDB como WebP local.
+     *
+     * @return array{poster_path: ?string, backdrop_path: ?string}
+     */
+    public function downloadCollectionImages(array $details): array
+    {
+        $result = ['poster_path' => null, 'backdrop_path' => null];
+
+        if (! empty($details['poster_path'])) {
+            $result['poster_path'] = $this->images->downloadAsWebp(
+                $this->imageBaseUrl.'/original'.$details['poster_path'],
+                'franchises'
+            );
+        }
+
+        if (! empty($details['backdrop_path'])) {
+            $result['backdrop_path'] = $this->images->downloadAsWebp(
+                $this->imageBaseUrl.'/original'.$details['backdrop_path'],
+                'franchises'
             );
         }
 

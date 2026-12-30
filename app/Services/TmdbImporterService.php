@@ -128,6 +128,7 @@ class TmdbImporterService
 
             $this->syncGenres($movie, $details['genres'] ?? []);
             $this->syncMoviePeople($movie, $details);
+            app(FranchiseSyncService::class)->syncForMovie($movie, $details);
 
             return $movie;
         });

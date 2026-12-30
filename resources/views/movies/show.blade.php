@@ -305,9 +305,14 @@
 
             @if($movie->franchise && $movie->franchise->movies->count() > 1)
                 <section class="movie-saga-section">
-                    <div class="movie-saga-header">
-                        <span class="movie-saga-badge">Colección</span>
-                        <h2 class="movie-saga-title">{{ $movie->franchise->name }}</h2>
+                    <div class="movie-saga-header" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+                        <div>
+                            <span class="movie-saga-badge">Colección</span>
+                            <h2 class="movie-saga-title">{{ $movie->franchise->name }}</h2>
+                        </div>
+                        <a href="{{ route('collections.show', $movie->franchise->slug) }}" style="font-size:13px;font-weight:650;color:var(--cinema-accent);text-decoration:none;">
+                            Ver saga completa →
+                        </a>
                     </div>
                     <div class="movie-saga-grid">
                         @foreach($movie->franchise->movies as $sagaMovie)

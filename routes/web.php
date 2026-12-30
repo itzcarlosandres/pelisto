@@ -8,6 +8,7 @@ use App\Http\Controllers\CommentController;
 use App\Http\Controllers\ContentRequestController;
 use App\Http\Controllers\DeviceLinkController;
 use App\Http\Controllers\DownloadController;
+use App\Http\Controllers\FranchiseController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\InstallController;
 use App\Http\Controllers\MediaRatingController;
@@ -77,6 +78,8 @@ Route::get('/launcher', [HomeController::class, 'launcher'])->name('launcher.ind
 
 Route::get('/peliculas', [MovieController::class, 'index'])->name('movies.index');
 Route::get('/pelicula/{movie:slug}', [MovieController::class, 'show'])->name('movie.show');
+Route::get('/colecciones', [FranchiseController::class, 'index'])->name('collections.index');
+Route::get('/colecciones/{franchise:slug}', [FranchiseController::class, 'show'])->name('collections.show');
 
 Route::get('/series', [SeriesController::class, 'index'])->name('series.index');
 Route::get('/documentales', [SeriesController::class, 'documentales'])->name('documentales.index');
