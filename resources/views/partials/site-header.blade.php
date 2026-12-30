@@ -1,5 +1,5 @@
 @php
-    $isXmas = now()->month === 12 && now()->day < 31;
+    $isXmas = \App\Support\SeasonalTheme::isXmas();
     $seriesContext = request()->routeIs('series.*', 'downloads.series');
     $docContext = request()->routeIs('documentales.*') || ($seriesContext && request()->query('genre') === 'documental');
     $movieContext = request()->routeIs('movies.*', 'movie.*', 'downloads.movie');
