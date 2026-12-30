@@ -374,4 +374,126 @@ Alpine.data('membershipConfetti', () => ({
     },
 }));
 
+const setupCollectionReveal = (rootEl, selector = '[data-collection-reveal]') => {
+    const targets = Array.from(rootEl.querySelectorAll(selector));
+    if (!targets.length) return { revealAll: () => {}, cleanup: () => {} };
+
+    const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const revealAll = () => {
+        targets.forEach((el) => el.classList.add('is-revealed'));
+    };
+
+    const syncMotionClass = () => {
+        if (motionQuery.matches) {
+            document.documentElement.classList.remove('has-collections-motion');
+            revealAll();
+        } else {
+            document.documentElement.classList.add('has-collections-motion');
+        }
+    };
+
+    syncMotionClass();
+
+    if (motionQuery.matches || typeof IntersectionObserver === 'undefined') {
+        revealAll();
+        return { revealAll, cleanup: () => {} };
+    }
+
+    const observer = new IntersectionObserver(
+        (entries) => {
+            entries.forEach((entry) => {
+                if (entry.isIntersecting) {
+                    entry.target.classList.add('is-revealed');
+                    observer.unobserve(entry.target);
+                }
+            });
+        },
+        { threshold: 0.05, rootMargin: '0px 0px -24px 0px' },
+    );
+
+    const rafId = window.requestAnimationFrame(() => {
+        targets.forEach((el) => {
+            const rect = el.getBoundingClientRect();
+            if (rect.top < window.innerHeight && rect.bottom > 0) {
+                el.classList.add('is-revealed');
+            } else {
+                observer.observe(el);
+            }
+        });
+    });
+
+    const safetyTimer = window.setTimeout(() => {
+        revealAll();
+        observer.disconnect();
+    }, 900);
+
+    const onMotionChange = () => syncMotionClass();
+    motionQuery.addEventListener('change', onMotionChange);
+
+    return {
+        revealAll,
+        cleanup: () => {
+            window.cancelAnimationFrame(rafId);
+            window.clearTimeout(safetyTimer);
+            observer.disconnect();
+            motionQuery.removeEventListener('change', onMotionChange);
+        },
+    };
+};
+
+Alpine.data('collectionArchive', (initialTerm = '') => ({
+    term: typeof initialTerm === 'string' ? initialTerm : '',
+    revealCtrl: null,
+    init() {
+        this.revealCtrl = setupCollectionReveal(this.$el, '[data-collection-reveal]');
+    },
+    clearTerm() {
+        this.term = '';
+        this.$nextTick(() => {
+            document.getElementById('collections-search')?.focus();
+        });
+    },
+    destroy() {
+        this.revealCtrl?.cleanup();
+    },
+}));
+
+Alpine.data('collectionExplorer', () => ({
+    viewMode: 'timeline',
+    order: 'asc',
+    activeQuality: 'all',
+    revealCtrl: null,
+    init() {
+        this.revealCtrl = setupCollectionReveal(this.$el, '[data-collection-reveal]');
+    },
+    setViewMode(mode) {
+        if (mode !== 'timeline' && mode !== 'grid') return;
+        this.viewMode = mode;
+        this.$nextTick(() => this.revealCtrl?.revealAll());
+    },
+    toggleOrder() {
+        this.order = this.order === 'asc' ? 'desc' : 'asc';
+        this.$nextTick(() => this.revealCtrl?.revealAll());
+    },
+    setQuality(quality) {
+        this.activeQuality = quality || 'all';
+        this.$nextTick(() => this.revealCtrl?.revealAll());
+    },
+    matchesQuality(qualitiesJson) {
+        if (this.activeQuality === 'all') return true;
+        let qualities = qualitiesJson;
+        if (typeof qualities === 'string') {
+            try {
+                qualities = JSON.parse(qualities);
+            } catch {
+                return false;
+            }
+        }
+        return Array.isArray(qualities) && qualities.includes(this.activeQuality);
+    },
+    destroy() {
+        this.revealCtrl?.cleanup();
+    },
+}));
+
 Alpine.start();
