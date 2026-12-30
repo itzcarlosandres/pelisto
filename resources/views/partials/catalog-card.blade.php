@@ -56,7 +56,7 @@
                     <span></span>
                 @endif
 
-                @if($isHot || $isDoc || $isSeries)
+                @if($isHot || $isSeries)
                     <div class="poster-card__top-right">
                         @if($isHot)
                             <span class="poster-card__pill poster-card__pill--hot" title="Tendencia por vistas y descargas">
@@ -66,12 +66,7 @@
                                 <span>HOT</span>
                             </span>
                         @endif
-                        @if($isDoc)
-                            <span class="poster-card__pill poster-card__pill--doc">
-                                <x-heroicon-o-book-open class="size-3" aria-hidden="true" />
-                                <span>Documental</span>
-                            </span>
-                        @elseif($isSeries)
+                        @if($isSeries)
                             <span class="poster-card__pill poster-card__pill--seasons" title="{{ $seasonsCount }} {{ $seasonsCount === 1 ? 'temporada' : 'temporadas' }}">{{ $seasonsCount }} {{ $seasonsCount === 1 ? 'Temp.' : 'Temps.' }}</span>
                         @endif
                     </div>
@@ -128,21 +123,22 @@
             <h3>{{ $item->title }}</h3>
             <p class="poster-card__meta">
                 <span>{{ $year ?: 'Sin año' }}</span>
-                @unless($isDoc)
-                    <span class="poster-card__dot" aria-hidden="true"></span>
-                    <span class="poster-card__type poster-card__type--{{ $typeVariant }}">
-                        @if($isSeries)
-                            <x-heroicon-o-rectangle-stack class="size-3.5" aria-hidden="true" />
-                            <span>Serie</span>
-                        @else
-                            <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                <rect x="3" y="5" width="18" height="14" rx="2.5"/>
-                                <path d="m10 9.5 5 2.5-5 2.5v-5Z" fill="currentColor" stroke="none"/>
-                            </svg>
-                            <span>Película</span>
-                        @endif
-                    </span>
-                @endunless
+                <span class="poster-card__dot" aria-hidden="true"></span>
+                <span class="poster-card__type poster-card__type--{{ $typeVariant }}">
+                    @if($isDoc)
+                        <x-heroicon-o-book-open class="size-3.5" aria-hidden="true" />
+                        <span>Documental</span>
+                    @elseif($isSeries)
+                        <x-heroicon-o-rectangle-stack class="size-3.5" aria-hidden="true" />
+                        <span>Serie</span>
+                    @else
+                        <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <rect x="3" y="5" width="18" height="14" rx="2.5"/>
+                            <path d="m10 9.5 5 2.5-5 2.5v-5Z" fill="currentColor" stroke="none"/>
+                        </svg>
+                        <span>Película</span>
+                    @endif
+                </span>
                 @if($torrentMetadata)
                     <span class="poster-card__mobile-quality">{{ $torrentMetadata['quality'] }}@if($torrentMetadata['size']) · {{ $torrentMetadata['size'] }}@endif</span>
                 @endif
