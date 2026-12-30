@@ -56,7 +56,7 @@
                     <span></span>
                 @endif
 
-                @if($isHot || $isDoc || $isSeries)
+                @if($isHot || $isSeries)
                     <div class="poster-card__top-right">
                         @if($isHot)
                             <span class="poster-card__pill poster-card__pill--hot" title="Tendencia por vistas y descargas">
@@ -66,9 +66,7 @@
                                 <span>HOT</span>
                             </span>
                         @endif
-                        @if($isDoc)
-                            <span class="poster-card__pill poster-card__pill--doc">Documental</span>
-                        @elseif($isSeries)
+                        @if($isSeries)
                             <span class="poster-card__pill poster-card__pill--seasons" title="{{ $seasonsCount }} {{ $seasonsCount === 1 ? 'temporada' : 'temporadas' }}">{{ $seasonsCount }} {{ $seasonsCount === 1 ? 'Temp.' : 'Temps.' }}</span>
                         @endif
                     </div>
