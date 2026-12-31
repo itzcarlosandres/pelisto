@@ -150,18 +150,33 @@ class SeoController extends Controller
         $accentColor = trim((string) ($site['theme_accent_color'] ?? '#6366f1')) ?: '#6366f1';
 
         $customIcon = ! empty($site['pwa_icon']) ? $site['pwa_icon'] : ($site['favicon'] ?? null);
+        $useCustomIcon = false;
+        $customSize = '512x512';
 
-        $icons = $customIcon
+        if ($customIcon) {
+            $localPath = storage_path('app/public/'.ltrim((string) $customIcon, '/'));
+            if (is_file($localPath)) {
+                $info = @getimagesize($localPath);
+                if (is_array($info) && $info[0] >= 192 && $info[0] === $info[1]) {
+                    $useCustomIcon = true;
+                    $customSize = $info[0].'x'.$info[1];
+                }
+            } else {
+                $useCustomIcon = true;
+            }
+        }
+
+        $icons = $useCustomIcon
             ? [
                 [
                     'src' => asset('storage/'.$customIcon),
-                    'sizes' => '192x192',
+                    'sizes' => $customSize === '512x512' ? '192x192' : $customSize,
                     'type' => 'image/png',
                     'purpose' => 'any',
                 ],
                 [
                     'src' => asset('storage/'.$customIcon),
-                    'sizes' => '512x512',
+                    'sizes' => $customSize,
                     'type' => 'image/png',
                     'purpose' => 'any',
                 ],
