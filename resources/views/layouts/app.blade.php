@@ -338,6 +338,9 @@
             };
 
             window.addEventListener('beforeinstallprompt', (event) => {
+                if (window.innerWidth <= 768) {
+                    return;
+                }
                 event.preventDefault();
                 deferredPrompt = event;
                 if (banner && !isStandalone && !isDismissed()) {
