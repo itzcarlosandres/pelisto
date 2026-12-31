@@ -124,7 +124,8 @@ class CatalogController extends Controller
         $quality = trim($request->string('quality', '')->toString());
         $language = trim($request->string('language', '')->toString());
         $year = $request->integer('year');
-        $limit = max(1, min(40, $request->integer('limit', 40)));
+        $limit = max(1, min(48, $request->integer('limit', 36)));
+        $page = max(1, $request->integer('page', 1));
         $sort = $request->string('sort', 'latest')->toString();
 
         $languages = Language::query()->get()->keyBy('code');
@@ -132,8 +133,12 @@ class CatalogController extends Controller
 
         $items = collect();
         $isDocumentary = $type === 'documentales';
+        $includeMovies = in_array($type, ['all', 'movies', 'movie', 'documentales'], true);
+        $includeSeries = in_array($type, ['all', 'series', 'documentales'], true);
 
-        if (in_array($type, ['all', 'movies', 'movie', 'documentales'], true)) {
+        $movieQuery = null;
+        $movieTotal = 0;
+        if ($includeMovies) {
             $movieQuery = Movie::published()->with(['genres:id,name,slug', 'torrents']);
             if ($isDocumentary) {
                 $movieQuery->whereHas('genres', fn ($sub) => $sub->whereIn('slug', ['documental', 'documentales']));
@@ -155,14 +160,13 @@ class CatalogController extends Controller
             if ($year > 1900) {
                 $movieQuery->where('release_year', $year);
             }
+            $movieTotal = (clone $movieQuery)->count();
             $movieQuery = $sort === 'popular' ? $movieQuery->orderByDesc('views_count') : $movieQuery->latest('updated_at')->latest('id');
-
-            $items = $items->concat(
-                $movieQuery->limit($limit)->get()->map(fn (Movie $m): array => $this->serializeMovieCard($m, $languages, $priorities))
-            );
         }
 
-        if (in_array($type, ['all', 'series', 'documentales'], true)) {
+        $seriesQuery = null;
+        $seriesTotal = 0;
+        if ($includeSeries) {
             $seriesQuery = Series::published()->with(['genres:id,name,slug', 'torrents']);
             if ($isDocumentary) {
                 $seriesQuery->whereHas('genres', fn ($sub) => $sub->whereIn('slug', ['documental', 'documentales']));
@@ -184,15 +188,38 @@ class CatalogController extends Controller
             if ($year > 1900) {
                 $seriesQuery->where('first_air_year', $year);
             }
+            $seriesTotal = (clone $seriesQuery)->count();
             $seriesQuery = $sort === 'popular' ? $seriesQuery->orderByDesc('views_count') : $seriesQuery->latest('updated_at')->latest('id');
+        }
 
+        $total = $movieTotal + $seriesTotal;
+        $lastPage = max(1, (int) ceil($total / $limit));
+        $offset = ($page - 1) * $limit;
+
+        if ($movieQuery !== null && $offset < $movieTotal) {
+            $takeMovies = min($limit, $movieTotal - $offset);
             $items = $items->concat(
-                $seriesQuery->limit($limit)->get()->map(fn (Series $s): array => $this->serializeSeriesCard($s, $languages, $priorities))
+                $movieQuery->skip($offset)->take($takeMovies)->get()->map(fn (Movie $m): array => $this->serializeMovieCard($m, $languages, $priorities))
+            );
+        }
+
+        $remaining = $limit - $items->count();
+        if ($seriesQuery !== null && $remaining > 0) {
+            $seriesOffset = max(0, $offset - $movieTotal);
+            $items = $items->concat(
+                $seriesQuery->skip($seriesOffset)->take($remaining)->get()->map(fn (Series $s): array => $this->serializeSeriesCard($s, $languages, $priorities))
             );
         }
 
         return response()->json([
             'items' => $items->values(),
+            'meta' => [
+                'current_page' => $page,
+                'per_page' => $limit,
+                'total' => $total,
+                'last_page' => $lastPage,
+                'has_more' => $page < $lastPage,
+            ],
         ]);
     }
 

@@ -521,6 +521,15 @@ class SiteConfigurationTest extends TestCase
 
         $this->getJson('/api/v1/catalog?type=movies')
             ->assertOk()
-            ->assertJsonCount(2, 'items');
+            ->assertJsonCount(2, 'items')
+            ->assertJsonPath('meta.total', 2)
+            ->assertJsonPath('meta.last_page', 1);
+
+        $this->getJson('/api/v1/catalog?type=movies&limit=1&page=2')
+            ->assertOk()
+            ->assertJsonCount(1, 'items')
+            ->assertJsonPath('meta.current_page', 2)
+            ->assertJsonPath('meta.last_page', 2)
+            ->assertJsonPath('meta.has_more', false);
     }
 }
