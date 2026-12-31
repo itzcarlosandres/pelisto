@@ -157,13 +157,13 @@ class SeoController extends Controller
                     'src' => asset('storage/'.$customIcon),
                     'sizes' => '192x192',
                     'type' => 'image/png',
-                    'purpose' => 'any maskable',
+                    'purpose' => 'any',
                 ],
                 [
                     'src' => asset('storage/'.$customIcon),
                     'sizes' => '512x512',
                     'type' => 'image/png',
-                    'purpose' => 'any maskable',
+                    'purpose' => 'any',
                 ],
             ]
             : [
@@ -171,22 +171,24 @@ class SeoController extends Controller
                     'src' => asset('images/pwa-icon-192.png'),
                     'sizes' => '192x192',
                     'type' => 'image/png',
-                    'purpose' => 'any maskable',
+                    'purpose' => 'any',
                 ],
                 [
                     'src' => asset('images/pwa-icon-512.png'),
                     'sizes' => '512x512',
                     'type' => 'image/png',
-                    'purpose' => 'any maskable',
+                    'purpose' => 'any',
                 ],
             ];
+
+        $baseScope = rtrim(parse_url(url('/'), PHP_URL_PATH) ?: '', '/').'/';
 
         $payload = [
             'name' => $name,
             'short_name' => mb_substr($shortName, 0, 16),
             'description' => (string) ($site['tagline'] ?? ''),
-            'start_url' => route('home', [], false),
-            'scope' => '/',
+            'start_url' => $baseScope,
+            'scope' => $baseScope,
             'display' => 'standalone',
             'background_color' => $bgColor,
             'theme_color' => $accentColor,
