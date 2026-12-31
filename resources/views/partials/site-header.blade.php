@@ -40,6 +40,15 @@
             @endif
         </nav>
         <div class="site-header__actions">
+            <button type="button"
+                    class="site-search-button"
+                    style="display:none;"
+                    data-pwa-install-btn
+                    aria-label="Instalar aplicación web"
+                    title="Instalar PelisMaratón como aplicación">
+                <x-heroicon-o-arrow-down-tray class="size-4" />
+                <span>Instalar app</span>
+            </button>
             <button class="site-search-button site-search-button--icon" type="button" @click="requestSearch()" aria-label="Buscar películas y series" title="Buscar películas y series"><x-heroicon-o-magnifying-glass class="size-4" /></button>
             @auth
                 @php($headerUser = auth()->user())

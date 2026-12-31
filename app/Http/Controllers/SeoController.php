@@ -150,51 +150,45 @@ class SeoController extends Controller
         $accentColor = trim((string) ($site['theme_accent_color'] ?? '#6366f1')) ?: '#6366f1';
 
         $customIcon = ! empty($site['pwa_icon']) ? $site['pwa_icon'] : ($site['favicon'] ?? null);
-        $useCustomIcon = false;
-        $customSize = '512x512';
+        $icons = [
+            [
+                'src' => asset('images/pwa-icon-192.png'),
+                'sizes' => '192x192',
+                'type' => 'image/png',
+                'purpose' => 'any',
+            ],
+            [
+                'src' => asset('images/pwa-icon-512.png'),
+                'sizes' => '512x512',
+                'type' => 'image/png',
+                'purpose' => 'any',
+            ],
+        ];
 
         if ($customIcon) {
             $localPath = storage_path('app/public/'.ltrim((string) $customIcon, '/'));
             if (is_file($localPath)) {
-                $info = @getimagesize($localPath);
-                if (is_array($info) && $info[0] >= 192 && $info[0] === $info[1]) {
-                    $useCustomIcon = true;
-                    $customSize = $info[0].'x'.$info[1];
+                $resized = $this->ensureSquarePwaIcons($localPath);
+                if ($resized !== null) {
+                    $icons = $resized;
                 }
             } else {
-                $useCustomIcon = true;
+                $icons = [
+                    [
+                        'src' => asset('storage/'.$customIcon),
+                        'sizes' => '192x192',
+                        'type' => 'image/png',
+                        'purpose' => 'any',
+                    ],
+                    [
+                        'src' => asset('storage/'.$customIcon),
+                        'sizes' => '512x512',
+                        'type' => 'image/png',
+                        'purpose' => 'any',
+                    ],
+                ];
             }
         }
-
-        $icons = $useCustomIcon
-            ? [
-                [
-                    'src' => asset('storage/'.$customIcon),
-                    'sizes' => $customSize === '512x512' ? '192x192' : $customSize,
-                    'type' => 'image/png',
-                    'purpose' => 'any',
-                ],
-                [
-                    'src' => asset('storage/'.$customIcon),
-                    'sizes' => $customSize,
-                    'type' => 'image/png',
-                    'purpose' => 'any',
-                ],
-            ]
-            : [
-                [
-                    'src' => asset('images/pwa-icon-192.png'),
-                    'sizes' => '192x192',
-                    'type' => 'image/png',
-                    'purpose' => 'any',
-                ],
-                [
-                    'src' => asset('images/pwa-icon-512.png'),
-                    'sizes' => '512x512',
-                    'type' => 'image/png',
-                    'purpose' => 'any',
-                ],
-            ];
 
         $baseScope = rtrim(parse_url(url('/'), PHP_URL_PATH) ?: '', '/').'/';
 
@@ -216,5 +210,63 @@ class SeoController extends Controller
             200,
             ['Content-Type' => 'application/manifest+json; charset=UTF-8']
         );
+    }
+
+    /**
+     * Genera y cachea versiones cuadradas exactas de 192x192 y 512x512 PNG
+     * cuando el icono subido en Configuración tiene otro tamaño (p. ej. 2048x2048).
+     *
+     * @return list<array{src: string, sizes: string, type: string, purpose: string}>|null
+     */
+    private function ensureSquarePwaIcons(string $sourcePath): ?array
+    {
+        $info = @getimagesize($sourcePath);
+        if (! is_array($info) || $info[0] < 192 || $info[0] !== $info[1]) {
+            return null;
+        }
+
+        if (! function_exists('imagecreatetruecolor') || ! function_exists('imagepng')) {
+            return null;
+        }
+
+        $hash = substr(md5_file($sourcePath) ?: md5($sourcePath), 0, 12);
+        $dir = storage_path('app/public/site-assets/pwa');
+        if (! is_dir($dir) && ! @mkdir($dir, 0755, true) && ! is_dir($dir)) {
+            return null;
+        }
+
+        $raw = @file_get_contents($sourcePath);
+        $src = $raw !== false ? @imagecreatefromstring($raw) : false;
+        if (! $src) {
+            return null;
+        }
+
+        $icons = [];
+        foreach ([192, 512] as $size) {
+            $rel = "site-assets/pwa/icon-{$hash}-{$size}.png";
+            $dest = storage_path('app/public/'.$rel);
+
+            if (! is_file($dest)) {
+                $dst = imagecreatetruecolor($size, $size);
+                imagealphablending($dst, false);
+                imagesavealpha($dst, true);
+                $transparent = imagecolorallocatealpha($dst, 0, 0, 0, 127);
+                imagefilledrectangle($dst, 0, 0, $size, $size, $transparent);
+                imagecopyresampled($dst, $src, 0, 0, 0, 0, $size, $size, $info[0], $info[1]);
+                imagepng($dst, $dest, 6);
+                imagedestroy($dst);
+            }
+
+            $icons[] = [
+                'src' => asset('storage/'.$rel),
+                'sizes' => "{$size}x{$size}",
+                'type' => 'image/png',
+                'purpose' => 'any',
+            ];
+        }
+
+        imagedestroy($src);
+
+        return $icons;
     }
 }

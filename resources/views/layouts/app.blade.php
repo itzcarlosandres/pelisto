@@ -300,6 +300,39 @@
                 navigator.serviceWorker.register('{{ asset('sw.js') }}').catch(() => {});
             });
         }
+
+        (() => {
+            let deferredPrompt = null;
+            const buttons = () => document.querySelectorAll('[data-pwa-install-btn]');
+
+            window.addEventListener('beforeinstallprompt', (event) => {
+                event.preventDefault();
+                deferredPrompt = event;
+                buttons().forEach((btn) => {
+                    btn.style.display = 'inline-flex';
+                });
+            });
+
+            window.addEventListener('appinstalled', () => {
+                deferredPrompt = null;
+                buttons().forEach((btn) => {
+                    btn.style.display = 'none';
+                });
+            });
+
+            document.addEventListener('click', async (event) => {
+                const btn = event.target.closest('[data-pwa-install-btn]');
+                if (!btn || !deferredPrompt) return;
+                deferredPrompt.prompt();
+                try {
+                    await deferredPrompt.userChoice;
+                } catch (e) {}
+                deferredPrompt = null;
+                buttons().forEach((el) => {
+                    el.style.display = 'none';
+                });
+            });
+        })();
     </script>
 </body>
 </html>
