@@ -18,6 +18,7 @@ use App\Services\MovieMetadataService;
 use App\Services\SeriesMetadataService;
 use App\Services\SettingsService;
 use App\Services\Storage\TorrentStorageService;
+use App\Services\TmdbService;
 use App\Services\TranslationService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Cache;
@@ -966,6 +967,10 @@ class MejortorrentImporter
                 }
             }
 
+            if ((bool) $this->settings->get('mejortorrent_sync_episodes_tmdb', true)) {
+                $this->enrichIncompleteEpisodesFromTmdb($series);
+            }
+
             if ($addedForSeries > 0) {
                 $updated++;
                 $addedEpisodes += $addedForSeries;
@@ -977,6 +982,83 @@ class MejortorrentImporter
             'updated' => $updated,
             'added_episodes' => $addedEpisodes,
         ];
+    }
+
+    /**
+     * Completa título, sinopsis, fecha, duración y miniatura de capítulos vacíos desde TMDB.
+     */
+    public function enrichIncompleteEpisodesFromTmdb(Series $series): int
+    {
+        if (! $series->tmdb_id) {
+            return 0;
+        }
+
+        $tmdb = app(TmdbService::class);
+        if (! $tmdb->hasApiKey()) {
+            return 0;
+        }
+
+        $series->loadMissing('seasons.episodes');
+        $enriched = 0;
+
+        foreach ($series->seasons as $season) {
+            $missingEpisodes = $season->episodes->filter(function (Episode $ep): bool {
+                $name = trim((string) $ep->name);
+                $isGeneric = $name === '' || (bool) preg_match('/^(cap[ií]tulo|episodio)\s*\d+$/i', $name);
+
+                return $isGeneric || empty($ep->overview) || empty($ep->still_path);
+            });
+
+            if ($missingEpisodes->isEmpty()) {
+                continue;
+            }
+
+            $seasonDetails = $tmdb->getSeasonDetails((int) $series->tmdb_id, (int) $season->season_number);
+            $tmdbEpisodes = collect((array) ($seasonDetails['episodes'] ?? []))->keyBy('episode_number');
+            if ($tmdbEpisodes->isEmpty()) {
+                continue;
+            }
+
+            foreach ($missingEpisodes as $episode) {
+                $remote = $tmdbEpisodes->get($episode->episode_number);
+                if (! is_array($remote)) {
+                    continue;
+                }
+
+                $updates = [];
+                $currentName = trim((string) $episode->name);
+                $isGeneric = $currentName === '' || (bool) preg_match('/^(cap[ií]tulo|episodio)\s*\d+$/i', $currentName);
+
+                if ($isGeneric && ! empty($remote['name'])) {
+                    $updates['name'] = trim((string) $remote['name']);
+                }
+                if (empty($episode->overview) && ! empty($remote['overview'])) {
+                    $updates['overview'] = trim((string) $remote['overview']);
+                }
+                if (empty($episode->air_date) && ! empty($remote['air_date'])) {
+                    $updates['air_date'] = $remote['air_date'];
+                }
+                if (empty($episode->duration_minutes) && ! empty($remote['runtime'])) {
+                    $updates['duration_minutes'] = (int) $remote['runtime'];
+                }
+                if (empty($episode->still_path) && ! empty($remote['still_path'])) {
+                    $still = $this->images->downloadAsWebp(
+                        rtrim((string) config('services.tmdb.image_base_url'), '/').'/w780'.$remote['still_path'],
+                        'episodes'
+                    );
+                    if ($still) {
+                        $updates['still_path'] = $still;
+                    }
+                }
+
+                if ($updates !== []) {
+                    $episode->update($updates);
+                    $enriched++;
+                }
+            }
+        }
+
+        return $enriched;
     }
 
     protected function detectSeriesGapReason(Series $series): ?string

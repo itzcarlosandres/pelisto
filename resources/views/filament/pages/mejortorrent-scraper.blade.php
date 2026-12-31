@@ -200,6 +200,64 @@
                 </div>
             </div>
 
+            <div class="mt-4 pt-4 border-t border-gray-200/80 dark:border-white/[0.08]">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <div>
+                        <h4 class="text-xs font-bold uppercase tracking-wider text-gray-800 dark:text-gray-200 flex items-center gap-2">
+                            <span>Auto-relleno de Capítulos (Series)</span>
+                            <span x-show="settings.syncEpisodesEnabled" class="px-2 py-0.5 text-[10px] font-bold rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-300">ACTIVO</span>
+                            <span x-show="!settings.syncEpisodesEnabled" class="px-2 py-0.5 text-[10px] font-bold rounded-full bg-gray-100 dark:bg-gray-800 text-gray-500">PAUSADO</span>
+                        </h4>
+                        <p class="text-[11px] text-gray-500 dark:text-gray-400">Busca episodios faltantes en Mejortorrent y completa títulos, sinopsis y capturas vacías desde TMDB.</p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end text-xs">
+                    <div>
+                        <span class="block text-[11px] font-semibold text-gray-600 dark:text-gray-400 mb-1">Auto-relleno</span>
+                        <label class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700/80 bg-gray-50 dark:bg-gray-800/80 cursor-pointer">
+                            <input type="checkbox" x-model="settings.syncEpisodesEnabled" class="rounded text-indigo-600 focus:ring-indigo-500">
+                            <span class="font-semibold text-gray-800 dark:text-gray-200 whitespace-nowrap">Activar</span>
+                        </label>
+                    </div>
+
+                    <div>
+                        <label class="block text-[11px] font-semibold text-gray-600 dark:text-gray-400 mb-1">Frecuencia capítulos</label>
+                        <select x-model="settings.syncEpisodesFrequency" class="w-full bg-gray-50 dark:bg-gray-800/80 border border-gray-200 dark:border-gray-700/80 rounded-xl px-3 py-2.5 text-xs text-gray-900 dark:text-white focus:outline-none focus:border-indigo-500">
+                            <option value="hourly">Cada 1 hora</option>
+                            <option value="everyTwoHours">Cada 2 horas</option>
+                            <option value="everyFourHours">Cada 4 horas</option>
+                            <option value="everySixHours">Cada 6 horas</option>
+                            <option value="everyTwelveHours">Cada 12 horas</option>
+                            <option value="daily">1 vez al día (4:00 AM)</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-[11px] font-semibold text-gray-600 dark:text-gray-400 mb-1">Series / pasada (1–15)</label>
+                        <input type="number" min="1" max="15" x-model.number="settings.syncEpisodesLimit"
+                               class="w-full bg-gray-50 dark:bg-gray-800/80 border border-gray-200 dark:border-gray-700/80 rounded-xl px-3 py-2.5 text-xs text-gray-900 dark:text-white focus:outline-none focus:border-indigo-500">
+                    </div>
+
+                    <div>
+                        <span class="block text-[11px] font-semibold text-gray-600 dark:text-gray-400 mb-1">Metadatos TMDB</span>
+                        <label class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700/80 bg-gray-50 dark:bg-gray-800/80 cursor-pointer">
+                            <input type="checkbox" x-model="settings.syncEpisodesTmdb" class="rounded text-indigo-600 focus:ring-indigo-500">
+                            <span class="font-semibold text-gray-800 dark:text-gray-200 whitespace-nowrap">Rellenar TMDB</span>
+                        </label>
+                    </div>
+
+                    <div>
+                        <button type="button" @click="scanIncompleteSeries(true)" :disabled="isScanningIncomplete"
+                                class="w-full px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 active:bg-amber-600 text-slate-950 text-xs font-bold shadow-xs transition-all cursor-pointer disabled:opacity-50 flex items-center justify-center gap-1.5"
+                                title="Ejecuta el auto-relleno de capítulos manualmente ahora ignorando el cooldown de 6 horas">
+                            <svg :class="isScanningIncomplete ? 'animate-spin' : ''" class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                            <span x-text="isScanningIncomplete ? 'Rellenando...' : 'Auto-rellenar Ahora'"></span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 pt-2 border-t border-gray-100 dark:border-gray-800/80 text-xs">
                 <div>
                     <label class="flex items-center gap-2.5 px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700/80 bg-gray-50 dark:bg-gray-800/80 cursor-pointer">
@@ -777,7 +835,11 @@
                     cronSeriesLimit: {{ (int) $cronSeriesLimit }},
                     cronQuality: '{{ $cronQuality }}',
                     cinecalidadAutoCross: {{ $cinecalidadAutoCross ? 'true' : 'false' }},
-                    cinecalidadCronLimit: {{ (int) $cinecalidadCronLimit }}
+                    cinecalidadCronLimit: {{ (int) $cinecalidadCronLimit }},
+                    syncEpisodesEnabled: {{ $syncEpisodesEnabled ? 'true' : 'false' }},
+                    syncEpisodesFrequency: '{{ $syncEpisodesFrequency }}',
+                    syncEpisodesLimit: {{ (int) $syncEpisodesLimit }},
+                    syncEpisodesTmdb: {{ $syncEpisodesTmdb ? 'true' : 'false' }}
                 },
                 cronFeedback: null,
                 showSettingsModal: false,
@@ -967,7 +1029,7 @@
                     this.processQueue();
                 },
 
-                async scanIncompleteSeries() {
+                async scanIncompleteSeries(force = false) {
                     if (this.isScanningIncomplete) return;
                     this.isScanningIncomplete = true;
 
@@ -979,7 +1041,10 @@
                                 'Content-Type': 'application/json',
                                 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '{{ csrf_token() }}'
                             },
-                            body: JSON.stringify({ limit: 5 })
+                            body: JSON.stringify({
+                                limit: this.settings.syncEpisodesLimit || 5,
+                                force: Boolean(force)
+                            })
                         });
                         const data = await res.json();
 
@@ -1075,7 +1140,7 @@
                     this.processQueue();
                 },
 
-                async scanIncompleteSeries() {
+                async scanIncompleteSeries(force = false) {
                     if (this.isScanningIncomplete) return;
                     this.isScanningIncomplete = true;
 
@@ -1087,7 +1152,10 @@
                                 'Content-Type': 'application/json',
                                 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '{{ csrf_token() }}'
                             },
-                            body: JSON.stringify({ limit: 5 })
+                            body: JSON.stringify({
+                                limit: this.settings.syncEpisodesLimit || 5,
+                                force: Boolean(force)
+                            })
                         });
                         const data = await res.json();
 
@@ -1509,7 +1577,11 @@
                                 mejortorrent_cron_series_limit: this.settings.cronSeriesLimit,
                                 mejortorrent_cron_quality: this.settings.cronQuality,
                                 cinecalidad_auto_cross: this.settings.cinecalidadAutoCross,
-                                cinecalidad_cron_limit: this.settings.cinecalidadCronLimit
+                                cinecalidad_cron_limit: this.settings.cinecalidadCronLimit,
+                                mejortorrent_sync_episodes_enabled: this.settings.syncEpisodesEnabled,
+                                mejortorrent_sync_episodes_frequency: this.settings.syncEpisodesFrequency,
+                                mejortorrent_sync_episodes_limit: this.settings.syncEpisodesLimit,
+                                mejortorrent_sync_episodes_tmdb: this.settings.syncEpisodesTmdb
                             })
                         });
                         const data = await res.json();

@@ -279,7 +279,8 @@ class MejortorrentApiController extends Controller
      */
     public function scanIncompleteSeries(Request $request, ImportTracker $tracker): JsonResponse
     {
-        $limit = max(1, min(10, (int) $request->input('limit', 5)));
+        $defaultLimit = max(1, min(15, (int) $this->settings->get('mejortorrent_sync_episodes_limit', '3')));
+        $limit = max(1, min(15, (int) $request->input('limit', $defaultLimit)));
         $respectCooldown = ! $request->boolean('force');
 
         $incomplete = $this->importer->findIncompleteSeries($limit, $respectCooldown);
@@ -298,6 +299,10 @@ class MejortorrentApiController extends Controller
             /** @var Series $series */
             $series = $entry['series'];
             Cache::put("scraper_series_incomplete_check:{$series->id}", true, now()->addHours(6));
+
+            if ((bool) $this->settings->get('mejortorrent_sync_episodes_tmdb', true)) {
+                $this->importer->enrichIncompleteEpisodesFromTmdb($series);
+            }
 
             foreach ($entry['urls'] as $url) {
                 $trackingId = (string) Str::uuid();
@@ -347,6 +352,10 @@ class MejortorrentApiController extends Controller
                 'mejortorrent_cron_quality' => $this->settings->get('mejortorrent_cron_quality', 'all'),
                 'cinecalidad_auto_cross' => (bool) $this->settings->get('cinecalidad_auto_cross', true),
                 'cinecalidad_cron_limit' => (int) $this->settings->get('cinecalidad_cron_limit', '0'),
+                'mejortorrent_sync_episodes_enabled' => (bool) $this->settings->get('mejortorrent_sync_episodes_enabled', true),
+                'mejortorrent_sync_episodes_frequency' => $this->settings->get('mejortorrent_sync_episodes_frequency', 'everyFourHours'),
+                'mejortorrent_sync_episodes_limit' => max(1, min(15, (int) $this->settings->get('mejortorrent_sync_episodes_limit', '3'))),
+                'mejortorrent_sync_episodes_tmdb' => (bool) $this->settings->get('mejortorrent_sync_episodes_tmdb', true),
                 'mejortorrent_cron_last_run' => is_array($lastRun) ? $lastRun : null,
             ],
         ]);
@@ -373,6 +382,10 @@ class MejortorrentApiController extends Controller
             'mejortorrent_cron_quality' => ['nullable', 'in:all,hd,4k'],
             'cinecalidad_auto_cross' => ['nullable', 'boolean'],
             'cinecalidad_cron_limit' => ['nullable', 'integer', 'min:0', 'max:20'],
+            'mejortorrent_sync_episodes_enabled' => ['nullable', 'boolean'],
+            'mejortorrent_sync_episodes_frequency' => ['nullable', 'in:hourly,everyTwoHours,everyFourHours,everySixHours,everyTwelveHours,daily'],
+            'mejortorrent_sync_episodes_limit' => ['nullable', 'integer', 'min:1', 'max:15'],
+            'mejortorrent_sync_episodes_tmdb' => ['nullable', 'boolean'],
         ]);
 
         if ($request->has('mejortorrent_base_url')) {
@@ -433,6 +446,22 @@ class MejortorrentApiController extends Controller
 
         if ($request->has('cinecalidad_cron_limit')) {
             $this->settings->set('cinecalidad_cron_limit', (string) $validated['cinecalidad_cron_limit']);
+        }
+
+        if ($request->has('mejortorrent_sync_episodes_enabled')) {
+            $this->settings->set('mejortorrent_sync_episodes_enabled', $request->boolean('mejortorrent_sync_episodes_enabled') ? '1' : '0');
+        }
+
+        if ($request->has('mejortorrent_sync_episodes_frequency')) {
+            $this->settings->set('mejortorrent_sync_episodes_frequency', (string) $validated['mejortorrent_sync_episodes_frequency']);
+        }
+
+        if ($request->has('mejortorrent_sync_episodes_limit')) {
+            $this->settings->set('mejortorrent_sync_episodes_limit', (string) max(1, min(15, (int) $validated['mejortorrent_sync_episodes_limit'])));
+        }
+
+        if ($request->has('mejortorrent_sync_episodes_tmdb')) {
+            $this->settings->set('mejortorrent_sync_episodes_tmdb', $request->boolean('mejortorrent_sync_episodes_tmdb') ? '1' : '0');
         }
 
         return response()->json([

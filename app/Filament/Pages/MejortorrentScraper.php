@@ -63,6 +63,14 @@ class MejortorrentScraper extends Page
 
     public int $cinecalidadCronLimit = 0;
 
+    public bool $syncEpisodesEnabled = true;
+
+    public string $syncEpisodesFrequency = 'everyFourHours';
+
+    public int $syncEpisodesLimit = 3;
+
+    public bool $syncEpisodesTmdb = true;
+
     /** @var array<string, mixed>|null */
     public ?array $cronLastRun = null;
 
@@ -94,6 +102,10 @@ class MejortorrentScraper extends Page
         $this->cronQuality = (string) $settings->get('mejortorrent_cron_quality', 'all');
         $this->cinecalidadAutoCross = (bool) $settings->get('cinecalidad_auto_cross', true);
         $this->cinecalidadCronLimit = max(0, min(20, (int) $settings->get('cinecalidad_cron_limit', '0')));
+        $this->syncEpisodesEnabled = (bool) $settings->get('mejortorrent_sync_episodes_enabled', true);
+        $this->syncEpisodesFrequency = (string) $settings->get('mejortorrent_sync_episodes_frequency', 'everyFourHours');
+        $this->syncEpisodesLimit = max(1, min(15, (int) $settings->get('mejortorrent_sync_episodes_limit', '3')));
+        $this->syncEpisodesTmdb = (bool) $settings->get('mejortorrent_sync_episodes_tmdb', true);
         $lastRun = json_decode((string) $settings->get('mejortorrent_cron_last_run', ''), true);
         $this->cronLastRun = is_array($lastRun) ? $lastRun : null;
     }

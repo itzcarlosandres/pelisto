@@ -45,11 +45,28 @@ Schedule::command(MejortorrentScrapeCommand::class, ['--from-settings'])
     ->runInBackground()
     ->when(fn () => (bool) app(SettingsService::class)->get('mejortorrent_cron_enabled', false));
 
-Schedule::command(SyncIncompleteSeriesCommand::class, ['--limit=3'])
-    ->everyFourHours()
+$episodesCron = '0 */4 * * *';
+try {
+    $epFreq = app(SettingsService::class)->get('mejortorrent_sync_episodes_frequency', 'everyFourHours');
+    $episodesCron = match ($epFreq) {
+        'hourly' => '0 * * * *',
+        'everyTwoHours' => '0 */2 * * *',
+        'everyFourHours' => '0 */4 * * *',
+        'everySixHours' => '0 */6 * * *',
+        'everyTwelveHours' => '0 */12 * * *',
+        'daily' => '0 4 * * *',
+        default => '0 */4 * * *',
+    };
+} catch (Throwable) {
+    // Usar frecuencia predeterminada si aún no existe la base de datos.
+}
+
+Schedule::command(SyncIncompleteSeriesCommand::class)
+    ->cron($episodesCron)
     ->withoutOverlapping(20)
     ->runInBackground()
-    ->when(fn () => (bool) app(SettingsService::class)->get('mejortorrent_cron_enabled', false));
+    ->when(fn () => (bool) app(SettingsService::class)->get('mejortorrent_cron_enabled', false)
+        && (bool) app(SettingsService::class)->get('mejortorrent_sync_episodes_enabled', true));
 
 Schedule::command(PublishTelegramCommand::class)
     ->everyFiveMinutes()
