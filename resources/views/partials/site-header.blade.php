@@ -24,15 +24,27 @@
             @foreach($navigationLinks as $link)
                 <a href="{{ $link['url'] }}" @class(['site-nav__link', 'is-active' => $link['active']]) @if($link['active']) aria-current="page" @endif><x-dynamic-component :component="'heroicon-o-'.$link['icon']" class="size-4" aria-hidden="true" />{{ $link['label'] }}</a>
             @endforeach
-            @foreach(['genres' => 'Géneros', 'years' => 'Año'] as $kind => $label)
-                <div class="site-nav__disclosure">
-                    <button id="nav-{{ $kind }}-trigger" class="site-nav__link" type="button" aria-expanded="false" :aria-expanded="openMenu === '{{ $kind }}'" aria-controls="nav-{{ $kind }}" @click="toggleDropdown('{{ $kind }}')" :class="{ 'is-open': openMenu === '{{ $kind }}' }"><x-dynamic-component :component="'heroicon-o-'.$filterIcons[$kind]" class="size-4" aria-hidden="true" />{{ $label }}<x-heroicon-o-chevron-down class="size-3.5" /></button>
-                    <div id="nav-{{ $kind }}" class="site-nav-panel" x-show="openMenu === '{{ $kind }}'" x-cloak>
-                        @include('partials.navigation-filter', ['kind' => $kind, 'label' => $label, 'mobile' => false])
+            <div class="site-nav__disclosure">
+                <button id="nav-genres-trigger" class="site-nav__link" type="button" aria-expanded="false" :aria-expanded="openMenu === 'genres'" aria-controls="nav-genres" @click="toggleDropdown('genres')" :class="{ 'is-open': openMenu === 'genres' }"><x-heroicon-o-tag class="size-4" aria-hidden="true" />Géneros<x-heroicon-o-chevron-down class="size-3.5" /></button>
+                <div id="nav-genres" class="site-nav-panel" x-show="openMenu === 'genres'" x-cloak>
+                    @include('partials.navigation-filter', ['kind' => 'genres', 'label' => 'Géneros', 'mobile' => false])
+                </div>
+            </div>
+            <div class="site-nav__disclosure">
+                <button id="nav-more-trigger" @class(['site-nav__link', 'is-active' => $appPcLink['active']]) type="button" aria-expanded="false" :aria-expanded="openMenu === 'more'" aria-controls="nav-more" @click="toggleDropdown('more')" :class="{ 'is-open': openMenu === 'more' }"><x-heroicon-o-ellipsis-horizontal-circle class="size-4" aria-hidden="true" />Más<x-heroicon-o-chevron-down class="size-3.5" /></button>
+                <div id="nav-more" class="site-nav-panel" x-show="openMenu === 'more'" x-cloak>
+                    <div style="display:flex;flex-direction:column;gap:12px;">
+                        <a href="{{ $appPcLink['url'] }}" @class(['navigation-filter__all', 'is-active' => $appPcLink['active']]) style="justify-content:space-between;padding:10px 12px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);">
+                            <span style="display:inline-flex;align-items:center;gap:8px;">
+                                <x-heroicon-o-computer-desktop class="size-4" aria-hidden="true" />
+                                <span><strong>App PC</strong> · Windows, macOS y Linux</span>
+                            </span>
+                            <x-heroicon-o-arrow-right class="size-4" />
+                        </a>
+                        @include('partials.navigation-filter', ['kind' => 'years', 'label' => 'Año', 'mobile' => false])
                     </div>
                 </div>
-            @endforeach
-            <a href="{{ $appPcLink['url'] }}" @class(['site-nav__link', 'is-active' => $appPcLink['active']]) @if($appPcLink['active']) aria-current="page" @endif><x-dynamic-component :component="'heroicon-o-'.$appPcLink['icon']" class="size-4" aria-hidden="true" />{{ $appPcLink['label'] }}</a>
+            </div>
             @if(config('membership.show_membership_nav', true))
                 <a href="{{ route('membership.index') }}" @class(['site-nav__membership', 'is-active' => request()->routeIs('membership.*')]) @if(request()->routeIs('membership.*')) aria-current="page" @endif>
                     <x-heroicon-s-star class="size-4" aria-hidden="true" />
