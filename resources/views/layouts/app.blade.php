@@ -294,6 +294,18 @@
     @if(\App\Support\SeasonalTheme::isNewYear())
         @include('partials.new-year-welcome')
     @endif
+    <aside id="pwa-install-banner" class="pwa-install-banner" role="region" aria-label="Instalar aplicación" hidden>
+        <img src="{{ $pwaTouchIcon }}" alt="" class="pwa-install-banner__icon" width="38" height="38">
+        <div class="pwa-install-banner__copy">
+            <strong>Instalar {{ $site['name'] }}</strong>
+            <span>Acceso rápido desde tu pantalla</span>
+        </div>
+        <button type="button" class="pwa-install-banner__cta" data-pwa-install-btn>Instalar</button>
+        <button type="button" class="pwa-install-banner__close" data-pwa-install-dismiss aria-label="Cerrar aviso">
+            <x-heroicon-o-x-mark class="size-4" />
+        </button>
+    </aside>
+
     <script>
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {
@@ -302,25 +314,52 @@
         }
 
         (() => {
+            const banner = document.getElementById('pwa-install-banner');
+            const dismissKey = 'pm_pwa_banner_dismissed';
             let deferredPrompt = null;
-            const buttons = () => document.querySelectorAll('[data-pwa-install-btn]');
+
+            const isDismissed = () => {
+                try {
+                    const until = Number(localStorage.getItem(dismissKey) || 0);
+                    return until > Date.now();
+                } catch (e) {
+                    return false;
+                }
+            };
+
+            const isStandalone = window.matchMedia && window.matchMedia('(display-mode: standalone)').matches;
+
+            const hideBanner = () => {
+                if (!banner) return;
+                banner.classList.remove('is-visible');
+                window.setTimeout(() => {
+                    banner.hidden = true;
+                }, 200);
+            };
 
             window.addEventListener('beforeinstallprompt', (event) => {
                 event.preventDefault();
                 deferredPrompt = event;
-                buttons().forEach((btn) => {
-                    btn.style.display = 'inline-flex';
-                });
+                if (banner && !isStandalone && !isDismissed()) {
+                    banner.hidden = false;
+                    requestAnimationFrame(() => banner.classList.add('is-visible'));
+                }
             });
 
             window.addEventListener('appinstalled', () => {
                 deferredPrompt = null;
-                buttons().forEach((btn) => {
-                    btn.style.display = 'none';
-                });
+                hideBanner();
             });
 
             document.addEventListener('click', async (event) => {
+                if (event.target.closest('[data-pwa-install-dismiss]')) {
+                    try {
+                        localStorage.setItem(dismissKey, String(Date.now() + 7 * 86400 * 1000));
+                    } catch (e) {}
+                    hideBanner();
+                    return;
+                }
+
                 const btn = event.target.closest('[data-pwa-install-btn]');
                 if (!btn || !deferredPrompt) return;
                 deferredPrompt.prompt();
@@ -328,9 +367,7 @@
                     await deferredPrompt.userChoice;
                 } catch (e) {}
                 deferredPrompt = null;
-                buttons().forEach((el) => {
-                    el.style.display = 'none';
-                });
+                hideBanner();
             });
         })();
     </script>

@@ -13,8 +13,8 @@
         ['label' => 'Documentales', 'url' => route('documentales.index'), 'active' => $docContext, 'icon' => 'book-open'],
         ['label' => 'Colecciones', 'url' => route('collections.index'), 'active' => request()->routeIs('collections.*'), 'icon' => 'squares-2x2'],
         ['label' => 'Estrenos', 'url' => route('upcoming.index'), 'active' => request()->routeIs('upcoming.*'), 'icon' => 'sparkles'],
-        ['label' => 'App PC', 'url' => route('launcher.index'), 'active' => request()->routeIs('launcher.*'), 'icon' => 'computer-desktop'],
     ];
+    $appPcLink = ['label' => 'App PC', 'url' => route('launcher.index'), 'active' => request()->routeIs('launcher.*'), 'icon' => 'computer-desktop'];
     $filterIcons = ['genres' => 'tag', 'years' => 'calendar-days'];
 @endphp
 <header @class(['site-header', 'site-header--home' => request()->routeIs('home', 'discover'), 'site-header--xmas' => $isXmas]) x-data="siteNavigation(@js($defaultCatalog))" @close-site-navigation.window="closeAll(false)" @keydown.escape.window="if (openMenu) closeDropdown(true)">
@@ -32,6 +32,7 @@
                     </div>
                 </div>
             @endforeach
+            <a href="{{ $appPcLink['url'] }}" @class(['site-nav__link', 'is-active' => $appPcLink['active']]) @if($appPcLink['active']) aria-current="page" @endif><x-dynamic-component :component="'heroicon-o-'.$appPcLink['icon']" class="size-4" aria-hidden="true" />{{ $appPcLink['label'] }}</a>
             @if(config('membership.show_membership_nav', true))
                 <a href="{{ route('membership.index') }}" @class(['site-nav__membership', 'is-active' => request()->routeIs('membership.*')]) @if(request()->routeIs('membership.*')) aria-current="page" @endif>
                     <x-heroicon-s-star class="size-4" aria-hidden="true" />
@@ -40,15 +41,6 @@
             @endif
         </nav>
         <div class="site-header__actions">
-            <button type="button"
-                    class="site-search-button"
-                    style="display:none;"
-                    data-pwa-install-btn
-                    aria-label="Instalar aplicación web"
-                    title="Instalar PelisMaratón como aplicación">
-                <x-heroicon-o-arrow-down-tray class="size-4" />
-                <span>Instalar app</span>
-            </button>
             <button class="site-search-button site-search-button--icon" type="button" @click="requestSearch()" aria-label="Buscar películas y series" title="Buscar películas y series"><x-heroicon-o-magnifying-glass class="size-4" /></button>
             @auth
                 @php($headerUser = auth()->user())
