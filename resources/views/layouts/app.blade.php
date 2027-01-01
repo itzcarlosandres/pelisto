@@ -205,7 +205,7 @@
             <span class="home-telegram-fab__label">{{ $site['telegram_button_text'] ?? 'Únete a Telegram' }}</span>
         </a>
     @endif
-    @if(\App\Support\SeasonalTheme::isXmas())
+    @if(now()->month === 12 && now()->day < 31)
         <div class="xmas-atmosphere" aria-hidden="true"></div>
         @foreach(['top', 'bottom'] as $sleighPos)
             <div class="xmas-sleigh xmas-sleigh--{{ $sleighPos }}" aria-hidden="true">
@@ -290,9 +290,6 @@
                 raf = requestAnimationFrame(draw);
             })();
         </script>
-    @endif
-    @if(\App\Support\SeasonalTheme::isNewYear())
-        @include('partials.new-year-welcome')
     @endif
     <aside id="pwa-install-banner" class="pwa-install-banner" role="region" aria-label="Instalar aplicación" hidden>
         <img src="{{ $pwaTouchIcon }}" alt="" class="pwa-install-banner__icon" width="38" height="38">
